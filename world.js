@@ -4028,7 +4028,7 @@
       if (best) { q.x = best[0]; q.z = best[1]; q.y = groundAt(q.x, q.z); }
       return !!best;
     }
-    function after(q) { return !q.gone && (/^(hunt|wind|ring)$/.test(q.is) || (q.is === "dash" && q.prey)); }
+    function after(q) { return !q.gone && (/^(hunt|ring)$/.test(q.is) || (q.is === "wind" && q.who !== "quant") || (/^(wind|dash)$/.test(q.is) && !!q.prey)); }
     function act(q, dt) {
       var c = W.cam, K = BEASTS[q.who], dx = c.x - q.x, dz = c.z - q.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, -dz), got = 0, calm = W.t < W.calm, may = W.may, sea = q.who === "shark", want = 0, i, n, a, x, z;
       if (sea) may = (may || W.rides) && deep(c.x, c.z, 3.5);
@@ -4839,7 +4839,7 @@
         way = [Math.sin(q_.yaw), -Math.cos(q_.yaw)]; want = clamp(q_.left * 1.2, FEET.walk, FEET.run);
         c.yaw += angle(q_.yaw - c.yaw) * Math.min(1, dt * 2.6); c.pitch += (0 - c.pitch) * Math.min(1, dt * 1.5);
         if (!you.air && barred(you, c.x, c.z, way[0], way[1]) && Math.max(groundAt(c.x + way[0] * FEET.reach, c.z + way[1] * FEET.reach), groundAt(c.x + way[0] * 0.6, c.z + way[1] * 0.6)) - Math.max(you.y, W.flood) < FEET.jump) { if (moving) hop(you, FEET.jump + above(you)); else jump(); }
-      } else if (way) want = W.stick ? FEET.walk * Math.min(1, m / 0.7) + (FEET.run - FEET.walk) * clamp((m - 0.75) / 0.25, 0, 1) : k.shift ? FEET.run : FEET.walk;
+      } else if (way) want = W.stick ? FEET.walk * Math.min(1, m / 0.7) + (FEET.run - FEET.walk) * clamp((m - 0.75) / 0.25, 0, 1) : FEET.run;
       afoot(dt, moving, way, want);
       if (way && W.onwatch && atTheDoor(c.x, c.z, c.yaw)) { W.wasIn = true; you.path = null; W.keys = {}; W.stick = null; W.onwatch(); }
       c.y += (you.y + EYE - dip(you) * 1.3 - c.y) * (moving ? Math.min(1, dt * 11) : 1);
