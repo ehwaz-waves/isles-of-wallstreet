@@ -2,7 +2,8 @@
 (function () {
   var POINT = 0.25;
   var RISE = 10, MOST = 2.5;
-  var BEAR = 13 * Math.PI / 180;
+  var SMALL = 1, HUGE = 30;
+  var FADES = 1.4;
   var HOUR = 1.5;
   var EYE = 1.7, FLOOR = -0.5;
   var CHANCE = 0.05;
@@ -27,7 +28,7 @@
     "#else",
     "precision mediump float;",
     "#endif",
-    "uniform vec2 u_res; uniform vec3 u_eye, u_sun, u_page, u_bone, u_pen; uniform float u_time, u_night, u_gloom, u_shadows, u_chop, u_flood, u_px, u_turn, u_went; uniform vec4 u_sky; uniform vec2 u_fog; uniform vec3 u_wave; uniform sampler2D u_depth, u_water, u_clouds, u_speck, u_hatch, u_sheet; uniform mat4 u_sm;",
+    "uniform vec2 u_res; uniform vec3 u_eye, u_sun, u_page, u_bone, u_pen; uniform float u_time, u_night, u_gloom, u_shadows, u_chop, u_jolt, u_flood, u_px, u_turn, u_went; uniform vec4 u_sky; uniform vec2 u_fog; uniform vec3 u_wave; uniform sampler2D u_depth, u_water, u_clouds, u_speck, u_hatch, u_sheet; uniform mat4 u_sm;",
     "float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
     "vec2 noise2(vec2 p) { vec2 i = floor(p), f = p - i; return texture2D(u_speck, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 128.0).ra; }",
     "float noise(vec2 p) { return noise2(p).x; }",
@@ -41,13 +42,13 @@
     "  return o / 6.0;",
     "}",
     "float az(vec3 d) { return atan(d.x, -d.z); }",
-    "float rise(float a) { float o = a - u_wave.z; o = o - 6.28318 * floor(o / 6.28318 + 0.5); return exp(-o * o * o * o * 0.85); }",
+    "float rise(float a) { float o = a - u_wave.z; o = o - 6.28318 * floor(o / 6.28318 + 0.5); return exp(-o * o * o * o * " + FADES.toFixed(2) + "); }",
     "float ragged(float a) { return 0.95 + 0.07 * noise(vec2(a * 2.6 + 4.0, u_time * 0.01)) + 0.012 * noise(vec2(a * 17.0, 3.0)); }",
     "vec4 paper() { return texture2D(u_sheet, gl_FragCoord.xy / u_res) * vec4(1.1111, 1.1111, 1.1111, 1.0); }",
     "vec3 mist() { return u_bone * mix(0.94, 0.62, u_gloom); }",
     "vec3 waterC(float v) { vec3 c = mix(vec3(0.25, 0.45, 0.53), vec3(0.47, 0.67, 0.71), v) * dot(u_bone, vec3(0.3333)) / 0.8917; return mix(c, c * vec3(0.80, 0.90, 1.15), u_night); }",
     "float caps(vec2 p, float t, vec3 rd) {",
-    "  vec2 px = fwidth(p); float foot = max(length(px), 1e-4), k = clamp((u_chop - 0.16) / 0.62, 0.0, 1.0), share = 0.24 + 0.32 * k;",
+    "  vec2 px = fwidth(p); float foot = max(length(px), 1e-4), k = clamp((u_chop - 0.16) / 0.62, 0.0, 1.0), share = 0.24 + 0.32 * k + 0.10 * u_jolt;",
     "  vec2 q = p + vec2(0.10, 0.62) * u_time * 0.35, id = floor(q / 9.0), f = q - id * 9.0;",
     "  float h = hash(id), h2 = hash(id + 17.3), h3 = hash(id + 41.7), per = 5.0 + 4.0 * h2, ph = fract(u_time / per + h3), life = smoothstep(0.0, 0.18, ph) * (1.0 - smoothstep(0.62, 0.92, ph));",
     "  vec2 fw = normalize(rd.xz + vec2(1e-5, 0.0)), rt = vec2(-fw.y, fw.x), d = f - 9.0 * (0.31 + 0.38 * vec2(h2, h3));",
@@ -71,6 +72,7 @@
     "vec4 sea(vec3 rd, float t, vec2 p, float lit) {",
     "  float calm = exp(-t * 0.0042) * u_chop, a = az(rd);",
     "  vec2 g = (texture2D(u_water, (p + vec2(0.10, 0.62) * u_time) / 21.0).rg - 0.5) + 0.75 * (texture2D(u_water, (vec2(p.y, -p.x) + vec2(-0.35, 0.40) * u_time) / 11.3).rg - 0.5);",
+    "  g += u_jolt * 0.85 * (texture2D(u_water, (vec2(-p.x, p.y) + vec2(0.55, -0.85) * u_time) / 4.6).rg - 0.5);",
     "  vec3 rf = reflect(rd, normalize(vec3(-g.x * calm, 1.0, -g.y * calm))); rf.y = abs(rf.y) + 0.03;",
     "  float h = u_wave.x * rise(az(rf)), under = (1.0 - smoothstep(h * 0.55, h + 0.09, rf.y)) * step(0.004, h), glint = pow(max(dot(rf, u_sun), 0.0), 18.0) * lit, sw = texture2D(u_water, p / 34.0).b - 0.5;",
     "  float v = clamp(mix(0.70, 0.46, u_gloom) + 0.55 * sw + 0.9 * dot(g, vec2(0.6, 0.8)) - 0.30 * under - 0.34 * (1.0 - lit) + 0.7 * glint * (1.0 - 0.5 * u_gloom), 0.0, 1.0) * mix(1.0, 0.62, u_night);",
@@ -4292,11 +4294,15 @@
       im.src = src;
     }
 
+    function chopOf(q) {
+      var v = q && isNum(q.value) ? q.value : 18, jolt = q && isNum(q.prev) ? clamp((v - q.prev - 1) / 3, 0, 1) : 0;
+      return [0.16 + 0.62 * clamp((v - 12) / 24, 0, 1) + 0.2 * jolt, jolt];
+    }
     function light() {
       var mk = W.d.market || {}, he = mk.health ? mk.health.score : 50, gloom = clamp((68 - he) / 48, 0, 1), n = W.night, s = gloom, up = 0.07 + 0.55 * clamp((he - 15) / 60, 0, 1), a = 0.62;
-      var fall = (mk.fall || {}).QQQ || {}, v = mk.vix ? mk.vix.value : 18, slope = function (x) { return isNum(x) ? Math.tan(clamp(-x, 0, 0.45) / 0.20 * BEAR) : 0; };
+      var big = W.d.wave || {}, v = mk.vix ? mk.vix.value : 18, sea = chopOf(mk.vix || mk.sea), stood = function (x) { return isNum(x) ? Math.sin((SMALL + (HUGE - SMALL) * clamp(x, 0, 1)) * Math.PI / 180) : 0; };
       var warm = mix([3.0, 2.72, 2.2], [2.3, 0.92, 0.42], clamp((50 - he) / 25, 0, 1));
-      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [slope(fall.now), slope(fall.low), -0.78], chop: 0.16 + 0.62 * clamp((v - 12) / 24, 0, 1), air: airOf(mk.weather, gloom, v),
+      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [stood(big.high), stood((big.pace || {}).high), -0.78], chop: sea[0], jolt: sea[1], air: airOf(mk.weather, gloom, v),
         sunC: mix(mix(warm, warm.map(function (x) { return x * 0.42; }), s), mix([0.34, 0.42, 0.62], [0.30, 0.17, 0.15], s), n),
         skyC: mix(mix([0.74, 0.80, 0.86], [0.50, 0.53, 0.56], s), mix([0.100, 0.125, 0.190], [0.090, 0.098, 0.125], s), n),
         gndC: mix(mix([0.42, 0.38, 0.32], [0.25, 0.245, 0.24], s), [0.050, 0.050, 0.064], n),
@@ -4668,7 +4674,7 @@
         pics.forEach(function (x) { if (!u["u_" + x[0]] || !W.tex[x[0]]) return; gl.activeTexture(gl.TEXTURE0 + x[1]); gl.bindTexture(gl.TEXTURE_2D, W.tex[x[0]]); gl.uniform1i(u["u_" + x[0]], x[1]); });
         if (u.u_res) gl.uniform2f(u.u_res, W.cw, W.ch);
         [["u_eye", eye], ["u_sun", L.sun], ["u_wave", L.wave], ["u_page", page], ["u_bone", bone], ["u_pen", pen], ["u_front", b.f]].forEach(function (x) { if (u[x[0]]) gl.uniform3fv(u[x[0]], x[1]); });
-        [["u_time", W.t % 1800], ["u_night", W.night], ["u_gloom", L.gloom], ["u_lit", lit], ["u_shadows", W.size && W.rise > 0.98 ? 1 : 0], ["u_chop", L.chop], ["u_rise", W.rise], ["u_flood", W.flood], ["u_px", clamp(Math.min(W.cw, W.ch * 1.7) / 1350, W.phone ? 0.8 : 0.55, 2.4)], ["u_turn", Math.round(c.yaw / q90) * q90], ["u_went", ((W.went + 0.3 * W.t) % 1024 + 1024) % 1024]].forEach(function (x) { if (u[x[0]]) gl.uniform1f(u[x[0]], x[1]); });
+        [["u_time", W.t % 1800], ["u_night", W.night], ["u_gloom", L.gloom], ["u_lit", lit], ["u_shadows", W.size && W.rise > 0.98 ? 1 : 0], ["u_chop", L.chop], ["u_jolt", L.jolt], ["u_rise", W.rise], ["u_flood", W.flood], ["u_px", clamp(Math.min(W.cw, W.ch * 1.7) / 1350, W.phone ? 0.8 : 0.55, 2.4)], ["u_turn", Math.round(c.yaw / q90) * q90], ["u_went", ((W.went + 0.3 * W.t) % 1024 + 1024) % 1024]].forEach(function (x) { if (u[x[0]]) gl.uniform1f(u[x[0]], x[1]); });
         if (u.u_lamps) gl.uniform4fv(u.u_lamps, W.lamps);
         if (u.u_sky) gl.uniform4f(u.u_sky, air[0], air[1], air[2], air[3]);
         if (u.u_fog) gl.uniform2f(u.u_fog, fog ? 0.95 * ease(ev.k) : 0, fog ? -230 + 520 * ease(ev.t / 75) : 0);
@@ -5006,7 +5012,7 @@
         return press ? { s: s, t: { kind: "sea" }, spot: [x, z] } : null;
       }
       if (best) return best;
-      var a = Math.atan2(d[0], -d[2]), el = Math.asin(clamp(d[1], -1, 1)), L = light(), off = a - L.wave[2], H = Math.max(L.wave[0], L.wave[1]) * Math.exp(-0.85 * Math.pow(off, 4));
+      var a = Math.atan2(d[0], -d[2]), el = Math.asin(clamp(d[1], -1, 1)), L = light(), off = a - L.wave[2], H = Math.asin(Math.max(L.wave[0], L.wave[1]) * Math.exp(-FADES * Math.pow(off, 4)));
       if (Math.acos(clamp(d[0] * L.sun[0] + d[1] * L.sun[1] + d[2] * L.sun[2], -1, 1)) < 0.07) return { s: 999, t: { kind: "sun" } };
       if (H > 0.01 && el < H + 0.012 && el > -0.02) return { s: 999, t: { kind: "wave" } };
       return press ? { s: 999, t: { kind: "sun" } } : null;

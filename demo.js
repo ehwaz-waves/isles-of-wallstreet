@@ -45,10 +45,10 @@
   var MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
   function day(ds, year) { var p = String(ds).split("-"); return MONTHS[p[1] - 1] + " " + Number(p[2]) + (year ? ", " + p[0] : ""); }
   function month(ds) { var p = String(ds).split("-"); return MONTHS[p[1] - 1] + " " + p[0]; }
-  function pct(v, d) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v * 100).toFixed(d || 0) + "%"; }
+  function pct(v, d) { var r = Math.abs(v * 100).toFixed(d || 0); return (+r === 0 ? "" : v > 0 ? "+" : "\u2212") + r + "%"; }
   function part(v) { return Math.round(v * 100) + "%"; }
   function many(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
-  function hours(v) { return v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)) + " h"; }
+  function hours(v) { return v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " h"; }
   function cash(m) { var a = Math.abs(m); return "$" + (a >= 1e6 ? (a / 1e6).toFixed(2) + " trillion" : a >= 1e5 ? Math.round(a / 1000) + " billion" : a >= 1000 ? (a / 1000).toFixed(1) + " billion" : a + " million"); }
   function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
   function usd(v) { var p = Math.abs(v).toFixed(2).replace(/\.00$/, "").split("."); p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, ","); return (v < 0 ? "\u2212$" : "$") + p.join("."); }
@@ -63,27 +63,41 @@
   var D = null, BY = {}, ISLE = {}, HOME = "book";
   function tall(c) { return isNum(c.growth) ? Math.max(5, Math.min(100, 20 + 100 * c.growth)) : null; }
   var REDDEST = 78;
-  function tower(long, short, build, home, x, z) { return { long: long, short: short, d50: 0.05, build: build, home: home, x: x, z: z, held: null, sideboard: false, alerts: [], flow: null, walls: null, strikes: null }; }
+  var FLAT = 0.05;
+  function tower(long, short, build, home, x, z, d50) { return { long: long, short: short, d50: d50 === undefined ? FLAT : d50, build: build, home: home, x: x, z: z, held: null, sideboard: false, alerts: [], flow: null, walls: null, strikes: null }; }
+  function groundOf(t, now) { return ui.market && ui.market.isReal(t) ? ui.market.ground(t, now) : FLAT; }
+  function way() {
+    var out = D.walk.map(function (s) { return s.at; }), on = function (t) { return D.companies[t].island; };
+    D.finds.map(function (f) { return D.companies[f.at] ? f.at : null; }).concat(D.finds.filter(function (f) { return D.islands.some(function (x) { return x.key === f.at; }) && !D.walk.concat(D.finds).some(function (s) { return D.companies[s.at] && on(s.at) === f.at; }); }).map(function (f) {
+      return Object.keys(D.companies).filter(function (t) { return on(t) === f.at; }).sort(function (a, b) { return D.companies[b].growth - D.companies[a].growth; })[0];
+    })).forEach(function (t) {
+      if (!t || out.indexOf(t) >= 0) return;
+      var last = out.map(on).lastIndexOf(on(t));
+      out.splice(last < 0 ? out.length : last + 1, 0, t);
+    });
+    return out;
+  }
   function made() {
     var names = {}, w = D.weather, b = D.balloon, k = D.dam.lake, X = D.exchange, now = Date.now();
     D.islands.forEach(function (x) { ISLE[x.key] = x; });
     Object.keys(D.companies).forEach(function (t) {
       var c = D.companies[t];
       BY[c.name] = t;
-      names[c.name] = tower(tall(c), isNum(c.owes) ? REDDEST * c.owes : null, c.kind, c.island === "middle" ? HOME : c.island, c.x, c.z);
+      names[c.name] = tower(tall(c), isNum(c.owes) ? REDDEST * c.owes : null, c.kind, c.island === "middle" ? HOME : c.island, c.x, c.z, groundOf(t, now));
     });
     X.companies.forEach(function (c) { names[c.name] = tower(ui.market ? ui.market.tall(c.key, now) : 20, null, "tents", X.key, c.x, c.z); });
     return {
       today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: null, greed: null,
       districts: D.islands.map(function (x) { return { key: x.key === "middle" ? HOME : x.key, name: x.name, x: x.x, z: x.z, r: x.r, stage: null, month: null }; }).concat([{ key: X.key, name: X.name, x: X.x, z: X.z, r: X.r, stage: X.stage, month: null }]),
-      market: { health: { score: w.sun.shine }, fall: { QQQ: { now: w.wave.under, low: w.wave.low } }, vix: null },
+      market: { health: { score: w.sun.shine }, vix: null, sea: ui.market ? ui.market.sea(now) : null },
+      wave: { high: D.wave.high, pace: { high: D.wave.pace.high } },
       road: { steps: D.road.steps.map(function (s) { return [s.model, s.day, s.hours]; }), months: D.road.doubles },
       swans: D.ships.map(function (s) { return { key: s.key, short: s.name, state: s.sails, ratio: s.times, asof: s.to, where: s.where, way: s.way, off: s.metres, was: s.metres_before, trail: s.track, say: s.tell }; }),
       buoys: D.buoys.map(function (q) { return { name: q.name, off: q.metres, says: q.says }; }),
       balloon: { y: b.high, was: b.high_before, change: b.share / b.month_ago - 1, trail: b.trail.map(function (q) { return { y: q.high }; }), past: [], name: "Openings that ask for AI skills", say: b.share.toFixed(1) + "%" },
       dam: { word: D.dam.word, tell: D.dam.tell, wide: D.dam.wide, kinds: D.dam.parts.map(function (p) { return { key: p.key, name: p.name }; }), lake: { y: k.high, state: k.state, mark: k.mark, flood_m: k.flood, marks: k.marks.map(function (m) { return { name: m.name, y: m.high }; }) },
         rows: D.dam.rows.map(function (r) { return { id: r.id, side: r.side, kind: r.part, weight: r.weight, at: r.at, near: r.counts }; }) },
-      him: { stops: D.walk.map(function (s) { return { t: D.companies[s.at].name, kind: "walk", side: "" }; }), thoughts: D.walk.reduce(function (o, s) { o[D.companies[s.at].name] = s.thinks; return o; }, {}) }
+      him: { stops: way().map(function (t) { return { t: D.companies[t].name, kind: "walk", side: "" }; }), thoughts: D.walk.reduce(function (o, s) { o[D.companies[s.at].name] = s.thinks; return o; }, {}) }
     };
   }
   var CALLED = { "The newsroom": "The big screen", "on air": "what this world is made of", "The debate": "The old stones", "The site's view": "An observatory", "His view": "A crate to stand on", "dark": "its light is out" };
@@ -95,15 +109,25 @@
   }
   function kitH(tag, props) { return arguments.length === 1 && (tag === "b" || tag === "i") ? worded(tag) : h.apply(null, arguments); }
 
+  var CREDIT = "Data Provided by Databento", WEEK = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+  function weekday(ds) { var p = String(ds).split("-"); return WEEK[new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay()]; }
+  function clockOf(ms) { var m = Math.round(ui.market.et(ms).min), hh = Math.floor(m / 60), mm = m % 60; return (hh > 12 ? hh - 12 : hh) + ":" + (mm < 10 ? "0" : "") + mm + (hh >= 12 ? " PM" : " AM"); }
+  function priced(t) { return ui.market && ui.market.isReal(t) ? ui.market.quote(t, Date.now()) : null; }
+  function when(q) { return q.live ? day(q.of) + " at " + clockOf(q.at) : "the close of " + day(q.of); }
+  function replayed(q) { return CREDIT + ": US Equities Mini, a day late. " + (q.old ? "The day's own prices haven't come yet, so this is the newest close there is." : "These are " + weekday(q.of) + "'s, " + day(q.of, true) + ", replayed at the same time of day."); }
+  function splitOf(t) { var x = ui.market ? ui.market.splits().filter(function (q) { return q.t === t; }).pop() : null; return x ? (x.n >= 1 ? x.n + " for 1" : "1 for " + Math.round(1 / x.n)) + " on " + day(x.day, true) + ": the prices before it are divided to match" : null; }
+
   var KIND = {
     name: function (t) {
       if (FAKE[t.t]) return stall(FAKE[t.t]);
-      var tk = BY[t.t], c = D.companies[tk], k = D.kinds[c.kind], isle = ISLE[c.island];
-      return { title: t.t + " (" + tk + ")", rows: [{ k: "Built as", v: k.name + ": " + k.says },
+      var tk = BY[t.t], c = D.companies[tk], k = D.kinds[c.kind], isle = ISLE[c.island], q = priced(tk), g = q ? ui.market.ground(tk, Date.now()) : null, sp = q ? splitOf(tk) : null;
+      return { title: t.t + " (" + tk + ")", rows: [q ? { k: "Price, " + when(q), v: price(q.price) + (isNum(q.change) ? ", " + pct(q.change, 1) + " on the day before" : "") } : null,
+          q ? { k: "Its ground", v: g === null ? "at the waterline: too new for an average of 50 sessions" : pct(g, 0) + " against its average of 50 sessions" + (g < 0 ? ": its foot is in the sea" : ": dry") } : null, sp ? { k: "Split", v: sp } : null, { k: "Built as", v: k.name + ": " + k.says },
           isNum(c.sales) ? { k: (c.months ? "Sales, 12 months to " : "Sales, the year to ") + day(c.to, true), v: cash(c.sales) + (isNum(c.growth) ? ", " + pct(c.growth) + " on the year before" : "") } : null,
           isNum(c.profit) ? { k: c.profit < 0 ? "Loss, the same months" : "Profit, the same months", v: cash(c.profit) } : null, isNum(c.owes) ? { k: "Owes, " + day(c.on, true), v: c.owes >= 1 ? "as much as it owns, or more" : part(c.owes) + " of what it owns" } : null],
-        texts: [c.why, c.keeper && isNum(c.owes) ? "It holds other people's money, so it owes most of what it owns by nature." : null, c.yuan ? "It files in yuan, once a year: growth is in yuan, dollars are at its own filing's rate." : null, isNum(c.sales) ? "Worked out from its own reports to the SEC, the newest of " + day(c.filed, true) + "." : null],
-        links: [["Its filings at the SEC", c.url]], also: [["Island: " + isle.name, "island", isle.key]] };
+        texts: [c.why, c.keeper && isNum(c.owes) ? "It holds other people's money, so it owes most of what it owns by nature." : null, c.yuan ? "It files in yuan, once a year: growth is in yuan, dollars are at its own filing's rate." : null, isNum(c.sales) ? "Worked out from its own reports to the SEC, the newest of " + day(c.filed, true) + "." : null,
+          q ? replayed(q) + " On foot, its building sells packs of options on it for pretend money, priced by a formula: the game of potions." : null],
+        links: [["Its filings at the SEC", c.url]].concat(q ? [["Databento", "https://databento.com"]] : []), also: [["Island: " + isle.name, "island", isle.key]].concat(q ? [["Potions", "potions"]] : []) };
     },
     island: function (t) { if (t.d.key === D.exchange.key) return fair(); var x = ISLE[t.d.key === HOME ? "middle" : t.d.key]; return { title: x.name, rows: [{ k: "Companies", v: Object.keys(D.companies).filter(function (q) { return D.companies[q].island === x.key; }).map(function (q) { return D.companies[q].name; }).join(", ") }], texts: [x.story], links: x.reads.map(function (r) { return [r.name, r.url]; }) }; },
     road: function (t) { var s = D.road.steps.filter(function (q) { return q.model === t.step[0]; })[0]; return { title: s.model, rows: [{ k: "Released", v: day(s.day, true) }, { k: "Work it can do", v: hours(s.hours) }], texts: ["How long a task, by a person's time, it finishes half the time. Measured by METR."], links: [["METR", s.url]] }; },
@@ -122,9 +146,13 @@
     },
     balloon: function () { var b = D.balloon; return { title: "The balloon: AI skills in job openings", rows: [{ k: "Share of US openings, " + day(b.day, true), v: b.share.toFixed(1) + "%" }, { k: "A month before", v: b.month_ago.toFixed(1) + "%" }, { k: "A year before", v: b.year_ago.toFixed(1) + "%" }],
       texts: ["It climbs 10 m for every doubling. The signs beside its rope are the last " + b.trail.length + " months. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/ai-tracker"]] }; },
-    sun: function () { var s = D.weather.sun; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: no share price may be shown here, so it says nothing of the stock market's day. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
-    wave: function () { var w = D.weather.wave; return { title: "The wave: work for software developers", rows: [{ k: "US openings, " + day(w.day, true), v: w.index.toFixed(0) + " (February 2020 is 100)" }, { k: "So the wave stands for", v: pct(w.under) }, { k: "The dashes, at the lowest", v: pct(w.low) + ", " + month(w.low_day) }],
-      texts: ["The fewer openings for software developers, the higher the wave. Whether AI is the reason, this figure can't say. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
+    sun: function () { var s = D.weather.sun, c = D.weather.coders; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }, { k: "For software developers, " + day(c.day, true), v: c.index.toFixed(0) + ", at the lowest " + (100 * (1 + c.low)).toFixed(0) + " in " + month(c.low_day) }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: it says nothing of the stock market's day, which is the sea's and the ground's. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
+    wave: function () {
+      var w = D.wave, p = w.pace;
+      return { title: "The wave: how near the singularity is", rows: [{ k: "Longest task AI does half the time", v: hours(w.hours) + " of work" }, { k: "By", v: w.model + ", out " + day(w.day, true) }, isNum(w.lo) && isNum(w.hi) ? { k: "METR's error range", v: hours(w.lo) + " to " + hours(w.hi) } : null,
+          { k: "On the way to a work year", v: part(w.high) + ", on a log scale" }, { k: "The dashes: " + day(D.day, true) + ", at METR's pace", v: hours(p.hours) + ", " + hours(p.lo) + " to " + hours(p.hi) }, { k: "The pace", v: "twice as long every " + p.months + " months, " + p.from + " to " + p.to }].filter(Boolean),
+        texts: ["An hour of work is a ripple, a work year of 2,000 hours the full wave. That line is somebody's choice: nobody can measure the singularity. It grows when METR publishes a longer task, and stands still when AI does. METR, CC BY 4.0."], links: [["METR's report", w.url]] };
+    },
     dam: function () {
       var p = D.dam, k = p.lake;
       return { title: "The dam: " + lower(p.word), rows: [{ k: "The lake", v: k.state === "whole" ? k.high.toFixed(1) + " of " + k.crest.toFixed(1) + " m" + (isNum(k.share) ? ", as cracks are " + part(k.share) + " of the weight" : "") : "broken on " + day(k.broke, true) + ": " + k.why }, { k: "Cracks, " + p.days + " days to " + day(p.to), v: p.cracks + ", weighing " + p.cracks_weigh }, { k: "Repairs", v: p.repairs + ", weighing " + p.repairs_weigh }],
@@ -137,12 +165,19 @@
     studio: function () { return { title: "The big screen", rows: [], texts: ["What this world is made of, a page at a time, in the wave of folded paper that a newsroom has in the full version."], links: [], also: [["Its sources", "sources"]] }; },
     farm: function () { return { title: "The farm", rows: [], texts: ["Scenery: a house, a barn, a well and four bare fields. Come over the water on the hover bike: no creature follows you here."], links: [] }; },
     desk: function () { return { title: "His desk", rows: [], texts: ["Scenery: where he'd work if he worked here."], links: [] }; },
-    him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building and says a line at each, and what he thinks as he leaves shows over his head. The lines are written for this demo. He trades nothing here, and he can't be asked anything."], links: [] }; },
+    him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building. At some he says a line written for this demo, and then what he has read: " + many(D.finds.length, "finding") + ", each with its day and its source. Press what he says to see it. He trades nothing here, and he can't be asked anything."], links: [], also: [["All that he has read", "table"]] }; },
     talk: function () { return { title: "The old stones", rows: [], texts: ["Scenery: a row of stones with an observatory at one end and a crate to stand on at the other."], links: [] }; },
     car: function () { return { title: "Your hover bike", rows: [], texts: ["Paper, brass and ink, on two lift rings: it floats half a metre over land and water alike. Walk up to it to get on, or press Ride anywhere and it unfolds under you."], links: [] }; },
     creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health. Lose it and you wake by the lamp, and nothing is lost. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
     land: function () { return { title: "The land", rows: [], texts: ["Scenery: it means nothing, and no number moves it."], links: [] }; },
-    sea: function () { return { title: "The sea", rows: [], texts: ["A light chop that means nothing here. The wave on the horizon does."], links: [] }; }
+    sea: function () {
+      var s = ui.market && ui.market.sea(Date.now()), up;
+      if (!s) return { title: "The sea", rows: [], texts: ["A light chop that means nothing now: this visit has no share prices. The wave on the horizon is the singularity's."], links: [] };
+      up = s.value - s.was;
+      return { title: "The sea: how much the market swings", rows: [{ k: "SPY's swing, " + (s.live ? day(s.day) + " so far" : "the close of " + day(s.day)), v: s.value.toFixed(1) + "% a year" }, { k: "SPY on the day", v: pct(s.move, 1) + ", the swing " + (up >= 0 ? "up " : "down ") + Math.abs(up).toFixed(1) + (s.move < 0 && up >= 1 ? ": choppier still" : "") }],
+        texts: ["SPY is the fund of the S&P 500. Its swing: its daily moves, the newest weighing most, as a yearly percentage. Flat at 12 and under, rough at 36 and over. On a day it falls, choppier still as the swing rises with it: short, steep ripples and more white caps, the most at 4 points. It looks back; the full version's sea looks ahead, by the price of options.", replayed({ old: s.old, of: s.day }), "The wave on the horizon is the singularity's."],
+        links: [["Databento", "https://databento.com"]] };
+    }
   };
   KIND.side = KIND.talk;
   var HEFT = ["", "small", "notable", "large", "severe"];
@@ -174,7 +209,7 @@
     var s = q && say(q.t, q.at);
     if (!s) { if (ui.open === "card") show("", null); return; }
     show("card", h("div", null, h("h2", null, s.title), s.rows.length ? rowsOf(s.rows) : null, s.texts.map(function (x) { return h("p", { class: "small" }, x); }), s.more ? h("details", null, h("summary", null, s.more[0]), h("ul", { class: "list" }, s.more[1])) : null,
-      h("div", { class: "vz-links" }, s.links.map(function (l) { return out(l[1], l[0] + " \u2197"); }), (s.also || []).map(function (l) { return button(l[0], function () { if (l[1] === "sources") show("sources", sources()); else if (l[1] === "potions") poOpen(""); else visit(l[1], l[2] === "middle" ? HOME : l[2]); }); }),
+      h("div", { class: "vz-links" }, s.links.map(function (l) { return out(l[1], l[0] + " \u2197"); }), (s.also || []).map(function (l) { return button(l[0], function () { if (l[1] === "sources") show("sources", sources()); else if (l[1] === "table") { show("table", words()); ui.panel.querySelector(".vz-finds").scrollIntoView(); } else if (l[1] === "potions") poOpen(""); else visit(l[1], l[2] === "middle" ? HOME : l[2]); }); }),
         /^(sun|wave|creature)$/.test(q.t.kind) ? null : button(/^(sea|land)$/.test(q.t.kind) ? "Go here" : q.t.kind === "him" ? "Go to him" : "Go to it", function () { ui.world.go(q); }),
         q.t.kind === "car" && !ui.world.state.fly ? button("Get on", function () { show("", null); ui.world.ride(true); ui.stage.focus({ preventScroll: true }); }, "first") : null)));
     if (q.t.kind === "name" || q.t.kind === "ship") setTimeout(function () { if (ui.open === "card") ui.world.reveal(q.t); }, 400);
@@ -190,23 +225,66 @@
   function hello() {
     var spots = [["The road", "road"], ["A pirate ship", "ship", D.ships[0].key], ["The dam", "dam"], ["The paper trader", "him"], ["The tallest", "name", most("growth")], ["The balloon", "balloon"], ["The Exchange", "island", D.exchange.key]];
     return h("div", null, h("h2", null, "What is this?"), h("p", { class: "lead" }, "A world drawn in pen on old paper, made of figures anyone can look up. Every building is a company, every island a story about AI and money."),
-      h("p", null, h("b", null, "Tall: "), "its sales grew. ", h("b", null, "Red: "), "it owes a lot. ", h("b", null, "Tents to fortress: "), "how sturdy it is."),
+      h("p", null, h("b", null, "Tall: "), "its sales grew. ", h("b", null, "Red: "), "it owes a lot. ", h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
       h("p", null, "Drag to look round, scroll or pinch to go in and out. Press a thing for its card, twice to go there."),
-      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and on the Exchange a game of potions: packs of options on twelve invented companies, for pretend money. All of it a game that means nothing."),
+      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money, at the Exchange's twelve invented companies" + (ui.market && ui.market.feed ? " and at every real one, on its price of the day before" : "") + ". All of it a game that means nothing."),
       h("div", { class: "chips" }, button("Walk around", function () { show("", null); ui.world.mode(false); ui.stage.focus({ preventScroll: true }); }, "first"), button("How to read it", function () { show("key", key()); })),
       h("p", { class: "small muted spots" }, "Or go straight to:"), h("div", { class: "chips spots" }, spots.map(function (s) { return button(s[0], function () { visit(s[1], s[2]); }); })),
-      h("p", { class: "small muted" }, NOTICE + " Figures taken " + day(D.taken, true) + ", each with its source."));
+      h("p", { class: "small muted" }, NOTICE + " Figures taken " + day(D.taken, true) + ", each with its source." + (ui.market && ui.market.feed ? " Share prices a day late: " + CREDIT + "." : "")));
   }
   function most(k) { var best = null; Object.keys(D.companies).forEach(function (t) { var c = D.companies[t]; if (isNum(c[k]) && (!best || c[k] > best[k])) best = c; }); return best.name; }
   function key() {
     return h("div", null, h("h2", null, "How to read it"), h("dl", { class: "vz-key" }, D.key.map(function (k) { return [h("dt", null, h("span", { class: "vz-k vz-k-" + k.mark, "aria-hidden": "true" }), k.name), h("dd", null, k.here, k.full ? h("i", null, "In the full version: " + k.full + ".") : null)]; })),
-      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries and Space jumps. On foot, Q unfolds the hover bike and folds it up again, and V looks through your own eyes. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is."),
-      h("p", { class: "small muted" }, "The full version is private and lives on prices that may not be passed on. This one is made of free public figures alone."));
+      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries and Space jumps. On foot, Q unfolds the hover bike and folds it up again, V looks through your own eyes, and beside the paper trader E shows where what he says is from. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is."),
+      h("p", { class: "small muted" }, "The full version is private and lives on prices that may not be passed on. This one is made of free public figures, and of share prices a day late that Databento lets be shown."));
   }
   function sources() {
-    return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + NOTICE),
+    var f = ui.market && ui.market.feed;
+    return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + (f ? "Share prices of " + f.days + " sessions to " + day(f.newest, true) + ". " : "No share prices on this visit. ") + NOTICE),
       h("ul", { class: "list" }, D.sources.map(function (s) { return h("li", null, h("b", null, s.url ? out(s.url, s.name + " \u2197") : s.name), h("div", null, s.what + "."), h("div", { class: "muted" }, s.terms)); })),
       h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. No cookie, no counter, no account: it asks nobody but its own folder for anything."));
+  }
+  var talk = { at: null, heard: -1e9, until: 0, text: "", find: null, said: {}, foot: null, touch: false };
+  function speak() {
+    var him = ui.world.state.him, t = BY[him.at || him.by] || null, now = performance.now(), walk = D.walk.filter(function (s) { return s.at === t; })[0], met = talk.at !== t || (now - talk.heard > 4000 && now > talk.until);
+    talk.heard = now; lift();
+    if (ui.open && talk.text && talk.at === t) { talk.until = Math.max(talk.until, now + 4000); return talk.text; }
+    if (!met && now < talk.until) return talk.text;
+    talk.at = t;
+    if (met && walk && !talk.said[t]) { talk.said[t] = true; talk.find = null; tell(walk.says); }
+    else further();
+    return talk.text;
+  }
+  function lift() {
+    var b = talk.foot.parentNode, at = ui.world.state.phone && /translate\([-\d.]+px, ?([-\d.]+)px\)/.exec(b.style.transform), up = !!at && at[1] - b.offsetHeight - 34 > 166;
+    if (b.classList.contains("vz-up") !== up) b.classList.toggle("vz-up", up);
+  }
+  function tell(text) {
+    var f = talk.find;
+    talk.text = text; talk.until = performance.now() + 5000 + 75 * text.length;
+    talk.foot.textContent = f ? month(f.day) + (aged(f) ? ", " + aged(f) : "") + ". " + (talk.touch ? "Tap" : "E") + ": the source" : "Written for this demo. " + (talk.touch ? "Tap" : "E") + ": more";
+  }
+  function further() {
+    var c = D.companies[talk.at], here = [talk.at, c && c.island, "anywhere"], fit = D.finds.filter(function (f) { return here.indexOf(f.at) >= 0; }), left = fit.filter(function (f) { return !talk.said[f.says]; });
+    if (!left.length) { fit.forEach(function (f) { delete talk.said[f.says]; }); left = fit.filter(function (f) { return f !== talk.find; }); }
+    if (!left.length) return;
+    var near = here.map(function (k) { return left.filter(function (f) { return f.at === k; }); }).filter(function (q) { return q.length; })[0];
+    talk.find = near[Math.floor(Math.random() * near.length)];
+    talk.said[talk.find.says] = true;
+    tell(talk.find.says);
+  }
+  function aged(f) {
+    var d = Math.floor((Date.now() - Date.parse(f.day + "T12:00:00Z")) / 864e5), m = Math.round(d / 30.44);
+    return d <= 120 ? "" : m < 24 ? m + " months old" : Math.floor(m / 12) + " years old";
+  }
+  function reading() { return ui.open === "card" && !!ui.panel.querySelector(".vz-find"); }
+  function source() {
+    var f = talk.find;
+    if (!f) { further(); ui.world.wake(); return; }
+    show("card", h("div", { class: "vz-find" }, h("h2", null, "Where he read it"), h("p", { class: "lead" }, f.says), rowsOf([{ k: "Source", v: f.source }, { k: "The figure's day", v: day(f.day, true) + (aged(f) ? ": " + aged(f) : "") }]),
+      h("div", { class: "vz-links" }, out(f.url, "Open the source \u2197"), button("Something else", function () { show("", null); further(); ui.world.wake(); ui.stage.focus({ preventScroll: true }); }))));
+    var a = ui.panel.querySelector(".vz-find a");
+    if (a) a.focus({ preventScroll: true });
   }
   function table(cols, rows) { return h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, cols.map(function (c) { return h("th", { class: c[2] ? "num" : null, scope: "col" }, c[0]); }))), h("tbody", null, rows.map(function (r) { return h("tr", null, cols.map(function (c) { return h("td", { class: c[2] ? "num" : null }, c[1](r)); })); })))); }
   function words() {
@@ -214,7 +292,9 @@
     return h("div", null, h("h2", null, "Everything in it"), h("p", { class: "small" }, NOTICE + " Figures taken " + day(D.taken, true) + "."),
       h("section", null, h("h2", null, "The companies"), h("p", { class: "small" }, "Growth is how tall it stands. What it owes, as a part of all that it owns, is how red it is."), table([["Company", function (t) { return D.companies[t].name; }], ["Growth", function (t) { var c = D.companies[t]; return isNum(c.growth) ? pct(c.growth) : "\u2013"; }, true],
         ["Owes", function (t) { var c = D.companies[t]; return isNum(c.owes) ? part(c.owes) : "\u2013"; }, true], ["Sales, a year", function (t) { var c = D.companies[t]; return isNum(c.sales) ? cash(c.sales) : "\u2013"; }, true], ["Built as", function (t) { return D.kinds[D.companies[t].kind].name; }],
-        ["Island", function (t) { return ISLE[D.companies[t].island].name; }], ["To", function (t) { var c = D.companies[t]; return c.to ? h("span", { class: "nowrap" }, day(c.to, true)) : "\u2013"; }], ["Source", function (t) { return out(D.companies[t].url, "SEC"); }]], names)),
+        ["Island", function (t) { return ISLE[D.companies[t].island].name; }], ["To", function (t) { var c = D.companies[t]; return c.to ? h("span", { class: "nowrap" }, day(c.to, true)) : "\u2013"; }], ["Source", function (t) { return out(D.companies[t].url, "SEC"); }]].concat(ui.market && ui.market.feed ? [
+          ["Price", function (t) { var q = priced(t); return q ? price(q.price) : "\u2013"; }, true], ["Against its average", function (t) { var g = priced(t) && ui.market.ground(t, Date.now()); return isNum(g) ? pct(g, 0) : "\u2013"; }, true]] : []), names),
+        ui.market && ui.market.feed && priced(names[0]) ? h("p", { class: "small muted" }, "Prices: " + when(priced(names[0])) + ". " + replayed(priced(names[0]))) : null),
       h("section", null, h("h2", null, "The islands"), h("ul", { class: "list" }, D.islands.map(function (x) { return h("li", null, h("b", null, x.name + ". "), x.story + " ", x.reads.map(function (r, i) { return [i ? "; " : "", out(r.url, r.name)]; })); }))),
       h("section", null, h("h2", null, D.exchange.name + " (invented)"), h("p", { class: "small" }, D.exchange.story), poIndex(), table([["Company", function (c) { return c.name; }], ["Trade", function (c) { return tradeOf(c).name; }], ["Price", function (c) { var q = quoteOf(c); return q ? price(q.price) : "\u2013"; }, true],
         ["On the day", function (c) { var q = quoteOf(c); return q ? pct(q.change, 1) : "\u2013"; }, true], ["Since it listed", function (c) { var q = quoteOf(c); return q ? pct(q.price / c.first - 1) : "\u2013"; }, true], ["Invented to", function (c) { return c.says; }]], D.exchange.companies),
@@ -222,6 +302,8 @@
       h("section", null, h("h2", null, "The road"), table([["Model", function (s) { return out(s.url, s.model); }], ["Released", function (s) { return day(s.day, true); }], ["Work it can do", function (s) { return hours(s.hours); }, true]], D.road.steps.slice().reverse())),
       D.ships.map(function (s) { var c = say({ kind: "ship", s: { key: s.key } }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); }), h("details", null, h("summary", null, c.more[0]), h("ul", { class: "list" }, c.more[1]))); }),
       (function () { var c = say({ kind: "dam" }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.slice(0, 1).map(function (x) { return h("p", { class: "small" }, x); }), h("p", { class: "small muted" }, "Weights: " + D.dam.scale.map(function (q) { return q.weight + ", " + q.means; }).join(". ") + ". " + D.dam.times + " times as much on one side makes it cracking or healing."), table([["Part, last " + D.dam.days + " days", function (q) { return q.name; }], ["Cracks", function (q) { return q.cracks; }, true], ["Repairs", function (q) { return q.repairs; }, true]], D.dam.parts), h("details", null, h("summary", null, c.more[0]), h("ul", { class: "list" }, c.more[1]))); })(),
+      h("section", { class: "vz-finds" }, h("h2", null, "What the paper trader has read"), h("p", { class: "small" }, "Each was opened at its source before it went in. The day is the figure's own."),
+        h("ul", { class: "list" }, D.finds.map(function (f) { return h("li", null, h("span", { class: "muted" }, day(f.day, true) + (aged(f) ? " (" + aged(f) + ")" : "") + ": "), f.says + " ", out(f.url, f.source)); }))),
       ["sun", "wave", "balloon"].map(function (k) { var c = say({ kind: k }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); })); }));
   }
 
@@ -233,9 +315,10 @@
       ["Pirate ships", "how near?"].concat([D.ships.map(function (q) { return q.name + "   " + q.tell; })]),
       ["The dam", D.dam.word.toLowerCase(), [D.dam.says + ".", many(D.dam.cracks, "crack") + " and " + many(D.dam.repairs, "repair") + " in " + D.dam.days + " days."]],
       ["Sales grew most", "over $1 billion a year"].concat([fast.map(function (c) { return c.name + "   " + pct(c.growth); })]),
-      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.wave.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]],
-      ["The Exchange", "twelve invented companies", ["Prices of their own, a new one every five minutes,", "worked out in your browser from the date.", "A tent sells packs of options: pretend money."]],
-      ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0.", "News reports, each with its link."]]];
+      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]],
+      ["The Exchange", "twelve invented companies", ["Prices of their own, a new one every five minutes,", "worked out in your browser from the date.", "A tent sells packs of options: pretend money."]]].concat(ui.market && ui.market.feed ? [
+      ["Share prices", "a day late, by Databento", ["Each day replays the session before.", "The ground: the price against its average.", "The sea: how much SPY swings."]]] : []).concat([
+      ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0.", "News reports, each with its link."]]]);
     var p = pages[moves() ? Math.floor(Date.now() / 9000) % pages.length : 0], i;
     ctx.fillStyle = "#12282b"; ctx.fillRect(0, 0, w, hh);
     ctx.fillStyle = "#efe7d6"; ctx.fillRect(34, 34, w - 68, hh - 68);
@@ -255,6 +338,9 @@
   }
 
   var FAKE = {}, STALL = {};
+  function keyOf(name) { return FAKE[name] ? FAKE[name].key : BY[name]; }
+  function nameOf(key) { return STALL[key] ? STALL[key].name : D.companies[key] ? D.companies[key].name : key; }
+  function shopAt(name) { var k = keyOf(name); return !!k && !!po.g && po.g.sells(k); }
   var po = { g: null, tower: null, last: null, riding: false, timer: 0, fresh: 0, first: "", step: "", err: "", quick: false, health: "" };
   function tradeOf(c) { return D.exchange.trades.filter(function (g) { return g.key === c.trade; })[0]; }
   function quoteOf(c) { return ui.market ? ui.market.quote(c.key, Date.now()) : null; }
@@ -275,7 +361,7 @@
     var w = ui.world && ui.world.state, L = window.SystemViz && window.SystemViz.labels, t;
     if (!w || w.fly || po.riding || !L) return po.last = null;
     t = po.last = L.stoodBefore(w.things.filter(function (q) { return q.kind === "name"; }), w.cam.x, w.cam.z, w.cam.yaw, po.last);
-    return t && FAKE[t.t] ? t.t : null;
+    return t && shopAt(t.t) ? t.t : null;
   }
   function poStart() {
     if (!po.g) return;
@@ -296,6 +382,8 @@
   function poStep(now) {
     if (!ui.d) return;
     D.exchange.companies.forEach(function (c) { ui.d.names[c.name].long = ui.market.tall(c.key, now); });
+    Object.keys(D.companies).forEach(function (t) { ui.d.names[D.companies[t].name].d50 = groundOf(t, now); });
+    ui.d.market.sea = ui.market.sea(now);
     ui.world.update(ui.d);
   }
   function poHealth() {
@@ -305,12 +393,12 @@
     ui.world.purse(v.kept ? { start: v.start, bank: v.bank, belt: v.belt.map(function (b) { return { paid: b.paid, worth: b.worth }; }), good: v.good } : null);
   }
   function poShop() {
-    var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(FAKE[t].key, now).can, say = [v.belt.length, t, can, ui.open === "potions"].join();
+    var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(keyOf(t), now).can, say = [v.belt.length, t, can, ui.open === "potions"].join();
     if (ui.shop.getAttribute("data-say") === say) return;
     var had = ui.shop.contains(document.activeElement) ? document.activeElement.getAttribute("data-panel") || "pack" : null;
     ui.shop.setAttribute("data-say", say);
-    ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money on the Exchange's invented companies (B)", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
-    if (t) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", an invented company, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
+    ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money (B)", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
+    if (t) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + (FAKE[t] ? ", an invented company," : ", on its share price of the day before,") + " for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
     if (had) (ui.shop.querySelector(had === "pack" ? ".po-buy" : '[data-panel="potions"]') || ui.shop.firstChild).focus({ preventScroll: true });
   }
   function poOpen(first) { if (!po.g) return; po.err = ""; po.first = first; if (ui.open === "potions") ui.open = ""; show("potions", poPanel()); poShop(); }
@@ -325,8 +413,8 @@
     if (b) b.focus({ preventScroll: true }); else if (key) ui.panel.querySelector(".vz-x").focus({ preventScroll: true });
   }
   function poSeed() { var a = new Uint8Array(12); if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a); else for (var i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 256); return [].map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
-  function poBuy(c) {
-    var now = Date.now(), r = po.g.buy(now, c.key, poSeed());
+  function poBuy(key) {
+    var now = Date.now(), r = po.g.buy(now, key, poSeed());
     if (r.why) { po.err = r.why; poAgain(); return; }
     po.err = ""; po.fresh = r.pack.id; po.first = "";
     poHealth(); ui.world.mended("pack");
@@ -343,7 +431,7 @@
   var poS = null, PO_TIMES = { up: 0.7, tear: 0.55, out: 0.9, turn: 0.55 };
   function poScene(b) {
     if (poS || !ui.stage.isConnected) return;
-    var still = po.quick || !moves(), name = STALL[b.name].name, el = h("div", { class: "po-scene", role: "dialog", "aria-modal": "true", "aria-label": "A pack from " + name, tabindex: -1 }), hint = h("p", { class: "po-hint" }, "Pull along the top to tear it, or press a key. A tap goes straight to the card.");
+    var still = po.quick || !moves(), name = nameOf(b.name), el = h("div", { class: "po-scene", role: "dialog", "aria-modal": "true", "aria-label": "A pack from " + name, tabindex: -1 }), hint = h("p", { class: "po-hint" }, "Pull along the top to tear it, or press a key. A tap goes straight to the card.");
     show("", null);
     ui.world.calm(true);
     poS = { el: el, b: b, name: name, hint: hint, face: null, up: 0, tear: 0, out: 0, turn: 0, dir: 0, at: [], auto: false, drag: null, t: 0, t0: performance.now(), raf: 0, done: false, k: 1, y: 0, shown: 0, cv: h("canvas", { "aria-hidden": "true" }) };
@@ -402,7 +490,7 @@
     if (s.cv.width !== w || s.cv.height !== hh) { s.cv.width = w; s.cv.height = hh; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, hh);
     c.setTransform(s.k * dpr, 0, 0, s.k * dpr, w / 2, s.y * dpr);
-    window.SystemViz.packet(c, { t: s.t, up: s.up, tear: s.tear, dir: s.dir || 1, at: s.at.map(function (x) { return x === undefined ? null : x; }), out: s.out, turn: s.turn, tier: s.b.tier, look: "tents", name: s.name });
+    window.SystemViz.packet(c, { t: s.t, up: s.up, tear: s.tear, dir: s.dir || 1, at: s.at.map(function (x) { return x === undefined ? null : x; }), out: s.out, turn: s.turn, tier: s.b.tier, look: STALL[s.b.name] ? "tents" : (D.companies[s.b.name] || {}).kind || "tents", name: s.name });
   }
   function poFace() {
     var s = poS, b = s.b, q = po.g.view(Date.now()).tally.filter(function (x) { return x.key === b.tier; })[0], tier = q.name.toLowerCase(), go_ = h("button", { type: "button", class: "first", on: { click: poKeep } }, "Onto your belt");
@@ -437,7 +525,7 @@
   }
   function poLeft(b) { return b.state === "settling" ? "expired" : b.days === 0 ? "expires today" : b.days === 1 ? "1 day left" : b.days + " days left"; }
   function poRet(b) { return !isNum(b.ret) ? null : h("span", { class: b.ret >= 0 ? "po-up" : "po-down" }, (b.ret >= 0 ? "\u25b2 " : "\u25bc ") + pct(b.ret, 0)); }
-  function poName(b) { return STALL[b.name].name + " " + (b.cp === "C" ? "call" : "put") + " " + b.strike; }
+  function poName(b) { return nameOf(b.name) + " " + (b.cp === "C" ? "call" : "put") + " " + b.strike; }
   function poTier(k) { return h("span", { class: "po-tier po-" + k }, h("i", { "aria-hidden": "true" }), po.g.rules.chances.filter(function (q) { return q.key === k; })[0].name); }
   function poSellBtn(b) { return h("button", { type: "button", "data-po": "s" + b.id, disabled: b.noSale ? "" : null, title: b.noSale || null, "aria-label": "Sell " + poName(b), on: { click: function () { poSell(b.id); } } }, b.state === "selling" ? "Selling" : "Sell"); }
   function poRow(b, i) {
@@ -449,11 +537,11 @@
     return h("table", { class: "po-ch" }, h("tbody", null, o.chances.map(function (c) { return h("tr", null, h("td", null, poTier(c.key)), h("td", { class: "muted" }, c.days[1] === 0 ? "expires today" : c.days[0] + " to " + c.days[1] + " days left"), h("td", { class: "num" }, c.n ? part(c.p) : "none today")); })));
   }
   function poPack(now) {
-    var t = po.tower, c = t && FAKE[t], R = po.g.rules, o = c && po.g.offer(c.key, now);
-    if (!c) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, "On foot, a tent on the Exchange sells packs: walk up to one. Only its twelve invented companies have prices here."));
-    return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + ", an invented company, a call or a put, drawn at random. Every pack puts " + usd(R.pack) + " in."),
+    var t = po.tower, k = t && keyOf(t), R = po.g.rules, o = k && po.g.offer(k, now), q = k && !FAKE[t] ? ui.market.quote(k, now) : null;
+    if (!k) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, "On foot, a tent on the Exchange sells packs: walk up to one." + (ui.market && ui.market.feed ? " So does every real company's building, on its share price of the day before." : " The real companies have no price on this visit.")));
+    return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + (FAKE[t] ? ", an invented company, a call or a put, drawn at random." : ", a call or a put, drawn at random, priced by a formula from its share price" + (q && !q.old ? " of " + day(q.of) + ", replayed," : "") + " and its own swings: no market has this price.") + " Every pack puts " + usd(R.pack) + " in."),
       o.can ? poChances(o) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : null,
-      h("button", { type: "button", class: "first", "data-po": "buy", disabled: o.can ? null : "", on: { click: function () { poBuy(c); } } }, "Buy it for a pretend " + usd(R.pack)),
+      h("button", { type: "button", class: "first", "data-po": "buy", disabled: o.can ? null : "", on: { click: function () { poBuy(k); } } }, "Buy it for a pretend " + usd(R.pack)),
       h("label", { class: "small po-quick" }, h("input", { type: "checkbox", "data-po": "quick", checked: po.quick ? "" : null, on: { change: function (e) { po.quick = e.target.checked; } } }), "Straight to the card"));
   }
   function poTally(v) {
@@ -469,7 +557,8 @@
   }
   function poRules() {
     var R = po.g.rules, c = Math.round(R.cost * 100);
-    return h("ul", { class: "small po-rules" }, [R.apart, "The companies, their prices and their options are invented: a new price every five minutes while the Exchange is open, by a rule in this page's own script, and options priced from them by one formula (Black and Scholes). Nothing here could be bought anywhere.",
+    return h("ul", { class: "small po-rules" }, [R.apart, "On the Exchange the companies, their prices and their options are invented: a new price every five minutes while the market is open, by a rule in this page's own script, and options priced from them by one formula (Black and Scholes). Nothing here could be bought anywhere.",
+      "At a real company's building the price is Databento's, a day late: each day replays the session before, step by step at the same time of day, and closes at its close. Its options are priced by the same formula, from that price and from how much the company's own price has swung, so no market has these prices. A split turns a bottle into as many more, at a strike as much lower, worth what it was.",
       "A pack: first its rarity by the chances on it, then a call or a put, a coin toss, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a tent doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
       "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted.",
@@ -563,21 +652,22 @@
   }
   function open() {
     var d = made(), view = h("div", { class: "vz-view" }), tags = h("div", { class: "vz-tags", "aria-hidden": "true" }), seg = h("div", { class: "seg", role: "group", "aria-label": "Fly or walk" }), w = D.weather;
-    var bubble = h("div", { class: "vz-bubble hidden", "aria-hidden": "true" }, h("p"), h("p", { class: "small muted" }, "Written for this demo")), slip = h("div", { class: "vz-words hidden", "aria-hidden": "true" });
+    var bubble = h("div", { class: "vz-bubble hidden", role: "group", "aria-label": "The paper trader says" }, h("p"), h("button", { type: "button", class: "vz-src" })), slip = h("div", { class: "vz-words hidden", "aria-hidden": "true" });
     ui.tip = h("div", { class: "tip hidden", role: "tooltip" }); document.body.appendChild(ui.tip);
     ui.panel = h("section", { class: "vz-panel hidden", "aria-live": "polite" });
     ui.foot = h("div", { class: "vz-foot hidden" }); ui.shop = h("div", { class: "po-shop" });
     ui.names = h("span"); ui.haps = h("span"); ui.beasts = h("span"); ui.life = healthBar();
     ui.world = window.SystemViz({ h: kitH, mMul: mMul, mPut: mPut, mTurn: mTurn, mLook: mLook, mLens: mLens, mFlat: mFlat, isDark: dark, moves: moves, away: function () { return false; }, tipContent: tipContent, showTip: showTip, hideTip: hideTip, hours: hours, pct: pct, px: String,
       model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board });
-    var lines = {}, him = ui.world.state.him;
-    D.walk.forEach(function (s) { lines[D.companies[s.at].name] = s.says; });
-    Object.defineProperty(him, "said", { get: function () { return him.near ? { text: lines[him.at || him.by] || "Walk with me. I say a line at every stop.", until: Infinity } : null; }, set: function () {  } });
+    var him = ui.world.state.him;
+    talk.foot = bubble.lastChild; talk.touch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    bubble.addEventListener("click", function () { if (him.near) source(); });
+    Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
       h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words),
-        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "Developers", pct(w.wave.under)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
-      ui.panel, h("p", { class: "vz-say" }, NOTICE + " Figures of " + day(D.taken, true) + ".", h("span", { class: "vz-more" }, " The Exchange and its prices are invented.")), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
+        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
+      ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null, h("span", { class: "vz-more" }, " The Exchange and its prices are invented.")), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
     modes(seg); add(ui.names, labels()); add(ui.haps, events()); add(ui.beasts, creatures());
     document.getElementById("bar").replaceChildren(opener("hello", "About", hello), opener("sources", "Sources", sources), h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0"));
@@ -593,16 +683,20 @@
     poStart();
     window.addEventListener("resize", function () { ui.world.resize(); });
     if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { ui.world.wake(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.open) shut(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && ui.open) shut();
+      if (e.code === "KeyE" && him.near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (reading()) shut(); else source(); }
+    });
     show("hello", hello());
     ui.world.overview(true);
     var c = ui.world.state.cam;
     if (window.innerWidth > window.innerHeight) { c.x -= 16; c.y += 5; c.z += 15; c.yaw = -0.06; } else if (ui.world.state.phone) { c.x = 0; c.pitch = -0.58; }
   }
-  fetch("data.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (d) {
-    D = d;
+  function prices() { return fetch("prices.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  Promise.all([fetch("data.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), prices()]).then(function (got) {
+    D = got[0];
     D.exchange.companies.forEach(function (c) { FAKE[c.name] = c; STALL[c.key] = c; });
-    if (window.Exchange) { ui.market = window.Exchange.open(D.exchange); po.g = window.Exchange.game(ui.market, window.Exchange.store("isles-potions")); }
+    if (window.Exchange) { ui.market = window.Exchange.open(D.exchange, got[1]); po.g = window.Exchange.game(ui.market, window.Exchange.store("isles-potions")); }
     if (window.SystemViz) open(); else flat("The world's script didn't load.");
   }).catch(function (e) {
     if (window.console) console.error("the demo didn't start: " + e.message);
