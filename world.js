@@ -1745,13 +1745,13 @@
     return H;
   }
   function smite(H) { H.left = H.now -= 1; H.sand = 0; return H.now < 1; }
-  function rouse(H) { H.now = Math.max(1, Math.floor(H.most / 2)); H.left = H.now < H.most ? H.now : Infinity; H.sand = 0; return H; }
+  function rouse(H) { return Object.assign(H, vital()); }
   function trickle(H, dt, near) {
     H.sand = near ? H.sand + dt / LIFE.drain : Math.max(0, H.sand - dt * 1.5 / LIFE.drain);
     return H.sand >= 1;
   }
   var BEASTS = {
-    shark: { n: 4, sees: 26, leaves: 42, v: 5.6, stroll: 1.3, near: 1.2, warns: 0.85, r: 0.8, name: "A Wall Street shark", hint: "Shark: jump as it comes, or get to the shallows", trick: "It keeps to deep water: circles you, then darts straight at where you are. Jump over it, step aside, or wade to where it's shallow. It can bump what you ride, and no more." },
+    shark: { n: 4, sees: 26, leaves: 42, v: 5.6, stroll: 1.3, near: 1.2, warns: 0.85, r: 0.8, name: "A Wall Street shark", hint: "Shark: jump as it comes, or get to the shallows", ridden: "Shark: speed up, or steer for the shallows", trick: "It keeps to deep water: circles you, then darts straight at where you are. Jump over it, step aside, or wade to where it's shallow. It bites on the hover bike too: speed away from it." },
     quant: { n: 3, sees: 19, leaves: 30, v: 13, stroll: 5, near: 0.85, warns: 0.75, r: 0.35, name: "A quant", hint: "Quant: it goes where you're heading, so turn", trick: "From a hedge fund. It works out where you'll be and gets there in one quick straight step, along the dots you see on the ground. Change direction." },
     seller: { n: 2, sees: 17, leaves: 25, v: 0.85, stroll: 0.45, near: 5, warns: 0, r: 0.55, name: "An option seller", hint: "Option seller: time runs out near it, so walk off", trick: "From an institution. Slow, and patient: inside the clock on the ground around it your health runs out by the second, as time eats an option. You walk faster than it does." },
     zombie: { n: 6, crowd: 3, sees: 15, leaves: 24, v: 1.15, stroll: 0.5, near: 0.85, warns: 0.75, r: 0.35, name: "A zombie fund", hint: "Zombie funds: they fall as they grab, so go round", trick: "It should have closed years ago. Slow, never alone, and it falls flat as it grabs at you. Walk round it while it's down: it always gets up again." },
@@ -1894,6 +1894,95 @@
       put("legR", on(M, "legR", X, 0.52 * w * g)); put("legL", on(M, "legL", X, -0.52 * w * g));
       A = on(H, "armR", X, 0.25 - 0.4 * w * g + 1.3 * a); put("armR", A); put("foreR", on(A, "foreR", X, 0.7 - 0.65 * a)); A = on(H, "armL", X, 0.15 + 0.4 * w * g); put("armL", A); put("foreL", on(A, "foreL", X, 0.5));
     }
+    return L;
+  }
+
+  var PITCH = { sees: 9, by: 2.4, room: 1.7, v: 1.3, stroll: 0.45, comes: 9, stays: 40, leaves: 7, rest: 25, r: 0.4 };
+  var HAWKS = { nine: [1.16, 0.94, 0], hush: [0.96, 1.10, 1], all: [1.0, 1.0, 2], door: [1.08, 1.03, 3] };
+  function peddlers(m, few) {
+    var S = sewer(m), N = few ? 7 : 9, ink = rgb("#27231f"), bone = rgb("#e6ddca"), sackcloth = rgb("#968c7b"), rope = rgb("#6f6759"), skin = [rgb("#d9b89a"), rgb("#e6d2bd"), rgb("#8f6b52"), rgb("#c49a78")], i;
+    var LOOK = { nine: ["#6d745f", "#544c42", "#3b342e"], hush: ["#474a55", "#33353d", "#24252b"], all: ["#6b5a70", "#50545a", "#3a3230"], door: ["#4f6668", "#5d5148", "#2f2a27"] };
+    function flat(p, col, from) { m.face(p, col, { out: from || [0, 1, 9], thin: 0.4 }); }
+    function eyes_(z, y, w) { [-1, 1].forEach(function (k) { flat([[0.045 * k - w, y, z], [0.045 * k + w, y, z], [0.045 * k + w * 0.8, y + w * 1.5, z], [0.045 * k - w * 0.8, y + w * 1.5, z]], ink); }); }
+    function nose(c, l) { m.face([[-0.022, 1.545, -0.125], [0.022, 1.545, -0.125], [0, 1.535, -0.125 - l]], tint(c, 0.8), {}); m.face([[-0.022, 1.545, -0.125], [0, 1.535, -0.125 - l], [0, 1.61, -0.125]], c, { out: [0.2, 1.5, 0] }); m.face([[0.022, 1.545, -0.125], [0, 1.535, -0.125 - l], [0, 1.61, -0.125]], tint(c, 0.9), { out: [-0.2, 1.5, 0] }); }
+    function hat(y, x, r, h_, col) { var A = ring(x, y, 0, r * 1.75, N, 0.3), B = ring(x, y + 0.012, 0, r, N, 0.3); for (var k = 0; k < N; k++) m.face([A[k], A[(k + 1) % N], B[(k + 1) % N], B[k]], tint(col, k % 2 ? 0.86 : 1.04), { out: [x, y - 1, 0], thin: 0.5 }); var from = m.n; S.tube([[y + 0.008, r, r], [y + h_, r * 0.86, r * 0.86]], col, N); for (; from < m.n; from++) m.f[from * 7] += x; }
+    function person(who, face) {
+      var L = LOOK[who].map(rgb), P = who + ".", c = skin[HAWKS[who][2]];
+      [["R", 1], ["L", -1]].forEach(function (q) {
+        var k = q[1];
+        S.part(P + "thigh" + q[0], [0.11 * k, 0.84, 0], function () { S.limb([0.105 * k, 0.87, 0], [0.115 * k, 0.45, -0.01], 0.088, 0.070, L[1]); });
+        S.part(P + "shin" + q[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.115 * k, 0.465, -0.01], [0.115 * k, 0.12, 0], 0.070, 0.056, L[1]); S.slab(0.115 * k - 0.066, 0.115 * k + 0.066, 0, 0.13, who === "hush" ? -0.26 : -0.19, 0.08, L[2]); });
+        S.part(P + "arm" + q[0], [0.24 * k, 1.29, 0], function () { S.limb([0.238 * k, 1.335, 0], [0.30 * k, 1.03, 0.01], 0.074, 0.060, L[0]); });
+        S.part(P + "fore" + q[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.055, 0.01], [0.31 * k, 0.80, -0.03], 0.062, 0.056, L[0]); S.limb([0.31 * k, 0.81, -0.03], [0.31 * k, 0.70, -0.05], 0.036, 0.032, c); [-1, 0, 1].forEach(function (f) { if (!few) m.face([[0.31 * k + 0.021 * f - 0.010, 0.71, -0.05], [0.31 * k + 0.021 * f + 0.010, 0.71, -0.05], [0.31 * k + 0.030 * f, 0.60, -0.085]], c, { thin: 0.3 }); }); });
+      });
+      S.part(P + "head", [0, 1.44, 0], function () { S.tube([[1.40, 0.060, 0.060], [1.47, 0.092, 0.100, -0.01], [1.60, 0.122, 0.130], [1.74, 0.088, 0.096]], c, N); face(c, L); });
+      return L;
+    }
+    tag("cloth", [m]);
+    var A = person("nine", function (c) { eyes_(-0.136, 1.585, 0.014); nose(c, 0.055); flat([[-0.045, 1.490, -0.112], [0.050, 1.500, -0.112], [0.044, 1.510, -0.114], [-0.040, 1.502, -0.114]], ink); hat(1.70, 0, 0.118, 0.10, rgb("#4d4640")); });
+    S.part("nine.coat", [0, 0.84, 0], function () {
+      S.tube([[0.52, 0.350, 0.300, 0.01], [0.86, 0.335, 0.290], [1.10, 0.300, 0.245], [1.32, 0.250, 0.170], [1.42, 0.110, 0.100]], A[0], N);
+      [[-0.17, 0.62, "#87907a"], [0.02, 0.66, "#57606a"], [0.16, 0.80, "#7b6a72"], [-0.15, 0.90, "#5b5148"], [0.05, 0.98, "#8b8778"], [-0.10, 1.12, "#6a7a80"]].forEach(function (q) { var y = q[1], z = -0.318 + Math.max(0, y - 0.86) * 0.20 + Math.abs(q[0]) * 0.42; flat([[q[0] - 0.065, y, z], [q[0] + 0.065, y + 0.012, z], [q[0] + 0.060, y + 0.135, z + 0.022], [q[0] - 0.060, y + 0.125, z + 0.022]], rgb(q[2])); });
+      [[-0.12, 0.70, "#7b6a72"], [0.10, 0.84, "#87907a"], [-0.04, 1.02, "#57606a"]].forEach(function (q) { var y = q[1], z = 0.322 - Math.max(0, y - 0.86) * 0.22 - Math.abs(q[0]) * 0.30; flat([[q[0] - 0.07, y, z], [q[0] + 0.07, y, z], [q[0] + 0.07, y + 0.13, z - 0.024], [q[0] - 0.07, y + 0.13, z - 0.024]], rgb(q[2]), [0, 1, -9]); });
+    });
+    ["#6d6f78", "#7a6a5c", "#59645a", "#71606f", "#4d565c", "#857d6f", "#5a4d45", "#66705f"].forEach(function (c, k) { S.part("nine.hat" + k, [0, 1.79 + 0.092 * k, 0], function () { hat(1.79 + 0.092 * k, 0, 0.112 - 0.004 * k, 0.084, rgb(c)); }); });
+    var B = person("hush", function (c) { eyes_(-0.139, 1.632, 0.011); hat(1.655, 0, 0.135, 0.20, rgb("#31333b")); });
+    S.part("hush.coat", [0, 0.84, 0], function () {
+      S.tube([[0.20, 0.270, 0.230, 0.02], [0.84, 0.205, 0.165], [1.30, 0.262, 0.165], [1.42, 0.140, 0.120]], B[0], N); S.tube([[1.38, 0.150, 0.140], [1.610, 0.178, 0.172]], tint(B[0], 1.22), N, { open: true });
+      [1, -1].forEach(function (k) {
+        flat([[0.03 * k, 1.30, -0.172], [0.03 * k, 0.42, -0.232], [0.30 * k, 0.40, -0.300], [0.25 * k, 1.27, -0.205]], tint(B[0], 1.45));
+        for (i = 0; i < (few ? 3 : 5); i++) { var y = 0.52 + i * (few ? 0.25 : 0.15), z = -0.262 + (y - 0.42) * 0.066; flat([[0.075 * k, y, z - 0.022], [0.225 * k, y + 0.01 * (i % 2), z - 0.050], [0.220 * k, y + 0.095, z - 0.044], [0.075 * k, y + 0.090, z - 0.018]], bone); flat([[0.130 * k, y + 0.032, z - 0.052], [0.165 * k, y + 0.032, z - 0.056], [0.150 * k, y + 0.062, z - 0.054]], rgb("#5b4a66")); }
+      });
+    });
+    var C = person("all", function (c) { eyes_(-0.136, 1.590, 0.017); nose(c, 0.035); flat([[-0.070, 1.505, -0.110], [0, 1.480, -0.122], [0.070, 1.505, -0.110], [0.050, 1.525, -0.117], [-0.050, 1.525, -0.117]], ink); flat([[-0.045, 1.510, -0.124], [0.045, 1.510, -0.124], [0.040, 1.520, -0.124], [-0.040, 1.520, -0.124]], bone); S.tube([[1.665, 0.128, 0.134], [1.755, 0.100, 0.108], [1.80, 0.030, 0.032]], rgb("#4a4450"), N); });
+    S.part("all.coat", [0, 0.84, 0], function () {
+      S.tube([[0.58, 0.300, 0.235, 0.01], [0.96, 0.225, 0.180], [1.30, 0.255, 0.170], [1.42, 0.115, 0.100]], C[0], N);
+      [-0.20, 0.20].forEach(function (x) { S.limb([x, 0.95, 0.21], [x * 2.6, 2.05, 0.30], 0.020, 0.018, rgb("#6b5f52")); }); S.limb([-0.70, 1.52, 0.27], [0.70, 1.52, 0.27], 0.020, 0.020, rgb("#6b5f52")); m.face([[-0.72, 1.50, 0.262], [0.72, 1.50, 0.262], [0.72, 1.545, 0.262], [-0.72, 1.545, 0.262]], rgb("#6b5f52"), {});
+    });
+    [[-0.62, 1.50, "#b7ab98"], [-0.31, 1.62, "#a39a8c"], [0.02, 1.82, "#c0b5a3"], [0.34, 1.60, "#a99f90"], [0.64, 1.52, "#b2a693"]].forEach(function (q, k) {
+      S.part("all.pal" + k, [q[0], q[1], 0.27], function () {
+        var x = q[0], y = q[1], z = 0.262, c = rgb(q[2]), O = ring(x, 0, 0, 0.115, 8, 0.39).map(function (p) { return [p[0], y + 0.40 + p[2] * 1.18, z]; });
+        [0, 0.020].forEach(function (d) { m.face(O.map(function (p) { return [p[0], p[1], z + d]; }), d ? tint(c, 0.7) : c, { out: [x, y, d ? -9 : 9], thin: 0.2 }); m.face([[x - 0.18, y, z + d], [x + 0.18, y, z + d], [x + 0.13, y + 0.23, z + d], [x + 0.05, y + 0.29, z + d], [x - 0.05, y + 0.29, z + d], [x - 0.13, y + 0.23, z + d]], d ? tint(c, 0.7) : c, { out: [x, y, d ? -9 : 9], thin: 0.2 }); });
+        [-1, 1].forEach(function (s) { flat([[x + 0.040 * s - 0.013, y + 0.410, z - 0.006], [x + 0.040 * s + 0.013, y + 0.410, z - 0.006], [x + 0.040 * s, y + 0.440, z - 0.006]], ink, [x, 1, 9]); }); flat([[x - 0.045, y + 0.355, z - 0.006], [x, y + 0.335, z - 0.006], [x + 0.045, y + 0.355, z - 0.006], [x, y + 0.350, z - 0.006]], ink, [x, 1, 9]);
+      });
+    });
+    var D = person("door", function (c) { eyes_(-0.136, 1.590, 0.012); nose(c, 0.045); flat([[-0.075, 1.520, -0.124], [0, 1.538, -0.140], [0.075, 1.520, -0.124], [0.060, 1.508, -0.122], [0, 1.518, -0.134], [-0.060, 1.508, -0.122]], rgb("#4c443e")); S.tube([[1.680, 0.126, 0.132], [1.790, 0.120, 0.126]], rgb("#3f5254"), N); flat([[-0.10, 1.688, -0.120], [0.10, 1.688, -0.120], [0.07, 1.672, -0.205], [-0.07, 1.672, -0.205]], ink, [0, 1, 0]); });
+    S.part("door.coat", [0, 0.84, 0], function () {
+      S.tube([[0.48, 0.320, 0.250, 0.01], [0.92, 0.262, 0.205], [1.30, 0.285, 0.185], [1.42, 0.125, 0.105]], D[0], N);
+      [-0.09, 0.09].forEach(function (x) { for (i = 0; i < 3; i++) flat([[x - 0.014, 0.92 + 0.13 * i, -0.214 + 0.012 * i], [x + 0.014, 0.92 + 0.13 * i, -0.214 + 0.012 * i], [x, 0.945 + 0.13 * i, -0.214 + 0.012 * i]], bone); });
+      S.slab(-0.46, -0.38, 0.32, 2.24, 0.24, 0.32, rgb("#5e5449")); S.slab(0.38, 0.46, 0.32, 2.24, 0.24, 0.32, rgb("#5e5449")); S.slab(-0.50, 0.50, 2.24, 2.34, 0.22, 0.34, rgb("#5e5449")); S.slab(-0.46, 0.46, 0.26, 0.32, 0.24, 0.32, rgb("#5e5449"));
+      [0.13, -0.13].forEach(function (x) { S.limb([x, 1.42, -0.06], [x * 1.3, 1.36, 0.25], 0.022, 0.022, rope); });
+    });
+    S.part("door.leaf", [-0.38, 1.0, 0.27], function () { S.slab(-0.38, 0.38, 0.33, 2.23, 0.255, 0.295, rgb("#8c8272")); [[0.46, 1.12], [1.28, 2.08]].forEach(function (y) { [-0.30, 0.04].forEach(function (x) { [0.250, 0.300].forEach(function (z) { m.face([[x, y[0], z], [x + 0.26, y[0], z], [x + 0.26, y[1], z], [x, y[1], z]], rgb("#6f675a"), { out: [0, 1, z > 0.27 ? -9 : 9], thin: 0.2 }); }); }); }); S.slab(0.29, 0.34, 1.16, 1.23, 0.20, 0.35, ink); });
+    S.part("sack", [0.20, 0, 0.80], function () {
+      var from = m.n; S.tube([[0.005, 0.255, 0.300], [0.13, 0.340, 0.390], [0.33, 0.300, 0.330], [0.47, 0.130, 0.140, -0.05], [0.53, 0.050, 0.052, -0.09], [0.60, 0.100, 0.100, -0.12]], sackcloth, N, { thin: 0.2 });
+      S.tube([[0.505, 0.066, 0.068, -0.08], [0.545, 0.064, 0.066, -0.09]], rope, N, { open: true });
+      for (; from < m.n; from++) { m.f[from * 7] += 0.20; m.f[from * 7 + 2] += 0.80; }
+      [[0.02, 0.20, -0.12], [0.34, 0.14, 0.10]].forEach(function (q) { flat([[q[0], q[1], 0.80 + q[2] - 0.32], [q[0] + 0.11, q[1] + 0.01, 0.80 + q[2] - 0.32], [q[0] + 0.10, q[1] + 0.12, 0.80 + q[2] - 0.30], [q[0] + 0.01, q[1] + 0.11, 0.80 + q[2] - 0.30]], rgb("#7d7466"), [0, 0.2, 9]); });
+    });
+    S.part("rope", [0.31, 0.78, 0.26], function () { S.limb([0.20, 0.52, 0.71], [0.315, 0.79, 0.27], 0.014, 0.012, rope); });
+    tag(null, [m]);
+    return S.parts;
+  }
+  function peddlerPose(k_, P, q) {
+    var L = [], up = [0, 1, 0], X = [1, 0, 0], O = [0, 0, 1], K = LEGS.you, tall = K.thigh + K.shin, G = gait(PITCH.v, q.step, K), g = q.go, hip = tall + (G.hip - tall) * g, S = HAWKS[q.who], t = q.t + S[2] * 2.7, w = q.who + ".", swing = clamp((G.feet[0].f - G.feet[1].f) / 0.8, -1.2, 1.2) * g, i, A, H, B, C;
+    var ground = k_.mMul(k_.mPut(q.x, q.y + q.soft, q.z, S[0], S[1], S[0]), k_.mTurn(up, -q.turn, [0, 0, 0])), base = k_.mMul(ground, k_.mPut(0, hip - tall, 0, 1));
+    function put(name, m) { L.push([P[name], k_.mMul(base, m)]); }
+    function on(m, name, ax, r) { return k_.mMul(m, k_.mTurn(ax, r, P[name].at)); }
+    C = k_.mTurn(X, -(0.07 + 0.07 * g + 0.05 * q.offer) + 0.012 * Math.sin(t * 1.5), P[w + "coat"].at);
+    [["R", 1], ["L", -1]].forEach(function (s, n) {
+      var F = G.feet[n], b = leg_(F.f * g, hip - F.y * g, K), T = k_.mTurn(X, b.hip, P[w + "thigh" + s[0]].at), a;
+      put(w + "thigh" + s[0], T); put(w + "shin" + s[0], on(T, w + "shin" + s[0], X, -b.knee));
+      a = n ? on(C, w + "armL", X, 0.10 + swing * 0.4 + q.offer * (0.95 + 0.06 * Math.sin(t * 2.3))) : on(C, w + "armR", X, -0.42);
+      put(w + "arm" + s[0], a); put(w + "fore" + s[0], on(a, w + "fore" + s[0], X, n ? 0.25 + 0.75 * q.offer : 0.02));
+    });
+    put(w + "coat", C);
+    H = on(on(C, w + "head", up, clamp(q.look, -0.9, 0.9)), w + "head", O, (0.05 + 0.07 * q.offer) * Math.sin(t * 0.9)); put(w + "head", H);
+    if (q.who === "nine") for (i = 0, A = H; i < 8; i++) { A = on(A, "nine.hat" + i, O, 0.030 * Math.sin(t * 1.3 - i * 0.35) + 0.012 * (i % 3 - 1)); put("nine.hat" + i, A); }
+    if (q.who === "all") for (i = 0; i < 5; i++) put("all.pal" + i, on(on(C, "all.pal" + i, X, (0.05 + 0.10 * q.offer) * Math.sin(t * (1.4 + 1.6 * q.offer) + i * 0.9)), "all.pal" + i, O, 0.05 * Math.sin(t * 0.8 + i * 2)));
+    if (q.who === "door") put("door.leaf", on(C, "door.leaf", up, -0.10 - 0.55 * q.offer - 0.04 * Math.sin(t * 1.1)));
+    B = k_.mMul(ground, k_.mTurn(O, 0.05 * Math.sin(q.step * 6.28318) * g, P.sack.at)); if (q.empty) B = k_.mMul(B, k_.mPut(0, 0, 0, 1, 0.28, 1));
+    L.push([P.sack, B]); if (!q.empty) L.push([P.rope, ground]);
     return L;
   }
 
@@ -3871,6 +3960,7 @@
       if (here && !him.wet && him.fade >= 1) shade_(him.x, him.y, him.z, 0.95, 0.55);
       if (you.part && you.open > 0.6 && you.out > 0.5 && !car.on && (gy = groundAt(W.cam.x, W.cam.z)) > W.flood - 0.05) shade_(W.cam.x, gy, W.cam.z, 0.6, 0.5 / (1 + 0.8 * Math.max(0, you.y - gy)));
       if (you.part && car.open > 0.6 && !car.wet) shade_(car.x, groundAt(car.x, car.z), car.z, 1.7, 0.36);
+      (W.folk || []).forEach(function (q) { if (!q.gone && Math.hypot(q.x - c.x, q.z - c.z) < 60) shade_(q.x, q.y, q.z, 0.6, 0.5); });
       if (W.wild && W.beasts) W.beasts.forEach(function (q) { if (!q.gone && q.who !== "shark" && Math.hypot(q.x - c.x, q.z - c.z) < 60) shade_(q.x, q.y, q.z, q.who === "seller" ? 0.95 : 0.55, 0.5 * q.tall); });
       var dark = P.length;
       if (here && him.point && him.hand && him.raise > 0.7) {
@@ -3923,9 +4013,10 @@
     function safe(x, z, gap) { return HAVEN.some(function (q) { return Math.hypot(x - q[0], z - q[1]) < q[2] + (gap || 0); }); }
     function deep(x, z, r) { for (var i = 0; i < 9; i++) if (high(i ? x + r * Math.cos(i * 0.7854) : x, i ? z + r * Math.sin(i * 0.7854) : z) > W.flood + 0.02) return false; return true; }
     function roomy(x, z) { return Math.max(Math.abs(x), Math.abs(z)) < 320 && deep(x, z, SHALLOWS) && open(x, z, 1.6) && !safe(x, z, 2) && W.fleet.every(function (f) { return Math.hypot(f.x - x, f.z - z) > 10; }) && !(him.sewn && W.d.him && Math.hypot(him.x - x, him.z - z) < 2.6); }
+    function riding() { return !W.fly && car.on && !(W.go && W.go.far > 3); }
     function playing() {
       var r = W.reading ? W.reading() : "";
-      return onfoot() && W.rise > 0.98 && !W.calmed && !him.called && !(r && (r !== "looks" || you.v < 0.3)) && (you.v > 0.1 || performance.now() - W.touched < 20000);
+      return (onfoot() || riding()) && W.rise > 0.98 && !W.calmed && !W.pitch && !him.called && !(r && (r !== "looks" || you.v < 0.3)) && ((car.on ? Math.abs(car.v) > 1 : you.v > 0.1) || performance.now() - W.touched < 20000);
     }
     function poor() { return W.health.now <= Math.max(1, Math.floor(W.health.most / 3)); }
     function den() {
@@ -4003,13 +4094,26 @@
       if (smite(W.health)) felled();
       return true;
     }
+    function wakeAt(x0, z0) {
+      for (var tries = 0, i, k, r, x, z, y, isle, S = W.shape.isles; S.length && tries < 4000; tries++) {
+        isle = S[Math.floor(fate() * S.length)]; r = isle.r * Math.sqrt(fate()); k = fate() * 6.2832; x = isle.x + r * Math.cos(k); z = isle.z + r * Math.sin(k); if (Math.hypot(x - x0, z - z0) < 30 || W.beasts.some(function (q) { return q.who !== "caller" && Math.hypot(q.home[0] - x, q.home[1] - z) < BEASTS[q.who].sees + 8; })) continue;
+        y = groundAt(x, z);
+        if (y < W.flood + 0.35 || !open(x, z, 1.6) || posts().some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2] + 1.6; })) continue;
+        for (i = 0; i < 16; i++) { r = i < 8 ? 1 : 2.2; if (Math.abs(groundAt(x + r * Math.cos(i * 0.7854), z + r * Math.sin(i * 0.7854)) - y) > 0.45) break; }
+        if (i === 16) return { x: x, z: z };
+      }
+      return clear(LAMP.x + 0.4, LAMP.z + 7, 1);
+    }
     function felled() {
-      var c = W.cam, at = clear(LAMP.x + 0.4, LAMP.z + 7, 1);
+      var c = W.cam, at = wakeAt(c.x, c.z), rode = car.on;
+      car.on = false; car.v = car.pull = 0; W.rides = false;
       rouse(W.health);
       Object.assign(you, { shove: null, path: null, pace: 0, flow: 0, v: 0, gait: 0, soft: 0, air: false, open: 0, near: 1, lift: 0, slip: [0, 0, 0], y: groundAt(at.x, at.z), at: [at.x, at.z], turn: Math.atan2(LAMP.x - at.x, -(LAMP.z - at.z)) });
       Object.assign(c, { x: at.x, y: you.y + EYE, z: at.z, yaw: you.turn, pitch: 0.10 });
       W.go = null; W.calm = W.t + 3; W.woke = true;
       W.beasts.forEach(homed);
+      if (rode) feet();
+      if (W.onfell) W.onfell();
     }
     function homed(q) {
       Object.assign(q, { x: q.home[0], z: q.home[1], to: null, vain: 0, round: 0, act: 0, aims: 0, lies: 0, go: 0, air: false, soft: 0, look: 0 }); set_(q, q.who === "caller" ? "away" : "idle"); q.wait = q.who === "caller" ? Math.max(q.wait, 60) : 2;
@@ -4051,7 +4155,7 @@
             x = q.x + Math.sin(q.turn) * 10.5 * dt / n; z = q.z - Math.cos(q.turn) * 10.5 * dt / n; q.left -= 10.5 * dt / n;
             if (!roomy(x, z) || q.left < 0) { set_(q, "rest"); break; }
             q.x = x; q.z = z;
-            if (Math.hypot(c.x - x, c.z - z) < K.near + (W.rides ? 0.9 : 0)) { if (W.rides) { bumped(q); set_(q, "rest"); } else if (reaches(q, x, z, K.near) && hit(q) && q.is === "lunge") set_(q, "rest"); }
+            if (Math.hypot(c.x - x, c.z - z) < K.near + (W.rides ? 0.9 : 0)) { if (W.rides) { if (bitten(q) && q.is === "lunge") set_(q, "rest"); } else if (reaches(q, x, z, K.near) && hit(q) && q.is === "lunge") set_(q, "rest"); }
           }
           q.act = Math.min(1, q.act + dt * 6);
         } else if (q.is === "rest") { swim(q, q.turn, 4, dt, 1); q.act = Math.max(0, q.act - dt * 1.5); if (q.at > 2.4) { q.round = 1; set_(q, may ? "hunt" : "idle"); } }
@@ -4111,7 +4215,13 @@
       q.go += ((dt && got / dt > 0.15 ? 1 : 0) - q.go) * Math.min(1, dt * 7);
       q.look += (clamp(far < K.sees && !W.fly ? angle(to - q.turn) : 0.5 * Math.sin(W.t * 0.5 + q.home[0]), -0.9, 0.9) - q.look) * Math.min(1, dt * 3);
     }
-    function bumped(q) { car.v *= 0.5; if (isNum(car.roll)) car.roll += 0.20 * q.hand; if (isNum(car.tip)) car.tip += 0.08; W.calm = W.t + LIFE.spare; }
+    function bitten(q) {
+      if (W.t < W.calm || !W.rides) return false;
+      car.v *= 0.5; if (isNum(car.roll)) car.roll += 0.20 * q.hand; if (isNum(car.tip)) car.tip += 0.08;
+      W.calm = W.struck = W.t; W.calm += LIFE.spare;
+      if (smite(W.health)) felled();
+      return true;
+    }
     function shoved(dt) {
       var p = you.shove, c = W.cam, far = Math.min(p.left, 12 * dt), n = Math.max(1, Math.ceil(far / 0.2)), i;
       for (i = 0; i < n; i++) tread(you, c, p.x, p.z, far / n, 0.5, bump, far / n);
@@ -4125,7 +4235,7 @@
       if (!moving) { if (!W.stood) W.beasts.forEach(homed); W.stood = true; W.may = false; you.shove = null; tell(); return; }
       W.stood = false;
       landed = W.aloft && !W.fly && !W.go; W.aloft = W.fly || !!(W.go && W.go.far > 3);
-      W.may = playing(); W.rides = !W.fly && car.on && W.rise > 0.98; W.eaten = null;
+      W.rides = riding() && playing(); W.may = !W.rides && playing(); W.eaten = null;
       if (!W.may && !W.rides) W.calm = Math.max(W.calm, W.t + 2.5);
       if (you.shove) shoved(dt);
       W.beasts.forEach(function (q) {
@@ -4143,12 +4253,12 @@
     }
     function tell() {
       var H = W.health, c = W.cam, q = null, low = Infinity, d, side = "", say;
-      if (W.wild && W.beasts && W.may) W.beasts.forEach(function (o) { var l = o.far - (o.is === "wind" ? 30 : 0) - (o === W.eaten ? 40 : 0) - (o.is === "ring" ? 20 : 0); if (after(o) && l < low) { low = l; q = o; } });
+      if (W.wild && W.beasts && (W.may || W.rides)) W.beasts.forEach(function (o) { if (W.rides && o.who !== "shark") return; var l = o.far - (o.is === "wind" ? 30 : 0) - (o === W.eaten ? 40 : 0) - (o.is === "ring" ? 20 : 0); if (after(o) && l < low) { low = l; q = o; } });
       if (q) { d = angle(Math.atan2(q.x - c.x, -(q.z - c.z)) - c.yaw); side = Math.abs(d) < 0.55 ? "ahead" : Math.abs(d) > 2.4 ? "behind" : d > 0 ? "right" : "left"; }
-      say = [H.now, H.most, Math.round(H.sand * 12), q ? q.who : "", side, W.fly, W.wild, !!W.game, !!W.woke].join();
+      say = [H.now, H.most, Math.round(H.sand * 12), q ? q.who : "", side, W.fly, W.wild, !!W.game, !!W.woke, !!W.rides].join();
       if (say === W.lifeSaid) return;
       W.lifeSaid = say;
-      if (W.onlife) W.onlife({ now: H.now, most: H.most, sand: H.sand, who: q ? q.who : null, hint: q ? BEASTS[q.who].hint : null, side: side, show: !W.fly && (W.wild || !!W.game), woke: !!W.woke, ring: !!(q && q.who === "caller") });
+      if (W.onlife) W.onlife({ now: H.now, most: H.most, sand: H.sand, who: q ? q.who : null, hint: q ? W.rides && BEASTS[q.who].ridden || BEASTS[q.who].hint : null, side: side, show: !W.fly && (W.wild || !!W.game), woke: !!W.woke, ring: !!(q && q.who === "caller") });
       W.woke = false;
     }
     function omen() {
@@ -4184,6 +4294,87 @@
     }
     function beastAt(o, d, reach) {
       return !W.wild || !W.beasts ? null : W.beasts.reduce(function (best, q) { var s = q.gone ? Infinity : hitCyl(o, d, { x: q.x, z: q.z, r: W.fly ? 1.6 : q.who === "shark" ? 1.3 : 0.7, y0: q.y - 0.3, y1: q.y + { shark: 2.0, quant: 2.5, seller: 3.8, zombie: 1.8, caller: 2.5 }[q.who] }); return s < reach && (!best || s < best.s) ? { s: s, t: { kind: "creature", who: q.who, name: BEASTS[q.who].name, trick: BEASTS[q.who].trick } } : best; }, null);
+    }
+
+    W.hawk = hawk; W.pitched = pitches;
+    function hushed() {
+      var red = W.alarm ? W.alarm() : (W.d.marks || []).some(function (q) { return q.kind === "out"; });
+      return red || !onfoot() || W.rise < 0.98 || !!W.calmed || !!him.called || !!(W.reading && W.reading());
+    }
+    function pitches() {
+      var roll = seeded(7310), flood = W.flood, isles = W.shape.isles.filter(function (q, i) { return W.d.districts[i].key !== "book"; }), wild_ = (W.beasts || []).filter(function (q) { return q.who !== "caller"; }), S = [];
+      W.folk = []; W.folkOf = W.shape.key; W.flood = 0;
+      if (isles.length) W.d.bags.people.forEach(function (p, i) {
+        for (var tries = 0, isle, a, r, x, z, y, need; tries < 4000; tries++) {
+          isle = isles[(HAWKS[p.key][2] * 2 + 1 + Math.floor(tries / 60)) % isles.length]; need = tries < 1600 ? 30 : 12;
+          r = isle.r * Math.sqrt(roll()); a = roll() * 6.2832; x = isle.x + r * Math.cos(a); z = isle.z + r * Math.sin(a); y = groundAt(x, z);
+          if (y < 0.35 || !open(x, z, 1.5) || safe(x, z, 6) || S.some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < need; }) || wild_.some(function (q) { return Math.hypot(q.home[0] - x, q.home[1] - z) < 14; }) || posts().some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2] + 1.7; }) ||
+            !(tries < 1000 ? [0.7, 1.5, 2.3] : [0.7, 1.4]).every(function (k) { for (var j = 0; j < 8; j++) { var g = groundAt(x + k * Math.cos(j * 0.7854), z + k * Math.sin(j * 0.7854)); if (g < 0.25 || Math.abs(g - y) > 0.45) return false; } return true; })) continue;
+          S.push([x, z]);
+          W.folk.push({ who: p.key, i: i, home: [x, z], x: x, z: z, y: y, turn: Math.atan2(x - isle.x, -(z - isle.z)), hand: i % 2 ? 1 : -1, is: "home", at: 0, wait: 2 + 4 * roll(), to: null, told: false, far: 999, vain: 0, go: 0, step: roll(), look: 0, offer: 0, empty: !p.t, gone: false, air: false, up: 0, top: 0, soft: 0, hard: 0, down: 9, hang: 0 });
+          break;
+        }
+      });
+      W.flood = flood;
+    }
+    function sent(q) { Object.assign(q, { x: q.home[0], z: q.home[1], to: null, vain: 0, go: 0, offer: 0, air: false, soft: 0, look: 0, wait: 2 }); q.y = groundAt(q.x, q.z); set_(q, "home"); }
+    function spoken(q) {
+      if ((W.pitch || null) === (q || null)) return;
+      W.pitch = q || null; W.still_ = W.t + PITCH.rest;
+      if (W.onpitch) W.onpitch(q ? W.d.bags.people.filter(function (p) { return p.key === q.who; })[0] || null : null);
+    }
+    function hawk(dt, moving) {
+      var c = W.cam, n = Math.max(1, Math.ceil(dt * 30 - 1e-6)), hush, busy;
+      if (!W.wild || !W.d.bags) { if (W.folk) { spoken(null); W.folk = null; } return; }
+      if (!W.folk || W.folkOf !== W.shape.key) { spoken(null); pitches(); }
+      W.folk.forEach(function (q) { var p = W.d.bags.people.filter(function (p) { return p.key === q.who; })[0]; q.empty = !p || !p.t; if (W.pitch === q && (!p || p.line !== q.line)) shoo(); });
+      if (!moving) { W.folk.forEach(sent); spoken(null); return; }
+      hush = hushed(); busy = W.folk.some(function (q) { return q.is === "comes" || q.is === "talks"; });
+      W.folk.forEach(function (q) {
+        q.gone = groundAt(q.home[0], q.home[1]) < W.flood + 0.1;
+        q.far = Math.hypot(c.x - q.x, c.z - q.z);
+        if (q.gone || q.far > 90) { if (W.pitch === q) spoken(null); if (q.is !== "home" || q.gone) sent(q); return; }
+        if (q.is === "home" && !hush && !busy && !q.told && !W.pitch && !(W.t < W.still_ || W.t < W.calm) && q.far < PITCH.sees && Math.abs(you.y - q.y) < 1.5 && !safe(c.x, c.z) && !between(q.x, q.z, c.x, c.z, 0)) { set_(q, "comes"); busy = true; }
+        for (var i = 0; i < n; i++) step_(q, dt / n, hush);
+        eased(q, dt, true);
+      });
+    }
+    function step_(q, dt, hush) {
+      var c = W.cam, dx = c.x - q.x, dz = c.z - q.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, -dz), got = 0, near = q.is === "comes" || q.is === "talks", side, x, z, l;
+      q.at += dt;
+      if (near && (hush || far > (q.is === "talks" ? PITCH.leaves : 14) || (q.is === "comes" && q.at > PITCH.comes) || (q.is === "talks" && q.at > PITCH.stays))) { if (W.pitch === q) spoken(null); set_(q, "goes"); near = false; }
+      if (near && far < PITCH.room && far > 0.01) got = pace(q, to + Math.PI + 0.5 * q.hand, Math.min(2.6 * dt, PITCH.room + 0.1 - far), PITCH.r);
+      if (q.is === "comes") {
+        side = Math.sin(to - you.turn) > 0 ? -1 : 1; x = c.x + Math.cos(you.turn) * PITCH.by * side; z = c.z + Math.sin(you.turn) * PITCH.by * side; l = Math.hypot(x - q.x, z - q.z);
+        if (far > PITCH.by + 0.5 && l > 0.4) { heading(q, Math.atan2(x - q.x, -(z - q.z)), dt, 4); got = pace(q, Math.atan2(x - q.x, -(z - q.z)), Math.min(PITCH.v * dt, l), PITCH.r); q.vain = got > PITCH.v * dt * 0.3 ? 0 : q.vain + dt; if (q.vain > 1.5) set_(q, "goes"); }
+        else if (Math.abs(you.y - q.y) < 1.5 && !between(q.x, q.z, c.x, c.z, 0)) { q.told = true; q.line = W.d.bags.people.filter(function (p) { return p.key === q.who; })[0].line; set_(q, "talks"); spoken(q); }
+      } else if (q.is === "goes") {
+        x = q.home[0] - q.x; z = q.home[1] - q.z; l = Math.hypot(x, z);
+        if (l < 0.6 || q.at > 40) { set_(q, "home"); q.wait = 3; q.to = null; } else { heading(q, Math.atan2(x, -z), dt, 3); got = pace(q, Math.atan2(x, -z), Math.min(PITCH.v * dt, l), PITCH.r); }
+      } else if (q.is === "home") got = amble(q, PITCH.stroll, dt, PITCH.r);
+      if (q.is === "talks") heading(q, to, dt, 4);
+      if (him.sewn && W.d.him && (l = Math.hypot(q.x - him.x, q.z - him.z)) < 1.4 && l > 0.01) pace(q, Math.atan2(q.x - him.x, -(q.z - him.z)), 2.2 * dt, PITCH.r);
+      weigh(q, q, dt);
+      q.step = (q.step + got / strideOf(PITCH.v, LEGS.you)) % 1;
+      q.go += ((dt && got / dt > 0.15 ? 1 : 0) - q.go) * Math.min(1, dt * 7);
+      q.offer += ((q.is === "talks" ? 1 : 0) - q.offer) * Math.min(1, dt * 4);
+      q.look += (clamp(far < 14 ? angle(to - q.turn) : 0.5 * Math.sin(W.t * 0.4 + q.i), -0.9, 0.9) - q.look) * Math.min(1, dt * 3);
+    }
+    function shoo() { var q = W.pitch; if (q) { spoken(null); set_(q, "goes"); } }
+    function drawFolk(bind) {
+      var gl = W.gl, u = W.prog.main.u.u_m, V = W.view, fx = Math.sin(V.yaw), fz = -Math.cos(V.yaw), m;
+      if (!W.folk || !W.folk.length) return;
+      if (!W.buf.folk) { m = new Mesh(8192); W.folkPart = peddlers(m, W.phone); upload("folk", m); }
+      bind("folk");
+      W.folk.forEach(function (q) {
+        var dx = q.x - V.x, dz = q.z - V.z, l = Math.hypot(dx, dz);
+        if (q.gone || l > (W.phone ? 70 : 130) || (Math.abs(V.pitch) < 0.9 && l > 4 && dx * fx + dz * fz < -2)) return;
+        q.t = W.t;
+        peddlerPose(kit, W.folkPart, q).forEach(function (p) { gl.uniformMatrix4fv(u, false, p[1]); gl.drawArrays(gl.TRIANGLES, p[0].first, p[0].n); });
+      });
+    }
+    function folkAt(o, d, reach) {
+      return (W.folk || []).reduce(function (best, q) { var s = q.gone ? Infinity : hitCyl(o, d, { x: q.x, z: q.z, r: W.fly ? 1.6 : 0.7, y0: q.y - 0.3, y1: q.y + 2.5 }); return s < reach && (!best || s < best.s) ? { s: s, t: { kind: "bag", who: q.who, name: (W.d.bags.people.filter(function (p) { return p.key === q.who; })[0] || {}).name } } : best; }, null);
     }
 
     function fail(why) {
@@ -4630,6 +4821,7 @@
       W.flood = flooded(moving, dt);
       steer(dt, moving);
       prowl(dt, moving);
+      hawk(dt, moving);
       look(dt);
       var c = W.view, b = basis(), ar = W.cw / W.ch, half = Math.tan((ar < 0.8 ? 34 : ar < 1.2 ? 28 : 24) * Math.PI / 180), eye = [c.x, c.y, c.z], L = light();
       W.lens = [half * ar, half];
@@ -4737,6 +4929,7 @@
       roam(bind, step, moving);
       hover(bind, step, moving);
       drawWild(bind);
+      drawFolk(bind);
       if (!again) onAir(common, only, now);
       step = 0;
       }
@@ -4997,6 +5190,7 @@
       if (him.sewn && W.d.him) { var hq = hitCyl(o, d, { x: him.x, z: him.z, r: W.fly ? 2.2 : 0.95, y0: him.y - 0.3, y1: him.y + 2.7 }); if (hq < reach && (!best || hq < best.s)) best = { s: hq, t: { kind: "him", x: him.x, z: him.z, r: 1, y0: 0, y1: 2.6 } }; }
       if (!car.on && car.open > 0.5) { var bq = hitCyl(o, d, { x: car.x, z: car.z, r: W.fly ? 2.4 : 1.7, y0: car.y, y1: car.y + 2 }); if (bq < reach && (!best || bq < best.s)) best = { s: bq, t: { kind: "car", x: car.x, z: car.z, r: 1.6, y0: car.y, y1: car.y + 2 } }; }
       best = beastAt(o, d, best ? best.s : reach) || best;
+      best = folkAt(o, d, best ? best.s : reach) || best;
       var land_ = meetsLand(o, d, Math.min(reach, s + 3, best ? best.s : 1e9));
       var on_ = land_ < Infinity && [o[0] + d[0] * land_, o[2] + d[2] * land_], isle_ = on_ && isleAt(on_[0], on_[1]) !== null && W.things.filter(function (t) { return t.kind === "island" && Math.hypot(on_[0] - t.x, on_[1] - t.z) < t.r; })[0];
       if (isle_) { var by_ = press && beneath(px, py); return by_ && by_.s < land_ ? by_ : { s: land_, t: isle_ }; }
@@ -5352,7 +5546,7 @@
       bare: function (on) { W.bare = on; W.close = null; W.taken = null; kit.hideTip(); [].forEach.call(W.tagBox ? W.tagBox.querySelectorAll(".vz-l-near") : [], function (e) { e.remove(); }); wake(); }, moves: moves,
       events: function (on) { W.quiet = !on; wake(); },
       wild: function (on) { on = !!on; if (on !== W.wild) { W.wild = on; W.beasts = null; you.shove = null; W.stood = false; } W.lifeSaid = null; tell(); wake(); },
-      purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); }, mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; },
+      purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); }, mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
       group: function (id) { if (W.group === id) return; W.group = id; if (W.gl && !W.lost && W.d) build(); wake(); },
       call: function (on, cover) { him.called = on; him.came = false; him.cover = cover || 0; if (on) him.wait = 16; wake(); },
       thinks: function (on) { if (on !== him.thinks) { him.thinks = on; wake(); } },
@@ -5397,5 +5591,5 @@
   window.SystemViz.air = { AIRS: AIRS, airOf: airOf, TURNS: TURNS, BOLT: BOLT, bolt: bolt, HAPPENS: HAPPENS, SLOT: SLOT, lot: lot, canBe: canBe };
   window.SystemViz.land = { relief: relief, landform: landform, rimOf: rimOf, TERRACE: TERRACE, BLUFF: BLUFF, CRAGS: CRAGS, SKIRT: SKIRT, RANGE: RANGE, BAY: BAY, EYES: EYES, KEEP: KEEP, LANDS: LANDS };
   window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
-  Object.assign(window.SystemViz.built, { LIFE: LIFE, BEASTS: BEASTS, vital: vital, purse: purse, mend: mend, smite: smite, rouse: rouse, trickle: trickle, menagerie: menagerie, beastPose: beastPose });
+  Object.assign(window.SystemViz.built, { LIFE: LIFE, BEASTS: BEASTS, vital: vital, purse: purse, mend: mend, smite: smite, rouse: rouse, trickle: trickle, menagerie: menagerie, beastPose: beastPose, PITCH: PITCH, HAWKS: HAWKS, peddlers: peddlers, peddlerPose: peddlerPose });
 })();

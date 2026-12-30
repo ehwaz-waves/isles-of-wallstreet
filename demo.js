@@ -168,7 +168,7 @@
     him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building. At some he says a line written for this demo, and then what he has read: " + many(D.finds.length, "finding") + ", each with its day and its source. Press what he says to see it. He trades nothing here, and he can't be asked anything."], links: [], also: [["All that he has read", "table"]] }; },
     talk: function () { return { title: "The old stones", rows: [], texts: ["Scenery: a row of stones with an observatory at one end and a crate to stand on at the other."], links: [] }; },
     car: function () { return { title: "Your hover bike", rows: [], texts: ["Paper, brass and ink, on two lift rings: it floats half a metre over land and water alike. Walk up to it to get on, or press Ride anywhere and it unfolds under you."], links: [] }; },
-    creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health. Lose it and you wake by the lamp, and nothing is lost. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
+    creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health, and more for your potions. Lose the last and you start over somewhere else: no potions, the bank back to its first $1,000. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
     land: function () { return { title: "The land", rows: [], texts: ["Scenery: it means nothing, and no number moves it."], links: [] }; },
     sea: function () {
       var s = ui.market && ui.market.sea(Date.now()), up;
@@ -192,7 +192,7 @@
     return s || null;
   }
 
-  var ui = { stage: null, world: null, panel: null, open: "", was: null, tip: null, foot: null, leap: null, names: null, bare: false, haps: null, quiet: false, beasts: null, tame: false, life: null, lived: null, woke: 0, met: false };
+  var ui = { stage: null, world: null, panel: null, open: "", was: null, tip: null, foot: null, leap: null, names: null, bare: false, haps: null, quiet: false, beasts: null, tame: false, life: null, lived: null, woke: 0, wakes: "", met: false };
   function show(key, content) {
     var same = ui.open === key && key !== "card";
     ui.open = same || !content ? "" : key;
@@ -421,6 +421,11 @@
     poScene(po.g.bottle(r.pack, now));
   }
   function poSell(id) { var r = po.g.sell(Date.now(), id); po.err = r.why || ""; poAgain(); }
+  function poFell() {
+    var lost = !!po.g && po.g.fell(Date.now());
+    ui.wakes = lost ? "Caught: your belt is gone, the bank is back to " + usd(po.g.rules.start) : "Caught: you wake somewhere else";
+    if (lost) { po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
+  }
   function poForget() { po.g.forget(); po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
   document.addEventListener("keydown", function (e) {
     if (!po.g || !ui.stage || poS || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -550,10 +555,10 @@
   }
   function poSums(v) {
     return [h("dl", { class: "po-sums" }, [["Bank", v.bank], ["Belt", Math.round((v.score - v.bank) * 100) / 100], ["Score", v.score]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, usd(x[1]))); })),
-      h("p", { class: "small" }, (v.begun ? "The score: the bank, and the belt at what it would sell for now. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted." : ""))];
+      h("p", { class: "small" }, (v.begun ? "The score: the bank, and the belt at what it would sell for now. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
   }
   function poPast(v) {
-    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
+    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back", lost: "Lost: a creature got you" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
   }
   function poRules() {
     var R = po.g.rules, c = Math.round(R.cost * 100);
@@ -561,7 +566,7 @@
       "At a real company's building the price is Databento's, a day late: each day replays the session before, step by step at the same time of day, and closes at its close. Its options are priced by the same formula, from that price and from how much the company's own price has swung, so no market has these prices. A split turns a bottle into as many more, at a strike as much lower, worth what it was.",
       "A pack: first its rarity by the chances on it, then a call or a put, a coin toss, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a tent doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
-      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted.",
+      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted. A creature that takes your last point of health takes the belt too, and the bank is back to " + usd(R.start) + ".",
       "Kept in this browser alone, under one key, from your first pack on; Forget this game wipes it. Whoever reads the script could work out tomorrow's prices, so it's a game against yourself: no leaderboard, no prize. " + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
@@ -588,7 +593,7 @@
     return h("button", { type: "button", class: "vz-names", "aria-pressed": on ? "true" : "false", title: "Names over everything, or only on what you stand before", on: { click: function () { ui.bare = !ui.bare; ui.world.bare(ui.bare); ui.names.replaceChildren(labels()); ui.names.firstChild.focus(); } } }, "Labels");
   }
   function events() { return h("button", { type: "button", class: "vz-haps", "aria-pressed": ui.quiet ? "false" : "true", title: "Fog, shooting stars, northern lights, blown leaves and the animals: they come by lot and mean nothing", on: { click: function () { ui.quiet = !ui.quiet; ui.world.events(!ui.quiet); ui.haps.replaceChildren(events()); ui.haps.firstChild.focus(); } } }, "Events"); }
-  function creatures() { return h("button", { type: "button", class: "vz-wild", "aria-pressed": ui.tame ? "false" : "true", title: "Creatures: a game that means nothing: sharks in deep water, four kinds on land. They come for you only while you walk", on: { click: function () { ui.tame = !ui.tame; ui.world.wild(!ui.tame); ui.beasts.replaceChildren(creatures()); ui.beasts.firstChild.focus(); } } }, "Creatures"); }
+  function creatures() { return h("button", { type: "button", class: "vz-wild", "aria-pressed": ui.tame ? "false" : "true", title: "Creatures: a game that means nothing: sharks in deep water, four kinds on land. On land they come for you only while you walk; a shark bites on the hover bike too", on: { click: function () { ui.tame = !ui.tame; ui.world.wild(!ui.tame); ui.beasts.replaceChildren(creatures()); ui.beasts.firstChild.focus(); } } }, "Creatures"); }
   function healthBar() { return h("div", { class: "vz-life hidden", role: "status" }, h("span", { class: "sr-only" }), h("div", { class: "vz-hp", "aria-hidden": "true" }, h("b", null, "Health"), h("span", { class: "vz-pips" }, h("i")), h("b", { class: "vz-of" }), h("span", { class: "vz-pretend" }, "game")), h("p", { class: "hidden", "aria-hidden": "true" })); }
   function health(q) {
     var el = ui.life, hp = el.children[1], pips = hp.children[1], way = { ahead: "\u2191", behind: "\u2193 behind you.", left: "\u2190", right: "\u2192" }[q.side] || "";
@@ -598,7 +603,7 @@
       setTimeout(function () { health(Object.assign({}, ui.lived, { woke: false })); }, 6100);
     }
     ui.lived = q;
-    var tells = q.hint || (Date.now() < ui.woke ? "You wake by the lamp. Nothing is lost" : ""), says = "Game: health " + q.now + " of " + q.most + (tells ? ". " + tells : "");
+    var tells = q.hint || (Date.now() < ui.woke ? ui.wakes : ""), says = "Game: health " + q.now + " of " + q.most + (tells ? ". " + tells : "");
     if (el.said !== says) { el.said = says; el.firstChild.textContent = says; }
     hp.children[2].textContent = q.now + " of " + q.most;
     pips.firstChild.style.width = (100 * Math.max(0, q.now - q.sand) / q.most).toFixed(1) + "%";
@@ -673,7 +678,7 @@
     document.getElementById("bar").replaceChildren(opener("hello", "About", hello), opener("sources", "Sources", sources), h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0"));
     ui.stage.world = ui.world;
     ui.world.state.more = signs;
-    ui.world.state.onlife = health; ui.world.state.reading = function () { return ui.open; };
+    ui.world.state.onlife = health; ui.world.state.onfell = poFell; ui.world.state.reading = function () { return ui.open; };
     var failed = function () { document.getElementById("bar").replaceChildren(); flat("Your browser can't draw this world: it needs WebGL."); };
     var ok = ui.world.mount(view, d, { say: say, tags: tags, bubble: bubble, words: slip, foot: foot, fail: failed, mode: function () { modes(seg); }, watch: function () { show("sources", sources()); },
       pick: function (q) { if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
