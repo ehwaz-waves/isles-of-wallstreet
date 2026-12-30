@@ -309,7 +309,7 @@
     if (ui.shop.getAttribute("data-say") === say) return;
     var had = ui.shop.contains(document.activeElement) ? document.activeElement.getAttribute("data-panel") || "pack" : null;
     ui.shop.setAttribute("data-say", say);
-    ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions: a game with pretend money on the Exchange's invented companies (B)", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
+    ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money on the Exchange's invented companies (B)", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
     if (t) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", an invented company, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
     if (had) (ui.shop.querySelector(had === "pack" ? ".po-buy" : '[data-panel="potions"]') || ui.shop.firstChild).focus({ preventScroll: true });
   }
