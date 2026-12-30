@@ -195,6 +195,7 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 }
 @media (max-width: 460px) { .what { display: none; } }
 @media (max-width: 373px) { .vz-menu { gap: 4px; } .vz-menu :is(button, select) { padding: 4px 6px; font-size: 12px; } .vz-menu select { max-width: 88px; } }
+@media (max-width: 359px) { .vz-panel { bottom: 46px; } }
 .po-common { --po: #46566b; } .po-uncommon { --po: #8ba5b6; } .po-rare { --po: #7a5fd0; } .po-rarest { --po: #d6951a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .po-common { --po: #62748d; } :root:not([data-theme="light"]) .po-uncommon { --po: #cddbe5; } :root:not([data-theme="light"]) .po-rare { --po: #9887ef; } }
 :root[data-theme="dark"] .po-common { --po: #62748d; } :root[data-theme="dark"] .po-uncommon { --po: #cddbe5; } :root[data-theme="dark"] .po-rare { --po: #9887ef; }

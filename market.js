@@ -1,6 +1,6 @@
 "use strict";
 (function (root) {
-  var MIN = 60000, DAY = 86400000, BELL = 9 * 60 + 30, CLOSE = 16 * 60, HALF = 13 * 60, STEP = 5, RATE = 0.037, STEPS_A_DAY = 390 / STEP;
+  var MIN = 60000, DAY = 86400000, BELL = 9 * 60 + 30, CLOSE = 16 * 60, HALF = 13 * 60, STEP = 5, RATE = 0.037, STEPS_A_DAY = 390 / STEP, FORGET = 0.94;
   var pad = function (n) { return (n < 10 ? "0" : "") + n; };
   function iso(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
   function parts(day) { return day.split("-").map(Number); }
@@ -43,9 +43,10 @@
   function cents(x) { return Math.floor(x * 100 + 1e-6) / 100; }
   function r4(x) { return Math.round(x * 10000) / 10000; }
 
-  function open(spec) {
-    var names = spec.companies, by = {}, listed = spec.listed, days = [], where = {}, regime = [], paths = {}, M;
+  function open(spec, feed) {
+    var names = spec.companies, by = {}, listed = spec.listed, days = [], where = {}, regime = [], paths = {}, M, F = feed && feed.v === 1 && feed.days && feed.close ? feed : null, FI = {}, VAR = {};
     names.forEach(function (c) { by[c.key] = c; paths[c.key] = []; });
+    if (F) F.days.forEach(function (d, i) { FI[d] = i; });
     function addDay(day) {
       var i = days.length, N = steps(day), r = stream("regime|" + day), m = i ? regime[i - 1] : 1, zm = stream("market|" + day), zg = {}, zi = {}, jump = {}, u = r();
       m = 0.9 * m + 0.1 * (0.4 + 1.6 * u * u);
@@ -76,21 +77,78 @@
       return where[day] === undefined ? -1 : where[day];
     }
     function isLive(s, ms) { var e = et(ms); return s.day === e.day && e.min >= BELL && e.min < closes(s.day); }
-    function last(ms) {
+    function stepAt(ms) {
       var e = et(ms), day = e.day, k;
       if (trading(day) && e.min >= BELL) { k = Math.min(Math.floor((e.min - BELL) / STEP), steps(day)); } else { day = prevDay(day); k = steps(day); }
-      if (day < listed) return null;
-      upTo(day);
       return { day: day, k: k, at: at(day, BELL + k * STEP) };
+    }
+    function last(ms) {
+      var s = stepAt(ms);
+      if (s.day < listed) return null;
+      upTo(s.day);
+      return s;
+    }
+    function isReal(key) { return !!(F && F.close[key]) && !by[key]; }
+    function known(key) { return !!by[key] || isReal(key); }
+    function replays(day) { return prevDay(day); }
+    function fi(day) { var i = F ? FI[prevDay(day)] : undefined; return i === undefined ? -1 : i; }
+    function rClose(key, i) { var v = i >= 0 ? F.close[key][i] : null; return v === null || v === undefined ? null : v / 100; }
+    function rAt(key, day, k) {
+      var i = fi(day), p;
+      if (i < 0) return null;
+      if (k >= steps(day)) return rClose(key, i);
+      p = (F.paths[F.days[i]] || {})[key];
+      return p ? p[Math.min(k, p.length - 1)] / 100 : null;
+    }
+    function rQuote(key, ms) {
+      var s = stepAt(ms), i = fi(s.day), p = rAt(key, s.day, s.k), prev, j;
+      if (p === null) {
+        for (j = F.days.length - 1; j >= 0 && rClose(key, j) === null; j--) {  }
+        if (j < 0) return null;
+        prev = j ? rClose(key, j - 1) : null;
+        return { price: rClose(key, j), open: null, prev: prev, change: prev ? rClose(key, j) / prev - 1 : null, day: null, of: F.days[j], k: null, at: null, live: false, old: true };
+      }
+      prev = i > 0 ? rClose(key, i - 1) : null;
+      return { price: p, open: rAt(key, s.day, 0), prev: prev, change: prev ? p / prev - 1 : null, day: s.day, of: F.days[i], k: s.k, at: s.at, live: isLive(s, ms), old: false };
+    }
+    function rVar(key, i) {
+      var at_ = key + ":" + i;
+      if (VAR[at_] !== undefined) return VAR[at_];
+      var c = F.close[key], v = 0, n = 0, r;
+      for (var j = 1; j < i; j++) {
+        if (!c[j - 1] || !c[j]) continue;
+        r = Math.log(c[j] / c[j - 1]); n++;
+        v = n <= 20 ? v + (r * r - v) / n : FORGET * v + (1 - FORGET) * r * r;
+      }
+      return VAR[at_] = n < 20 ? null : v;
+    }
+    function ground(key, ms) {
+      var q = isReal(key) ? rQuote(key, ms) : null, c, i, sum = 0, n = 0;
+      if (!q) return null;
+      c = F.close[key]; i = FI[q.of];
+      for (var j = i - 1; j >= 0 && n < 49; j--, n++) { if (!c[j]) return null; sum += c[j] / 100; }
+      return n < 49 ? null : q.price / ((sum + q.price) / 50) - 1;
+    }
+    function sea(ms) {
+      var q = F && F.close.SPY ? rQuote("SPY", ms) : null, i, v, before, move;
+      if (!q) return null;
+      i = FI[q.of]; v = rVar("SPY", i); before = i > 0 ? rClose("SPY", i - 1) : null;
+      if (v === null || !before) return null;
+      move = Math.log(q.price / before);
+      var now = Math.sqrt((FORGET * v + (1 - FORGET) * move * move) * 252) * 100, was = Math.sqrt(v * 252) * 100;
+      return { value: now, prev: move < 0 ? was : now, was: was, day: q.of, move: q.price / before - 1, live: q.live, old: q.old };
     }
     function next(ms) {
       var e = et(ms), day = e.day, k;
       if (trading(day) && e.min < closes(day)) k = e.min < BELL ? 0 : Math.floor((e.min - BELL) / STEP) + 1; else { day = nextDay(day); k = 0; }
       return { day: day, k: k, at: at(day, BELL + k * STEP) };
     }
-    function priceAt(key, step) { var i = upTo(step.day); return i < 0 ? null : paths[key][i][step.k]; }
-    function closeOf(key, day) { var i = upTo(day); return i < 0 ? null : paths[key][i][steps(day)]; }
+    function priceAt(key, step) { if (!known(key)) return null; if (isReal(key)) return rAt(key, step.day, step.k); var i = upTo(step.day); return i < 0 ? null : paths[key][i][step.k]; }
+    function closeOf(key, day) { if (!known(key)) return null; if (isReal(key)) return rAt(key, day, steps(day)); var i = upTo(day); return i < 0 ? null : paths[key][i][steps(day)]; }
+    function stepFor(key, ms) { return isReal(key) ? stepAt(ms) : last(ms); }
     function quote(key, ms) {
+      if (!known(key)) return null;
+      if (isReal(key)) return rQuote(key, ms);
       var s = last(ms);
       if (!s) return null;
       var i = upTo(s.day), p = paths[key][i][s.k], o = paths[key][i][0], prev = i ? paths[key][i - 1][steps(days[i - 1])] : by[key].first;
@@ -122,16 +180,20 @@
       var sq = v * Math.sqrt(T), d1 = (Math.log(S / K) + (RATE + v * v / 2) * T) / sq, d2 = d1 - sq, df = Math.exp(-RATE * T);
       return cp === "C" ? S * cdf(d1) - K * df * cdf(d2) : K * df * cdf(-d2) - S * cdf(-d1);
     }
-    function swing(key, day) { var i = upTo(day); return by[key].swing * 1.166 * Math.sqrt(252) * (i < 0 ? 1 : regime[i]); }
+    function swing(key, day) {
+      if (!known(key)) return null;
+      if (isReal(key)) { var v = fi(day) < 0 ? null : rVar(key, fi(day)); return v === null ? null : Math.max(0.08, Math.min(2.5, Math.sqrt(v * 252))); }
+      var i = upTo(day); return by[key].swing * 1.166 * Math.sqrt(252) * (i < 0 ? 1 : regime[i]);
+    }
     function smile(v, S, K, T) { var m = Math.log(K / S) / Math.max(Math.sqrt(T), 0.05); return v * Math.min(2.5, 1 + 0.25 * Math.abs(m) * (m < 0 ? 1.5 : 0.8)); }
     function mid(key, cp, strike, expiry, ms) {
-      var s = last(ms);
+      var s = stepFor(key, ms);
       if (!s || ms >= at(expiry, closes(expiry))) return null;
-      var S = priceAt(key, s), T = minutesTo(s.at, expiry) / (252 * 390);
-      return Math.max(0.01, formula(cp, S, strike, T, smile(swing(key, s.day), S, strike, T)));
+      var S = priceAt(key, s), v = swing(key, s.day), T = minutesTo(s.at, expiry) / (252 * 390);
+      return S === null || v === null ? null : Math.max(0.01, formula(cp, S, strike, T, smile(v, S, strike, T)));
     }
     function settle(key, cp, strike, expiry) { var c = closeOf(key, expiry); return c === null ? null : inside(cp, strike, c); }
-    function grid(S) { return S < 10 ? 0.5 : S < 50 ? 1 : S < 200 ? 2.5 : S < 500 ? 5 : 10; }
+    function grid(S) { return S < 10 ? 0.5 : S < 50 ? 1 : S < 200 ? 2.5 : S < 500 ? 5 : S < 1000 ? 10 : S < 2500 ? 25 : 50; }
     function expiries(day) {
       var out = [], d = day, n = 0, end = shift(day, 60);
       if (!trading(d)) d = nextDay(d);
@@ -139,9 +201,10 @@
       return out;
     }
     function chain(key, ms) {
-      var s = last(ms);
+      var s = stepFor(key, ms);
       if (!s) return null;
       var S = priceAt(key, s), today = et(ms).day, v0 = swing(key, s.day), out = { spot: S, day: s.day, at: s.at, expiries: [] };
+      if (S === null || v0 === null) return null;
       expiries(today).forEach(function (x) {
         if (ms >= at(x, closes(x))) return;
         var T = minutesTo(s.at, x) / (252 * 390), g = grid(S), span = Math.max(0.08, 3 * v0 * Math.sqrt(Math.max(T, 1 / 252))), lo = Math.floor(S * (1 - span) / g) * g, hi = Math.ceil(S * (1 + span) / g) * g, rows = [];
@@ -151,7 +214,9 @@
       });
       return out;
     }
-    M = { spec: spec, by: by, names: names, listed: listed, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: last, next: next, quote: quote, level: level, tall: tall, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll, days: function () { return days.slice(); }, regime: function () { return regime.slice(); } };
+    M = { spec: spec, by: by, names: names, listed: listed, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: last, next: next, quote: quote, level: level, tall: tall, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll, days: function () { return days.slice(); }, regime: function () { return regime.slice(); },
+      isReal: isReal, known: known, replays: replays, ground: ground, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
+      splits: function () { return F ? (F.splits || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }) : []; }, newest: function () { return F ? F.days[F.days.length - 1] : null; } };
     return M;
   }
 
@@ -165,12 +230,12 @@
     function buyAt(p) { return p + Math.max(R.cent, R.cost * p); }
     function sellAt(p) { return Math.max(p - Math.max(R.cent, R.cost * p), 0); }
     function tierOf(days) { for (var i = 0; i < R.chances.length; i++) if (R.chances[i].days[0] <= days && days <= R.chances[i].days[1]) return R.chances[i].key; return null; }
-    function sells(name) { return !!M.by[name]; }
+    function sells(name) { return !!M.by[name] || M.isReal(name); }
     function hours(ms) {
       var e = M.et(ms), day = e.day;
-      if (!M.trading(day)) return { open: false, why: "The Exchange is closed today: no packs and no sales. It opens " + when(M.at(M.nextDay(day), BELL), ms) + "." };
-      if (e.min < BELL) return { open: false, why: "The Exchange opens at 9:30 New York time, " + when(M.at(day, BELL), ms) + "." };
-      if (e.min >= M.closes(day) - R.shuts) return { open: false, why: "The Exchange shut at " + clock(M.closes(day) - R.shuts) + " New York time: no packs and no sales until " + when(M.at(M.nextDay(day), BELL), ms) + "." };
+      if (!M.trading(day)) return { open: false, why: "The market is closed today: no packs and no sales. It opens " + when(M.at(M.nextDay(day), BELL), ms) + "." };
+      if (e.min < BELL) return { open: false, why: "The market opens at 9:30 New York time, " + when(M.at(day, BELL), ms) + "." };
+      if (e.min >= M.closes(day) - R.shuts) return { open: false, why: "The market shut at " + clock(M.closes(day) - R.shuts) + " New York time: no packs and no sales until " + when(M.at(M.nextDay(day), BELL), ms) + "." };
       return { open: true, why: null };
     }
     function clock(min) { var h = Math.floor(min / 60), m = min % 60; return (h > 12 ? h - 12 : h) + ":" + pad(m) + (h >= 12 ? " PM" : " AM"); }
@@ -206,10 +271,18 @@
       var c = rows[Math.floor(roll(seed, "contract") * rows.length)];
       return { cp: c.cp, strike: c.strike, expiry: c.expiry, tier: kind };
     }
+    function unpriced(name, ms) {
+      if (!M.known(name)) return "No price now: this visit has no file of prices.";
+      if (!M.isReal(name)) return null;
+      var q = M.quote(name, ms);
+      if (!q || q.old) return "The day's prices haven't come yet: no packs and no sales on the real companies until they do.";
+      return M.swing(name, M.et(ms).day) === null ? "Too new to be priced: it needs 20 days of its own prices first." : null;
+    }
     function noPack(ms, name) {
       var h = hours(ms);
-      if (!sells(name)) return "Only the tents of the Exchange sell packs.";
+      if (!sells(name)) return "Only the Exchange's tents and the buildings of real companies with a price sell packs.";
       if (!h.open) return h.why;
+      if (unpriced(name, ms)) return unpriced(name, ms);
       if (live().length >= R.belt) return "Your belt is full: " + R.belt + " bottles. Sell one first.";
       if (bank() < R.pack) return "A pack costs $" + R.pack + ", and the bank has $" + bank().toFixed(2) + ".";
       return null;
@@ -220,7 +293,7 @@
       if (p.sellAsked) return "It's being sold already.";
       if (ms >= M.at(p.expiry, M.closes(p.expiry))) return "It has expired: it settles on the close of that day.";
       var h = hours(ms);
-      return h.open ? null : h.why;
+      return h.open ? unpriced(p.name, ms) : h.why;
     }
     function buy(ms, name, seed) {
       var why = noPack(ms, name);
@@ -228,6 +301,7 @@
       var got = shelf(name, ms), c = draw(seed, got);
       if (!c) return { why: "No contract of a kind it sells is priced over " + R.cheapest + " a share now." };
       var p = { id: hash(seed + "|" + ms) % 1000000 + 1, name: name, cp: c.cp, strike: c.strike, expiry: c.expiry, tier: c.tier, paid: R.pack, asked: ms, bought: null, sellAsked: null, how: null, ended: null, got: null, soldAt: null };
+      if (M.isReal(name)) p.seen = M.newest();
       while (S.packs.some(function (q) { return q.id === p.id; })) p.id++;
       S.packs.push(p); save();
       return { pack: p };
@@ -238,30 +312,45 @@
       p.sellAsked = ms; save();
       return { pack: p };
     }
+    function turn(p) {
+      var did = false;
+      M.splits().forEach(function (x) {
+        if (x.t !== p.name || !(x.day > (p.seen || ""))) return;
+        p.strike = Math.round(p.strike / x.n * 100) / 100; p.seen = x.day; did = true;
+        if (p.bought) { p.bought.units *= x.n; p.bought.price = r4(p.bought.price / x.n); p.bought.spot = p.bought.spot / x.n; }
+      });
+      return did;
+    }
     function tick(ms) {
-      var out = [];
+      var out = [], turned = false;
       S.packs.forEach(function (p) {
-        if (p.how) return;
+        if (p.how || !M.known(p.name)) return;
         var s;
+        if (M.isReal(p.name)) {
+          if (turn(p)) turned = true;
+          if (p.seen && p.seen < (M.feed ? M.feed.first : "")) { p.how = "void"; p.ended = ms; p.got = p.paid; out.push(["void", p]); return; }
+        }
         if (!p.bought) {
           s = M.next(p.asked);
           if (s.at > ms) return;
-          if (s.day !== M.et(p.asked).day) { p.how = "void"; p.ended = ms; p.got = p.paid; out.push(["void", p]); return; }
-          var m = M.mid(p.name, p.cp, p.strike, p.expiry, s.at), price = r4(buyAt(m));
+          var m = s.day === M.et(p.asked).day ? M.mid(p.name, p.cp, p.strike, p.expiry, s.at) : null;
+          if (m === null) { p.how = "void"; p.ended = ms; p.got = p.paid; out.push(["void", p]); return; }
+          var price = r4(buyAt(m));
           p.bought = { at: s.at, price: price, units: p.paid / (100 * price), spot: M.quote(p.name, s.at).price };
           out.push(["pack", p]);
         }
         if (p.sellAsked) {
           s = M.next(p.sellAsked);
           if (s.at <= ms) {
-            if (s.day !== M.et(p.sellAsked).day || s.at >= M.at(p.expiry, M.closes(p.expiry))) { p.sellAsked = null; p.lapsed = true; }
-            else { var q = r4(sellAt(M.mid(p.name, p.cp, p.strike, p.expiry, s.at))); p.how = "sold"; p.ended = s.at; p.soldAt = q; p.got = cents(p.bought.units * 100 * q); out.push([p.got > p.paid ? "gain" : "loss", p]); return; }
+            var sm = s.day === M.et(p.sellAsked).day && s.at < M.at(p.expiry, M.closes(p.expiry)) ? M.mid(p.name, p.cp, p.strike, p.expiry, s.at) : null;
+            if (sm === null) { p.sellAsked = null; p.lapsed = true; }
+            else { var q = r4(sellAt(sm)); p.how = "sold"; p.ended = s.at; p.soldAt = q; p.got = cents(p.bought.units * 100 * q); out.push([p.got > p.paid ? "gain" : "loss", p]); return; }
           }
         }
-        if (ms >= M.at(p.expiry, M.closes(p.expiry))) { var w = M.settle(p.name, p.cp, p.strike, p.expiry); p.how = "expired"; p.ended = M.at(p.expiry, M.closes(p.expiry)); p.soldAt = r4(w); p.got = cents(p.bought.units * 100 * w); out.push(["expired", p]); }
+        if (ms >= M.at(p.expiry, M.closes(p.expiry))) { var w = M.settle(p.name, p.cp, p.strike, p.expiry); if (w === null) return; p.how = "expired"; p.ended = M.at(p.expiry, M.closes(p.expiry)); p.soldAt = r4(w); p.got = cents(p.bought.units * 100 * w); out.push(["expired", p]); }
       });
       if (!live().length && bank() < R.pack && S.packs.length) { S.given += R.start - bank(); S.given = Math.round(S.given * 100) / 100; S.broke++; out.push(["broke", null]); }
-      if (out.length) save();
+      if (out.length || turned) save();
       return out;
     }
     function bottle(p, ms) {
@@ -271,6 +360,7 @@
       if (!p.bought) return Object.assign(out, { state: "filling", worth: p.paid, why: "Waits for the first price after " + clock(Math.round(M.et(p.asked).min)) + " New York time: the next step. Until then it counts at what you paid." });
       if (p.sellAsked) out.state = "selling";
       var m = M.mid(p.name, p.cp, p.strike, p.expiry, ms);
+      if (m === null && ms < M.at(p.expiry, M.closes(p.expiry))) return Object.assign(out, { why: (M.known(p.name) ? "No price now: the day's prices haven't come yet." : "No price now: this visit has no file of prices.") + " Until there is one it counts at what you paid." });
       if (m === null) return Object.assign(out, { state: "settling", why: "It expired. It settles on the close of that day." });
       out.price = m; out.worth = cents(p.bought.units * 100 * sellAt(m)); out.ret = out.worth / p.paid - 1;
       return out;
@@ -282,12 +372,13 @@
       });
     }
     function view(ms) {
-      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? 0 : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms);
+      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? q.paid : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms);
       return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, score: Math.round((b + worth) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
         past: past.slice(0, 20).map(function (p) { return { id: p.id, name: p.name, cp: p.cp, strike: p.strike, expiry: p.expiry, tier: p.tier, paid: p.paid, how: p.how, ended: p.ended, got: p.got, ret: p.got / p.paid - 1 }; }), tally: tally(), kept: S.packs.length > 0 || S.broke > 0 };
     }
     function offer(name, ms) {
-      var got = shelf(name, ms), why = noPack(ms, name) || (Object.keys(got).length ? null : "No contract of a kind it sells is priced over " + R.cheapest + " a share now.");
+      var why = noPack(ms, name), got = why && !hours(ms).open ? {} : shelf(name, ms);
+      why = why || (Object.keys(got).length ? null : "No contract of a kind it sells is priced over " + R.cheapest + " a share now.");
       return { name: name, open: hours(ms).open, can: !why, why: why, chances: chances(got) };
     }
     function fell(ms) {

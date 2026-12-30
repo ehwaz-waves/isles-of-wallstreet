@@ -1,0 +1,47 @@
+# The Isles of Wallstreet on GitHub Pages, with the share prices of the last finished sessions (prices.py, from Databento). It runs on every push, three times each weekday
+# night and morning, and by hand. A run whose prices are already the newest buys nothing: prices.py keeps the file the site has. The key is the repository's secret, never printed.
+name: Pages
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "20 5 * * 2-6"     # after Databento's day ends, at midnight in New York
+    - cron: "50 8 * * 2-6"     # again, should that one come late
+    - cron: "10 13 * * 1-5"    # and before the bell
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: The share prices
+        env:
+          DATABENTO_API_KEY: ${{ secrets.DATABENTO_API_KEY }}
+          OLD: ${{ steps.pages.outputs.base_url }}/prices.json
+        run: |
+          mkdir -p _site
+          python3 prices.py _site/prices.json --old "$OLD" --most 1
+      - name: The site
+        run: cp OFL.txt clouds.webp data.json demo.css demo.js icon.svg index.html market.js spectral-400.woff2 spectral-400i.woff2 spectral-600.woff2 still-day.jpg still-night.jpg trader.bin water.webp world.js _site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
