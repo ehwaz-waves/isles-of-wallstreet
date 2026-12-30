@@ -153,6 +153,7 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 .vz-k-chop { background: repeating-linear-gradient(0deg, #3f6670 0 2px, transparent 2px 4px); border: 0; }
 .vz-k-him { background: linear-gradient(#f5eedd 45%, #2b2730 45%); }
 .vz-k-you { background: linear-gradient(#4b362a, #4b362a) center top / 4px 2px no-repeat, linear-gradient(#dfb896, #dfb896) center 1px / 4px 4px no-repeat, linear-gradient(#5a6670, #5a6670) center 5px / 6px 5px no-repeat, linear-gradient(#c3d2da, #c3d2da) center 5px / 10px 4px no-repeat, linear-gradient(#b9ab90, #b9ab90) center bottom / 5px 4px no-repeat; border: 0; }
+.vz-k-bag { background: linear-gradient(#5b4a66, #5b4a66) center 3px / 6px 2px no-repeat, radial-gradient(ellipse at 50% 72%, #968c7b 5px, transparent 6px), linear-gradient(#968c7b, #968c7b) center top / 4px 5px no-repeat; border: 0; }
 .vz-k-beast { background: linear-gradient(118deg, transparent 50%, #3d424b 51%) right top / 9px 100% no-repeat, linear-gradient(#5f929e, #5f929e) center bottom / 100% 4px no-repeat; border: 0; }
 .vz-k-wood { background: linear-gradient(#8a7964, #8a7964) 40% 50% / 8px 4px no-repeat, linear-gradient(#8a7964, #8a7964) 90% 15% / 2px 7px no-repeat, linear-gradient(90deg, #8a7964 2px, transparent 2px 6px, #8a7964 6px 8px, transparent 8px) 2px 100% / 8px 6px no-repeat; border: 0; }
 .vz-k-haps { background: linear-gradient(#a9adab, #a9adab) 0 10px / 100% 2px no-repeat, linear-gradient(#a9adab, #a9adab) 2px 6px / 8px 2px no-repeat, radial-gradient(circle at 70% 18%, #8f8a7c 1.5px, transparent 2.5px); border: 0; }
@@ -269,3 +270,10 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 @keyframes po-come { from { opacity: 0; } }
 @media (pointer: coarse) { .po-shop { left: 18px; bottom: 184px; max-width: calc(100% - 36px); } .po-shop button { min-height: 40px; } }
 @supports selector(:has(*)) { @media (pointer: coarse) { .po-shop:has(+ .vz-foot.hidden) { bottom: 142px; } .vz-stage:has(> .vz-life:not(.hidden) > p:not(.hidden)) .po-shop { bottom: 220px; } } }
+.vz-pitch { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); padding: 10px 14px; background: #f5eedd; color: #23262b; border-radius: 2px; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.45; }
+.vz-pitch p { margin: 0; } .vz-pitch p.small { color: #6b6257; font-size: 11px; }
+.vz-pitch div { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 6px; }
+.vz-pitch button { background: #fffaf0; color: #23262b; border-color: #8d8373; min-height: 34px; } .vz-pitch button:hover { background: #23262b; color: #f5eedd; }
+@media (max-width: 1100px) { .vz-pitch { bottom: auto; top: 124px; } }
+@media (pointer: coarse) { .vz-pitch button { min-height: 44px; } }
+.vz-panel:not(.hidden) ~ .vz-pitch { display: none; }

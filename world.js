@@ -4814,7 +4814,7 @@
     }
 
     function draw(now) {
-      var gl = W.gl, P = W.prog, moving = moves(), dt = Math.min(0.1, (now - W.last) / 1000 || 0.03), dark = kit.isDark() ? 1 : 0;
+      var gl = W.gl, P = W.prog, moving = moves(), dt = isNaN(now - W.last) ? 0.03 : clamp((now - W.last) / 1000, 0, 0.1), dark = kit.isDark() ? 1 : 0;
       W.last = now;
       if (moving) { W.t += dt; W.night += (dark - W.night) * Math.min(1, dt * 3); if (Math.abs(dark - W.night) < 0.004) W.night = dark; W.rise = Math.min(1, W.rise + dt / 2.6); }
       else { W.t = 37.5; W.night = dark; W.rise = 1; }
@@ -5367,7 +5367,7 @@
     }
 
     function frame(now) {
-      W.raf = 0;
+      cancelAnimationFrame(W.raf); W.raf = 0;
       if (!W.gl || W.lost || document.hidden || !W.canvas.isConnected || kit.away()) return;
       var moving = moves(), go = busy();
       if (moving || go) W.raf = requestAnimationFrame(frame);
@@ -5413,7 +5413,7 @@
       window.addEventListener("keyup", function (e) { if (spaced(e)) e.preventDefault(); });
       window.addEventListener("keyup", function (e) { if (KEYS[e.code]) { W.keys[KEYS[e.code]] = false; W.dirty = true; } });
       window.addEventListener("blur", function () { W.keys = {}; W.stick = null; });
-      document.addEventListener("visibilitychange", function () { if (!document.hidden && here()) { W.raf = 0; wake(); } });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden && here()) { cancelAnimationFrame(W.raf); W.raf = 0; wake(); } });
       function at(e) { var r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
       c.addEventListener("pointerdown", function (e) {
         W.two[e.pointerId] = at(e);

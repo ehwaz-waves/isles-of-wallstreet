@@ -129,6 +129,18 @@
       for (var j = i - 1; j >= 0 && n < 49; j--, n++) { if (!c[j]) return null; sum += c[j] / 100; }
       return n < 49 ? null : q.price / ((sum + q.price) / 50) - 1;
     }
+    function sacks(keys, ms, r, n) {
+      if (!F) return [];
+      var s = stepAt(ms), i = fi(s.day), out = [];
+      i = i < 0 ? F.days.length - 1 : s.k >= steps(s.day) ? i : i - 1;
+      keys.forEach(function (t) {
+        var c = isReal(t) && r.never.indexOf(t) < 0 && i + 1 >= r.high ? F.close[t].slice(i + 1 - r.high, i + 1) : [], top, avg, p;
+        if (!c.length || c.some(function (v) { return !v; })) return;
+        p = c[c.length - 1]; top = Math.max.apply(null, c); avg = c.slice(-r.average).reduce(function (a, v) { return a + v; }, 0) / r.average;
+        if (1 - p / top >= r.fall && p < avg) out.push({ t: t, price: p / 100, high: top / 100, fall: 1 - p / top, under: 1 - p / avg, day: F.days[i] });
+      });
+      return out.sort(function (a, b) { return b.fall - a.fall || (a.t < b.t ? -1 : 1); }).slice(0, n);
+    }
     function sea(ms) {
       var q = F && F.close.SPY ? rQuote("SPY", ms) : null, i, v, before, move;
       if (!q) return null;
@@ -215,7 +227,7 @@
       return out;
     }
     M = { spec: spec, by: by, names: names, listed: listed, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: last, next: next, quote: quote, level: level, tall: tall, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll, days: function () { return days.slice(); }, regime: function () { return regime.slice(); },
-      isReal: isReal, known: known, replays: replays, ground: ground, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
+      isReal: isReal, known: known, replays: replays, ground: ground, sacks: sacks, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
       splits: function () { return F ? (F.splits || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }) : []; }, newest: function () { return F ? F.days[F.days.length - 1] : null; } };
     return M;
   }
