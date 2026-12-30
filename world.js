@@ -2,7 +2,8 @@
 (function () {
   var POINT = 0.25;
   var RISE = 10, MOST = 2.5;
-  var BEAR = 13 * Math.PI / 180;
+  var SMALL = 1, HUGE = 30;
+  var FADES = 1.4;
   var HOUR = 1.5;
   var EYE = 1.7, FLOOR = -0.5;
   var CHANCE = 0.05;
@@ -41,7 +42,7 @@
     "  return o / 6.0;",
     "}",
     "float az(vec3 d) { return atan(d.x, -d.z); }",
-    "float rise(float a) { float o = a - u_wave.z; o = o - 6.28318 * floor(o / 6.28318 + 0.5); return exp(-o * o * o * o * 0.85); }",
+    "float rise(float a) { float o = a - u_wave.z; o = o - 6.28318 * floor(o / 6.28318 + 0.5); return exp(-o * o * o * o * " + FADES.toFixed(2) + "); }",
     "float ragged(float a) { return 0.95 + 0.07 * noise(vec2(a * 2.6 + 4.0, u_time * 0.01)) + 0.012 * noise(vec2(a * 17.0, 3.0)); }",
     "vec4 paper() { return texture2D(u_sheet, gl_FragCoord.xy / u_res) * vec4(1.1111, 1.1111, 1.1111, 1.0); }",
     "vec3 mist() { return u_bone * mix(0.94, 0.62, u_gloom); }",
@@ -1743,7 +1744,7 @@
     return H;
   }
   function smite(H) { H.left = H.now -= 1; H.sand = 0; return H.now < 1; }
-  function rouse(H) { H.now = Math.max(1, Math.floor(H.most / 2)); H.left = H.now < H.most ? H.now : Infinity; H.sand = 0; return H; }
+  function rouse(H) { return Object.assign(H, vital()); }
   function trickle(H, dt, near) {
     H.sand = near ? H.sand + dt / LIFE.drain : Math.max(0, H.sand - dt * 1.5 / LIFE.drain);
     return H.sand >= 1;
@@ -4001,13 +4002,24 @@
       if (smite(W.health)) felled();
       return true;
     }
+    function wakeAt(x0, z0) {
+      for (var tries = 0, i, k, r, x, z, y, isle, S = W.shape.isles; S.length && tries < 4000; tries++) {
+        isle = S[Math.floor(fate() * S.length)]; r = isle.r * Math.sqrt(fate()); k = fate() * 6.2832; x = isle.x + r * Math.cos(k); z = isle.z + r * Math.sin(k); if (Math.hypot(x - x0, z - z0) < 30 || W.beasts.some(function (q) { return q.who !== "caller" && Math.hypot(q.home[0] - x, q.home[1] - z) < BEASTS[q.who].sees + 8; })) continue;
+        y = groundAt(x, z);
+        if (y < W.flood + 0.35 || !open(x, z, 1.6) || posts().some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2] + 1.6; })) continue;
+        for (i = 0; i < 16; i++) { r = i < 8 ? 1 : 2.2; if (Math.abs(groundAt(x + r * Math.cos(i * 0.7854), z + r * Math.sin(i * 0.7854)) - y) > 0.45) break; }
+        if (i === 16) return { x: x, z: z };
+      }
+      return clear(LAMP.x + 0.4, LAMP.z + 7, 1);
+    }
     function felled() {
-      var c = W.cam, at = clear(LAMP.x + 0.4, LAMP.z + 7, 1);
+      var c = W.cam, at = wakeAt(c.x, c.z);
       rouse(W.health);
       Object.assign(you, { shove: null, path: null, pace: 0, flow: 0, v: 0, gait: 0, soft: 0, air: false, open: 0, near: 1, lift: 0, slip: [0, 0, 0], y: groundAt(at.x, at.z), at: [at.x, at.z], turn: Math.atan2(LAMP.x - at.x, -(LAMP.z - at.z)) });
       Object.assign(c, { x: at.x, y: you.y + EYE, z: at.z, yaw: you.turn, pitch: 0.10 });
       W.go = null; W.calm = W.t + 3; W.woke = true;
       W.beasts.forEach(homed);
+      if (W.onfell) W.onfell();
     }
     function homed(q) {
       Object.assign(q, { x: q.home[0], z: q.home[1], to: null, vain: 0, round: 0, act: 0, aims: 0, lies: 0, go: 0, air: false, soft: 0, look: 0 }); set_(q, q.who === "caller" ? "away" : "idle"); q.wait = q.who === "caller" ? Math.max(q.wait, 60) : 2;
@@ -4294,9 +4306,9 @@
 
     function light() {
       var mk = W.d.market || {}, he = mk.health ? mk.health.score : 50, gloom = clamp((68 - he) / 48, 0, 1), n = W.night, s = gloom, up = 0.07 + 0.55 * clamp((he - 15) / 60, 0, 1), a = 0.62;
-      var fall = (mk.fall || {}).QQQ || {}, v = mk.vix ? mk.vix.value : 18, slope = function (x) { return isNum(x) ? Math.tan(clamp(-x, 0, 0.45) / 0.20 * BEAR) : 0; };
+      var big = W.d.wave || {}, v = mk.vix ? mk.vix.value : 18, stood = function (x) { return isNum(x) ? Math.sin((SMALL + (HUGE - SMALL) * clamp(x, 0, 1)) * Math.PI / 180) : 0; };
       var warm = mix([3.0, 2.72, 2.2], [2.3, 0.92, 0.42], clamp((50 - he) / 25, 0, 1));
-      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [slope(fall.now), slope(fall.low), -0.78], chop: 0.16 + 0.62 * clamp((v - 12) / 24, 0, 1), air: airOf(mk.weather, gloom, v),
+      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [stood(big.high), stood((big.pace || {}).high), -0.78], chop: 0.16 + 0.62 * clamp((v - 12) / 24, 0, 1), air: airOf(mk.weather, gloom, v),
         sunC: mix(mix(warm, warm.map(function (x) { return x * 0.42; }), s), mix([0.34, 0.42, 0.62], [0.30, 0.17, 0.15], s), n),
         skyC: mix(mix([0.74, 0.80, 0.86], [0.50, 0.53, 0.56], s), mix([0.100, 0.125, 0.190], [0.090, 0.098, 0.125], s), n),
         gndC: mix(mix([0.42, 0.38, 0.32], [0.25, 0.245, 0.24], s), [0.050, 0.050, 0.064], n),
@@ -5006,7 +5018,7 @@
         return press ? { s: s, t: { kind: "sea" }, spot: [x, z] } : null;
       }
       if (best) return best;
-      var a = Math.atan2(d[0], -d[2]), el = Math.asin(clamp(d[1], -1, 1)), L = light(), off = a - L.wave[2], H = Math.max(L.wave[0], L.wave[1]) * Math.exp(-0.85 * Math.pow(off, 4));
+      var a = Math.atan2(d[0], -d[2]), el = Math.asin(clamp(d[1], -1, 1)), L = light(), off = a - L.wave[2], H = Math.asin(Math.max(L.wave[0], L.wave[1]) * Math.exp(-FADES * Math.pow(off, 4)));
       if (Math.acos(clamp(d[0] * L.sun[0] + d[1] * L.sun[1] + d[2] * L.sun[2], -1, 1)) < 0.07) return { s: 999, t: { kind: "sun" } };
       if (H > 0.01 && el < H + 0.012 && el > -0.02) return { s: 999, t: { kind: "wave" } };
       return press ? { s: 999, t: { kind: "sun" } } : null;

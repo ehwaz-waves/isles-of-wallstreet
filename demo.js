@@ -48,7 +48,7 @@
   function pct(v, d) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v * 100).toFixed(d || 0) + "%"; }
   function part(v) { return Math.round(v * 100) + "%"; }
   function many(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
-  function hours(v) { return v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)) + " h"; }
+  function hours(v) { return v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " h"; }
   function cash(m) { var a = Math.abs(m); return "$" + (a >= 1e6 ? (a / 1e6).toFixed(2) + " trillion" : a >= 1e5 ? Math.round(a / 1000) + " billion" : a >= 1000 ? (a / 1000).toFixed(1) + " billion" : a + " million"); }
   function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
   function usd(v) { var p = Math.abs(v).toFixed(2).replace(/\.00$/, "").split("."); p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, ","); return (v < 0 ? "\u2212$" : "$") + p.join("."); }
@@ -64,6 +64,17 @@
   function tall(c) { return isNum(c.growth) ? Math.max(5, Math.min(100, 20 + 100 * c.growth)) : null; }
   var REDDEST = 78;
   function tower(long, short, build, home, x, z) { return { long: long, short: short, d50: 0.05, build: build, home: home, x: x, z: z, held: null, sideboard: false, alerts: [], flow: null, walls: null, strikes: null }; }
+  function way() {
+    var out = D.walk.map(function (s) { return s.at; }), on = function (t) { return D.companies[t].island; };
+    D.finds.map(function (f) { return D.companies[f.at] ? f.at : null; }).concat(D.finds.filter(function (f) { return D.islands.some(function (x) { return x.key === f.at; }) && !D.walk.concat(D.finds).some(function (s) { return D.companies[s.at] && on(s.at) === f.at; }); }).map(function (f) {
+      return Object.keys(D.companies).filter(function (t) { return on(t) === f.at; }).sort(function (a, b) { return D.companies[b].growth - D.companies[a].growth; })[0];
+    })).forEach(function (t) {
+      if (!t || out.indexOf(t) >= 0) return;
+      var last = out.map(on).lastIndexOf(on(t));
+      out.splice(last < 0 ? out.length : last + 1, 0, t);
+    });
+    return out;
+  }
   function made() {
     var names = {}, w = D.weather, b = D.balloon, k = D.dam.lake, X = D.exchange, now = Date.now();
     D.islands.forEach(function (x) { ISLE[x.key] = x; });
@@ -76,14 +87,15 @@
     return {
       today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: null, greed: null,
       districts: D.islands.map(function (x) { return { key: x.key === "middle" ? HOME : x.key, name: x.name, x: x.x, z: x.z, r: x.r, stage: null, month: null }; }).concat([{ key: X.key, name: X.name, x: X.x, z: X.z, r: X.r, stage: X.stage, month: null }]),
-      market: { health: { score: w.sun.shine }, fall: { QQQ: { now: w.wave.under, low: w.wave.low } }, vix: null },
+      market: { health: { score: w.sun.shine }, vix: null },
+      wave: { high: D.wave.high, pace: { high: D.wave.pace.high } },
       road: { steps: D.road.steps.map(function (s) { return [s.model, s.day, s.hours]; }), months: D.road.doubles },
       swans: D.ships.map(function (s) { return { key: s.key, short: s.name, state: s.sails, ratio: s.times, asof: s.to, where: s.where, way: s.way, off: s.metres, was: s.metres_before, trail: s.track, say: s.tell }; }),
       buoys: D.buoys.map(function (q) { return { name: q.name, off: q.metres, says: q.says }; }),
       balloon: { y: b.high, was: b.high_before, change: b.share / b.month_ago - 1, trail: b.trail.map(function (q) { return { y: q.high }; }), past: [], name: "Openings that ask for AI skills", say: b.share.toFixed(1) + "%" },
       dam: { word: D.dam.word, tell: D.dam.tell, wide: D.dam.wide, kinds: D.dam.parts.map(function (p) { return { key: p.key, name: p.name }; }), lake: { y: k.high, state: k.state, mark: k.mark, flood_m: k.flood, marks: k.marks.map(function (m) { return { name: m.name, y: m.high }; }) },
         rows: D.dam.rows.map(function (r) { return { id: r.id, side: r.side, kind: r.part, weight: r.weight, at: r.at, near: r.counts }; }) },
-      him: { stops: D.walk.map(function (s) { return { t: D.companies[s.at].name, kind: "walk", side: "" }; }), thoughts: D.walk.reduce(function (o, s) { o[D.companies[s.at].name] = s.thinks; return o; }, {}) }
+      him: { stops: way().map(function (t) { return { t: D.companies[t].name, kind: "walk", side: "" }; }), thoughts: D.walk.reduce(function (o, s) { o[D.companies[s.at].name] = s.thinks; return o; }, {}) }
     };
   }
   var CALLED = { "The newsroom": "The big screen", "on air": "what this world is made of", "The debate": "The old stones", "The site's view": "An observatory", "His view": "A crate to stand on", "dark": "its light is out" };
@@ -122,9 +134,13 @@
     },
     balloon: function () { var b = D.balloon; return { title: "The balloon: AI skills in job openings", rows: [{ k: "Share of US openings, " + day(b.day, true), v: b.share.toFixed(1) + "%" }, { k: "A month before", v: b.month_ago.toFixed(1) + "%" }, { k: "A year before", v: b.year_ago.toFixed(1) + "%" }],
       texts: ["It climbs 10 m for every doubling. The signs beside its rope are the last " + b.trail.length + " months. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/ai-tracker"]] }; },
-    sun: function () { var s = D.weather.sun; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: no share price may be shown here, so it says nothing of the stock market's day. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
-    wave: function () { var w = D.weather.wave; return { title: "The wave: work for software developers", rows: [{ k: "US openings, " + day(w.day, true), v: w.index.toFixed(0) + " (February 2020 is 100)" }, { k: "So the wave stands for", v: pct(w.under) }, { k: "The dashes, at the lowest", v: pct(w.low) + ", " + month(w.low_day) }],
-      texts: ["The fewer openings for software developers, the higher the wave. Whether AI is the reason, this figure can't say. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
+    sun: function () { var s = D.weather.sun, c = D.weather.coders; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }, { k: "For software developers, " + day(c.day, true), v: c.index.toFixed(0) + ", at the lowest " + (100 * (1 + c.low)).toFixed(0) + " in " + month(c.low_day) }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: no share price may be shown here, so it says nothing of the stock market's day. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
+    wave: function () {
+      var w = D.wave, p = w.pace;
+      return { title: "The wave: how near the singularity is", rows: [{ k: "Longest task AI does half the time", v: hours(w.hours) + " of work" }, { k: "By", v: w.model + ", out " + day(w.day, true) }, isNum(w.lo) && isNum(w.hi) ? { k: "METR's error range", v: hours(w.lo) + " to " + hours(w.hi) } : null,
+          { k: "On the way to a work year", v: part(w.high) + ", on a log scale" }, { k: "The dashes: " + day(D.day, true) + ", at METR's pace", v: hours(p.hours) + ", " + hours(p.lo) + " to " + hours(p.hi) }, { k: "The pace", v: "twice as long every " + p.months + " months, " + p.from + " to " + p.to }].filter(Boolean),
+        texts: ["An hour of work is a ripple, a work year of 2,000 hours the full wave. That line is somebody's choice: nobody can measure the singularity. It grows when METR publishes a longer task, and stands still when AI does. METR, CC BY 4.0."], links: [["METR's report", w.url]] };
+    },
     dam: function () {
       var p = D.dam, k = p.lake;
       return { title: "The dam: " + lower(p.word), rows: [{ k: "The lake", v: k.state === "whole" ? k.high.toFixed(1) + " of " + k.crest.toFixed(1) + " m" + (isNum(k.share) ? ", as cracks are " + part(k.share) + " of the weight" : "") : "broken on " + day(k.broke, true) + ": " + k.why }, { k: "Cracks, " + p.days + " days to " + day(p.to), v: p.cracks + ", weighing " + p.cracks_weigh }, { k: "Repairs", v: p.repairs + ", weighing " + p.repairs_weigh }],
@@ -137,10 +153,10 @@
     studio: function () { return { title: "The big screen", rows: [], texts: ["What this world is made of, a page at a time, in the wave of folded paper that a newsroom has in the full version."], links: [], also: [["Its sources", "sources"]] }; },
     farm: function () { return { title: "The farm", rows: [], texts: ["Scenery: a house, a barn, a well and four bare fields. Come over the water on the hover bike: no creature follows you here."], links: [] }; },
     desk: function () { return { title: "His desk", rows: [], texts: ["Scenery: where he'd work if he worked here."], links: [] }; },
-    him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building and says a line at each, and what he thinks as he leaves shows over his head. The lines are written for this demo. He trades nothing here, and he can't be asked anything."], links: [] }; },
+    him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building. At some he says a line written for this demo, and then what he has read: " + many(D.finds.length, "finding") + ", each with its day and its source. Press what he says to see it. He trades nothing here, and he can't be asked anything."], links: [], also: [["All that he has read", "table"]] }; },
     talk: function () { return { title: "The old stones", rows: [], texts: ["Scenery: a row of stones with an observatory at one end and a crate to stand on at the other."], links: [] }; },
     car: function () { return { title: "Your hover bike", rows: [], texts: ["Paper, brass and ink, on two lift rings: it floats half a metre over land and water alike. Walk up to it to get on, or press Ride anywhere and it unfolds under you."], links: [] }; },
-    creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health. Lose it and you wake by the lamp, and nothing is lost. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
+    creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health, and more for your potions. Lose the last and you start over somewhere else: no potions, the bank back to its first $1,000. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
     land: function () { return { title: "The land", rows: [], texts: ["Scenery: it means nothing, and no number moves it."], links: [] }; },
     sea: function () { return { title: "The sea", rows: [], texts: ["A light chop that means nothing here. The wave on the horizon does."], links: [] }; }
   };
@@ -157,7 +173,7 @@
     return s || null;
   }
 
-  var ui = { stage: null, world: null, panel: null, open: "", was: null, tip: null, foot: null, leap: null, names: null, bare: false, haps: null, quiet: false, beasts: null, tame: false, life: null, lived: null, woke: 0, met: false };
+  var ui = { stage: null, world: null, panel: null, open: "", was: null, tip: null, foot: null, leap: null, names: null, bare: false, haps: null, quiet: false, beasts: null, tame: false, life: null, lived: null, woke: 0, wakes: "", met: false };
   function show(key, content) {
     var same = ui.open === key && key !== "card";
     ui.open = same || !content ? "" : key;
@@ -174,7 +190,7 @@
     var s = q && say(q.t, q.at);
     if (!s) { if (ui.open === "card") show("", null); return; }
     show("card", h("div", null, h("h2", null, s.title), s.rows.length ? rowsOf(s.rows) : null, s.texts.map(function (x) { return h("p", { class: "small" }, x); }), s.more ? h("details", null, h("summary", null, s.more[0]), h("ul", { class: "list" }, s.more[1])) : null,
-      h("div", { class: "vz-links" }, s.links.map(function (l) { return out(l[1], l[0] + " \u2197"); }), (s.also || []).map(function (l) { return button(l[0], function () { if (l[1] === "sources") show("sources", sources()); else if (l[1] === "potions") poOpen(""); else visit(l[1], l[2] === "middle" ? HOME : l[2]); }); }),
+      h("div", { class: "vz-links" }, s.links.map(function (l) { return out(l[1], l[0] + " \u2197"); }), (s.also || []).map(function (l) { return button(l[0], function () { if (l[1] === "sources") show("sources", sources()); else if (l[1] === "table") { show("table", words()); ui.panel.querySelector(".vz-finds").scrollIntoView(); } else if (l[1] === "potions") poOpen(""); else visit(l[1], l[2] === "middle" ? HOME : l[2]); }); }),
         /^(sun|wave|creature)$/.test(q.t.kind) ? null : button(/^(sea|land)$/.test(q.t.kind) ? "Go here" : q.t.kind === "him" ? "Go to him" : "Go to it", function () { ui.world.go(q); }),
         q.t.kind === "car" && !ui.world.state.fly ? button("Get on", function () { show("", null); ui.world.ride(true); ui.stage.focus({ preventScroll: true }); }, "first") : null)));
     if (q.t.kind === "name" || q.t.kind === "ship") setTimeout(function () { if (ui.open === "card") ui.world.reveal(q.t); }, 400);
@@ -200,13 +216,55 @@
   function most(k) { var best = null; Object.keys(D.companies).forEach(function (t) { var c = D.companies[t]; if (isNum(c[k]) && (!best || c[k] > best[k])) best = c; }); return best.name; }
   function key() {
     return h("div", null, h("h2", null, "How to read it"), h("dl", { class: "vz-key" }, D.key.map(function (k) { return [h("dt", null, h("span", { class: "vz-k vz-k-" + k.mark, "aria-hidden": "true" }), k.name), h("dd", null, k.here, k.full ? h("i", null, "In the full version: " + k.full + ".") : null)]; })),
-      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries and Space jumps. On foot, Q unfolds the hover bike and folds it up again, and V looks through your own eyes. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is."),
+      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries and Space jumps. On foot, Q unfolds the hover bike and folds it up again, V looks through your own eyes, and beside the paper trader E shows where what he says is from. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is."),
       h("p", { class: "small muted" }, "The full version is private and lives on prices that may not be passed on. This one is made of free public figures alone."));
   }
   function sources() {
     return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + NOTICE),
       h("ul", { class: "list" }, D.sources.map(function (s) { return h("li", null, h("b", null, s.url ? out(s.url, s.name + " \u2197") : s.name), h("div", null, s.what + "."), h("div", { class: "muted" }, s.terms)); })),
       h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. No cookie, no counter, no account: it asks nobody but its own folder for anything."));
+  }
+  var talk = { at: null, heard: -1e9, until: 0, text: "", find: null, said: {}, foot: null, touch: false };
+  function speak() {
+    var him = ui.world.state.him, t = BY[him.at || him.by] || null, now = performance.now(), walk = D.walk.filter(function (s) { return s.at === t; })[0], met = talk.at !== t || (now - talk.heard > 4000 && now > talk.until);
+    talk.heard = now; lift();
+    if (ui.open && talk.text && talk.at === t) { talk.until = Math.max(talk.until, now + 4000); return talk.text; }
+    if (!met && now < talk.until) return talk.text;
+    talk.at = t;
+    if (met && walk && !talk.said[t]) { talk.said[t] = true; talk.find = null; tell(walk.says); }
+    else further();
+    return talk.text;
+  }
+  function lift() {
+    var b = talk.foot.parentNode, at = ui.world.state.phone && /translate\([-\d.]+px, ?([-\d.]+)px\)/.exec(b.style.transform), up = !!at && at[1] - b.offsetHeight - 34 > 166;
+    if (b.classList.contains("vz-up") !== up) b.classList.toggle("vz-up", up);
+  }
+  function tell(text) {
+    var f = talk.find;
+    talk.text = text; talk.until = performance.now() + 5000 + 75 * text.length;
+    talk.foot.textContent = f ? month(f.day) + (aged(f) ? ", " + aged(f) : "") + ". " + (talk.touch ? "Tap" : "E") + ": the source" : "Written for this demo. " + (talk.touch ? "Tap" : "E") + ": more";
+  }
+  function further() {
+    var c = D.companies[talk.at], here = [talk.at, c && c.island, "anywhere"], fit = D.finds.filter(function (f) { return here.indexOf(f.at) >= 0; }), left = fit.filter(function (f) { return !talk.said[f.says]; });
+    if (!left.length) { fit.forEach(function (f) { delete talk.said[f.says]; }); left = fit.filter(function (f) { return f !== talk.find; }); }
+    if (!left.length) return;
+    var near = here.map(function (k) { return left.filter(function (f) { return f.at === k; }); }).filter(function (q) { return q.length; })[0];
+    talk.find = near[Math.floor(Math.random() * near.length)];
+    talk.said[talk.find.says] = true;
+    tell(talk.find.says);
+  }
+  function aged(f) {
+    var d = Math.floor((Date.now() - Date.parse(f.day + "T12:00:00Z")) / 864e5), m = Math.round(d / 30.44);
+    return d <= 120 ? "" : m < 24 ? m + " months old" : Math.floor(m / 12) + " years old";
+  }
+  function reading() { return ui.open === "card" && !!ui.panel.querySelector(".vz-find"); }
+  function source() {
+    var f = talk.find;
+    if (!f) { further(); ui.world.wake(); return; }
+    show("card", h("div", { class: "vz-find" }, h("h2", null, "Where he read it"), h("p", { class: "lead" }, f.says), rowsOf([{ k: "Source", v: f.source }, { k: "The figure's day", v: day(f.day, true) + (aged(f) ? ": " + aged(f) : "") }]),
+      h("div", { class: "vz-links" }, out(f.url, "Open the source \u2197"), button("Something else", function () { show("", null); further(); ui.world.wake(); ui.stage.focus({ preventScroll: true }); }))));
+    var a = ui.panel.querySelector(".vz-find a");
+    if (a) a.focus({ preventScroll: true });
   }
   function table(cols, rows) { return h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, cols.map(function (c) { return h("th", { class: c[2] ? "num" : null, scope: "col" }, c[0]); }))), h("tbody", null, rows.map(function (r) { return h("tr", null, cols.map(function (c) { return h("td", { class: c[2] ? "num" : null }, c[1](r)); })); })))); }
   function words() {
@@ -222,6 +280,8 @@
       h("section", null, h("h2", null, "The road"), table([["Model", function (s) { return out(s.url, s.model); }], ["Released", function (s) { return day(s.day, true); }], ["Work it can do", function (s) { return hours(s.hours); }, true]], D.road.steps.slice().reverse())),
       D.ships.map(function (s) { var c = say({ kind: "ship", s: { key: s.key } }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); }), h("details", null, h("summary", null, c.more[0]), h("ul", { class: "list" }, c.more[1]))); }),
       (function () { var c = say({ kind: "dam" }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.slice(0, 1).map(function (x) { return h("p", { class: "small" }, x); }), h("p", { class: "small muted" }, "Weights: " + D.dam.scale.map(function (q) { return q.weight + ", " + q.means; }).join(". ") + ". " + D.dam.times + " times as much on one side makes it cracking or healing."), table([["Part, last " + D.dam.days + " days", function (q) { return q.name; }], ["Cracks", function (q) { return q.cracks; }, true], ["Repairs", function (q) { return q.repairs; }, true]], D.dam.parts), h("details", null, h("summary", null, c.more[0]), h("ul", { class: "list" }, c.more[1]))); })(),
+      h("section", { class: "vz-finds" }, h("h2", null, "What the paper trader has read"), h("p", { class: "small" }, "Each was opened at its source before it went in. The day is the figure's own."),
+        h("ul", { class: "list" }, D.finds.map(function (f) { return h("li", null, h("span", { class: "muted" }, day(f.day, true) + (aged(f) ? " (" + aged(f) + ")" : "") + ": "), f.says + " ", out(f.url, f.source)); }))),
       ["sun", "wave", "balloon"].map(function (k) { var c = say({ kind: k }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); })); }));
   }
 
@@ -233,7 +293,7 @@
       ["Pirate ships", "how near?"].concat([D.ships.map(function (q) { return q.name + "   " + q.tell; })]),
       ["The dam", D.dam.word.toLowerCase(), [D.dam.says + ".", many(D.dam.cracks, "crack") + " and " + many(D.dam.repairs, "repair") + " in " + D.dam.days + " days."]],
       ["Sales grew most", "over $1 billion a year"].concat([fast.map(function (c) { return c.name + "   " + pct(c.growth); })]),
-      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.wave.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]],
+      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]],
       ["The Exchange", "twelve invented companies", ["Prices of their own, a new one every five minutes,", "worked out in your browser from the date.", "A tent sells packs of options: pretend money."]],
       ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0.", "News reports, each with its link."]]];
     var p = pages[moves() ? Math.floor(Date.now() / 9000) % pages.length : 0], i;
@@ -333,6 +393,11 @@
     poScene(po.g.bottle(r.pack, now));
   }
   function poSell(id) { var r = po.g.sell(Date.now(), id); po.err = r.why || ""; poAgain(); }
+  function poFell() {
+    var lost = !!po.g && po.g.fell(Date.now());
+    ui.wakes = lost ? "Caught: your belt is gone, the bank is back to " + usd(po.g.rules.start) : "Caught: you wake somewhere else";
+    if (lost) { po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
+  }
   function poForget() { po.g.forget(); po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
   document.addEventListener("keydown", function (e) {
     if (!po.g || !ui.stage || poS || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -462,17 +527,17 @@
   }
   function poSums(v) {
     return [h("dl", { class: "po-sums" }, [["Bank", v.bank], ["Belt", Math.round((v.score - v.bank) * 100) / 100], ["Score", v.score]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, usd(x[1]))); })),
-      h("p", { class: "small" }, (v.begun ? "The score: the bank, and the belt at what it would sell for now. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted." : ""))];
+      h("p", { class: "small" }, (v.begun ? "The score: the bank, and the belt at what it would sell for now. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
   }
   function poPast(v) {
-    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
+    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back", lost: "Lost: a creature got you" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
   }
   function poRules() {
     var R = po.g.rules, c = Math.round(R.cost * 100);
     return h("ul", { class: "small po-rules" }, [R.apart, "The companies, their prices and their options are invented: a new price every five minutes while the Exchange is open, by a rule in this page's own script, and options priced from them by one formula (Black and Scholes). Nothing here could be bought anywhere.",
       "A pack: first its rarity by the chances on it, then a call or a put, a coin toss, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a tent doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
-      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted.",
+      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted. A creature that takes your last point of health takes the belt too, and the bank is back to " + usd(R.start) + ".",
       "Kept in this browser alone, under one key, from your first pack on; Forget this game wipes it. Whoever reads the script could work out tomorrow's prices, so it's a game against yourself: no leaderboard, no prize. " + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
@@ -509,7 +574,7 @@
       setTimeout(function () { health(Object.assign({}, ui.lived, { woke: false })); }, 6100);
     }
     ui.lived = q;
-    var tells = q.hint || (Date.now() < ui.woke ? "You wake by the lamp. Nothing is lost" : ""), says = "Game: health " + q.now + " of " + q.most + (tells ? ". " + tells : "");
+    var tells = q.hint || (Date.now() < ui.woke ? ui.wakes : ""), says = "Game: health " + q.now + " of " + q.most + (tells ? ". " + tells : "");
     if (el.said !== says) { el.said = says; el.firstChild.textContent = says; }
     hp.children[2].textContent = q.now + " of " + q.most;
     pips.firstChild.style.width = (100 * Math.max(0, q.now - q.sand) / q.most).toFixed(1) + "%";
@@ -563,27 +628,28 @@
   }
   function open() {
     var d = made(), view = h("div", { class: "vz-view" }), tags = h("div", { class: "vz-tags", "aria-hidden": "true" }), seg = h("div", { class: "seg", role: "group", "aria-label": "Fly or walk" }), w = D.weather;
-    var bubble = h("div", { class: "vz-bubble hidden", "aria-hidden": "true" }, h("p"), h("p", { class: "small muted" }, "Written for this demo")), slip = h("div", { class: "vz-words hidden", "aria-hidden": "true" });
+    var bubble = h("div", { class: "vz-bubble hidden", role: "group", "aria-label": "The paper trader says" }, h("p"), h("button", { type: "button", class: "vz-src" })), slip = h("div", { class: "vz-words hidden", "aria-hidden": "true" });
     ui.tip = h("div", { class: "tip hidden", role: "tooltip" }); document.body.appendChild(ui.tip);
     ui.panel = h("section", { class: "vz-panel hidden", "aria-live": "polite" });
     ui.foot = h("div", { class: "vz-foot hidden" }); ui.shop = h("div", { class: "po-shop" });
     ui.names = h("span"); ui.haps = h("span"); ui.beasts = h("span"); ui.life = healthBar();
     ui.world = window.SystemViz({ h: kitH, mMul: mMul, mPut: mPut, mTurn: mTurn, mLook: mLook, mLens: mLens, mFlat: mFlat, isDark: dark, moves: moves, away: function () { return false; }, tipContent: tipContent, showTip: showTip, hideTip: hideTip, hours: hours, pct: pct, px: String,
       model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board });
-    var lines = {}, him = ui.world.state.him;
-    D.walk.forEach(function (s) { lines[D.companies[s.at].name] = s.says; });
-    Object.defineProperty(him, "said", { get: function () { return him.near ? { text: lines[him.at || him.by] || "Walk with me. I say a line at every stop.", until: Infinity } : null; }, set: function () {  } });
+    var him = ui.world.state.him;
+    talk.foot = bubble.lastChild; talk.touch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    bubble.addEventListener("click", function () { if (him.near) source(); });
+    Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
       h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words),
-        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "Developers", pct(w.wave.under)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
+        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE + " Figures of " + day(D.taken, true) + ".", h("span", { class: "vz-more" }, " The Exchange and its prices are invented.")), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
     modes(seg); add(ui.names, labels()); add(ui.haps, events()); add(ui.beasts, creatures());
     document.getElementById("bar").replaceChildren(opener("hello", "About", hello), opener("sources", "Sources", sources), h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0"));
     ui.stage.world = ui.world;
     ui.world.state.more = signs;
-    ui.world.state.onlife = health; ui.world.state.reading = function () { return ui.open; };
+    ui.world.state.onlife = health; ui.world.state.onfell = poFell; ui.world.state.reading = function () { return ui.open; };
     var failed = function () { document.getElementById("bar").replaceChildren(); flat("Your browser can't draw this world: it needs WebGL."); };
     var ok = ui.world.mount(view, d, { say: say, tags: tags, bubble: bubble, words: slip, foot: foot, fail: failed, mode: function () { modes(seg); }, watch: function () { show("sources", sources()); },
       pick: function (q) { if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
@@ -593,7 +659,10 @@
     poStart();
     window.addEventListener("resize", function () { ui.world.resize(); });
     if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { ui.world.wake(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.open) shut(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && ui.open) shut();
+      if (e.code === "KeyE" && him.near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (reading()) shut(); else source(); }
+    });
     show("hello", hello());
     ui.world.overview(true);
     var c = ui.world.state.cam;

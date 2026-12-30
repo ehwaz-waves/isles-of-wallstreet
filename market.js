@@ -161,7 +161,7 @@
     function load() { var raw = null; try { raw = store.get(); } catch (e) { raw = null; } try { S = raw ? JSON.parse(raw) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); return S; }
     function save() { if (!S.packs.length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } return; } try { store.set(JSON.stringify(S)); } catch (e) {  } }
     function live() { return S.packs.filter(function (p) { return !p.how; }); }
-    function bank() { var b = S.given; S.packs.forEach(function (p) { b -= p.paid; if (p.how) b += p.got; }); return Math.round(b * 100) / 100; }
+    function bank() { var b = S.given; S.packs.forEach(function (p) { if (p.over) return; b -= p.paid; if (p.how) b += p.got; }); return Math.round(b * 100) / 100; }
     function buyAt(p) { return p + Math.max(R.cent, R.cost * p); }
     function sellAt(p) { return Math.max(p - Math.max(R.cent, R.cost * p), 0); }
     function tierOf(days) { for (var i = 0; i < R.chances.length; i++) if (R.chances[i].days[0] <= days && days <= R.chances[i].days[1]) return R.chances[i].key; return null; }
@@ -277,22 +277,28 @@
     }
     function tally() {
       return R.chances.map(function (q) {
-        var mine = S.packs.filter(function (p) { return p.tier === q.key; }), ended = mine.filter(function (p) { return p.how && p.how !== "void"; }), rets = ended.map(function (p) { return p.got / p.paid - 1; });
+        var mine = S.packs.filter(function (p) { return p.tier === q.key; }), ended = mine.filter(function (p) { return p.how && p.how !== "void" && p.how !== "lost"; }), rets = ended.map(function (p) { return p.got / p.paid - 1; });
         return { key: q.key, name: q.name, n: mine.length, ended: ended.length, nothing: ended.filter(function (p) { return p.got < 1; }).length, avg: rets.length ? rets.reduce(function (a, b) { return a + b; }, 0) / rets.length : null, best: rets.length ? Math.max.apply(null, rets) : null };
       });
     }
     function view(ms) {
       var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? 0 : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms);
-      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, score: Math.round((b + worth) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid; }).length, broke: S.broke, begun: S.packs.length > 0, open: h.open, why: h.why,
+      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, score: Math.round((b + worth) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
         past: past.slice(0, 20).map(function (p) { return { id: p.id, name: p.name, cp: p.cp, strike: p.strike, expiry: p.expiry, tier: p.tier, paid: p.paid, how: p.how, ended: p.ended, got: p.got, ret: p.got / p.paid - 1 }; }), tally: tally(), kept: S.packs.length > 0 || S.broke > 0 };
     }
     function offer(name, ms) {
       var got = shelf(name, ms), why = noPack(ms, name) || (Object.keys(got).length ? null : "No contract of a kind it sells is priced over " + R.cheapest + " a share now.");
       return { name: name, open: hours(ms).open, can: !why, why: why, chances: chances(got) };
     }
+    function fell(ms) {
+      if (!S.packs.some(function (p) { return !p.over; })) return false;
+      S.packs.forEach(function (p) { if (!p.how) { p.how = "lost"; p.ended = ms; p.got = 0; } p.over = true; });
+      S.given = R.start; S.falls = (S.falls || 0) + 1; save();
+      return true;
+    }
     function forget() { S = fresh(); try { store.del(); } catch (e) {  } }
     load();
-    return { rules: R, view: view, tick: tick, buy: buy, sell: sell, offer: offer, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
+    return { rules: R, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
   }
 
   function store(key) {
