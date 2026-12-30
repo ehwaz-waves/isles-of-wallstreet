@@ -10,7 +10,7 @@
   var SLUICE = { from: [-9, 6.6, 7], to: [17, 1.6, 7] }, BAR = 1.625, HALF = 1.05;
   var PAPER = "#efe7d6", GREY = "#a9adab";
 
-  var KIND = { name: 1, land: 2, plant: 3, cloth: 4, skin: 5, isle: 6, bare: 7, dull: 8 };
+  var KIND = { name: 1, land: 2, plant: 3, cloth: 4, skin: 5, isle: 6, bare: 7, dull: 8, beast: 9 };
   function tag(k, ms, t) { ms.forEach(function (m) { m.tag = k ? KIND[k] << 16 | (t ? 1 + code(t) % 255 : 0) << 24 : 0; }); }
   function sway(t, y) { if (!t) return [0, 0]; var w = 1 + code(t) % 255, q = w * 0.0246, up = Math.max(y, 0), l = up * (0.030 + 0.040 * (w * 0.618 % 1)), b = 0.15 * Math.sin(up * 0.55 + q) * Math.min(up * 0.3, 1); return [l * Math.cos(q) - b * Math.sin(q), l * Math.sin(q) + b * Math.cos(q)]; }
   var SWAY = "  if (a_misc.w > 0.5) { float q = a_misc.w * 0.0246, h = max(w.y, 0.0), l = h * (0.030 + 0.040 * fract(a_misc.w * 0.618)), b = 0.15 * sin(h * 0.55 + q) * min(h * 0.3, 1.0); w.xz += vec2(l * cos(q) - b * sin(q), l * sin(q) + b * cos(q)); }\n";
@@ -27,7 +27,7 @@
     "#else",
     "precision mediump float;",
     "#endif",
-    "uniform vec2 u_res; uniform vec3 u_eye, u_sun, u_page, u_bone, u_pen; uniform float u_time, u_night, u_gloom, u_shadows, u_chop, u_flood, u_px, u_turn, u_went; uniform vec3 u_wave; uniform sampler2D u_depth, u_water, u_clouds, u_speck, u_hatch, u_sheet; uniform mat4 u_sm;",
+    "uniform vec2 u_res; uniform vec3 u_eye, u_sun, u_page, u_bone, u_pen; uniform float u_time, u_night, u_gloom, u_shadows, u_chop, u_flood, u_px, u_turn, u_went; uniform vec4 u_sky; uniform vec2 u_fog; uniform vec3 u_wave; uniform sampler2D u_depth, u_water, u_clouds, u_speck, u_hatch, u_sheet; uniform mat4 u_sm;",
     "float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
     "vec2 noise2(vec2 p) { vec2 i = floor(p), f = p - i; return texture2D(u_speck, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 128.0).ra; }",
     "float noise(vec2 p) { return noise2(p).x; }",
@@ -56,7 +56,9 @@
     "  float wide = 0.17 * (1.0 - ax * ax) + 0.035, aa = foot * 0.8 / s;",
     "  return (1.0 - smoothstep(wide - aa, wide + aa, dist)) * step(abs(x), 1.0) * step(h, share) * life * smoothstep(2.5, 6.0, 2.0 * s / foot) * (1.0 - smoothstep(260.0, 420.0, t));",
     "}",
+    "float bank(vec2 p, float t) { return u_fog.x < 0.004 || t < 14.0 ? 0.0 : u_fog.x * (1.0 - smoothstep(u_fog.y - 90.0, u_fog.y, dot(p, vec2(0.7071)))) * (1.0 - exp(-t * 0.024)) * smoothstep(14.0, 42.0, t); }",
     "float fogged(float t) { return t < 25.0 ? 0.0 : (1.0 - exp(-pow(t * 0.0021, 1.9))) * smoothstep(25.0, 60.0, t); }",
+    "float fogged(float t, vec2 p) { return max(fogged(t), 0.92 * bank(p, t)); }",
     "vec2 inked(vec4 T, vec2 want, float k, float room) {",
     "  vec2 w = want * mix(2.0, 0.75, k), soft = vec2(2.6 * exp2(-k) / (room * u_px));",
     "  T = 1.0 - smoothstep((w - soft).xxyy, (w + soft).xxyy, T);",
@@ -78,13 +80,13 @@
     "  vec3 c = waterC(smoothstep(0.05, 0.95, v));",
     "  c = mix(c, mix(u_pen, c * 0.42, 0.55), ink * 0.66);",
     "  c = mix(c, mix(vec3(0.95, 0.96, 0.93), u_page * 1.05, 0.35) * mix(1.0, 0.66, u_night) * mix(1.0, 0.82, u_gloom), caps(p, t, rd) * 0.92);",
-    "  c = mix(c, mist(), fogged(t) * mix(0.92, 1.0, smoothstep(400.0, 1500.0, t)));",
+    "  c = mix(c, mist(), fogged(t, p) * mix(0.92, 1.0, smoothstep(400.0, 1500.0, t)));",
     "  return vec4(c * paper().rgb, clamp(0.82 + t * 0.001, 0.0, 1.0));",
     "}"
   ].join("\n");
   var VS = [
     "attribute vec3 a_pos; attribute vec4 a_nrm, a_col, a_misc;",
-    "uniform mat4 u_vp, u_m; uniform float u_rise, u_night, u_gloom, u_lit; uniform vec3 u_sun, u_eye, u_page; uniform vec4 u_lamps[6];",
+    "uniform mat4 u_vp, u_m; uniform float u_rise, u_night, u_gloom, u_lit; uniform vec3 u_sun, u_eye, u_page; uniform vec4 u_lamps[6]; uniform vec2 u_fog;",
     "varying vec4 v_w, v_n, v_b, v_c, v_h, v_how;",
     "bool is(float k) { return abs(a_misc.z - k) < 0.5; }",
     "void main() {",
@@ -100,9 +102,10 @@
     "  c = mix(c, c * 0.55 + vec3(0.46, 0.368, 0.198), 0.75 * warm * (hue > 0.22 ? 0.40 : 1.0));",
     "  v_c = vec4(mix(al * mix(1.02, 1.08, u_night), c, bare), bare);",
     "  vec3 run = u_sun - n * nl; float rl = length(run); run = rl > 0.12 ? run / rl : normalize(cross(n, vec3(0.3, 0.9, 0.2))); vec3 acr = cross(n, run);",
-    "  float plain = is(1.0) ? 0.90 - 0.50 * smoothstep(40.0, 150.0, t) : is(5.0) ? 0.55 : is(4.0) ? 0.45 : is(7.0) ? 0.30 : is(3.0) ? 0.5 : 1.0;",
+    "  float plain = is(1.0) ? 0.90 - 0.50 * smoothstep(40.0, 150.0, t) : is(5.0) ? 0.55 : is(4.0) ? 0.45 : is(7.0) ? 0.30 : is(9.0) ? 0.50 : is(3.0) ? 0.5 : 1.0;",
     "  v_h = vec4(dot(w.xyz, acr), dot(w.xyz, run), plain, plain * (is(5.0) ? 0.3 : is(7.0) ? 0.0 : is(1.0) ? 0.62 : 1.0));",
-    "  v_how = vec4((t < 25.0 ? 0.0 : (1.0 - exp(-pow(t * 0.0021, 1.9))) * smoothstep(25.0, 60.0, t)) * (is(1.0) ? 0.62 : a_misc.z < 0.5 || is(8.0) ? 0.55 : 0.90), is(2.0) || is(6.0) ? 1.0 : 0.0, is(3.0) ? 0.30 : 9.0, exp(-t * 0.010));",
+    "  float bank = u_fog.x < 0.004 || t < 14.0 ? 0.0 : u_fog.x * (1.0 - smoothstep(u_fog.y - 90.0, u_fog.y, dot(w.xz, vec2(0.7071)))) * (1.0 - exp(-t * 0.024)) * smoothstep(14.0, 42.0, t) * exp(-max(w.y - 3.0, 0.0) * 0.06) * (is(1.0) ? 0.34 : 0.92);",
+    "  v_how = vec4(max(bank, t < 25.0 ? 0.0 : (1.0 - exp(-pow(t * 0.0021, 1.9))) * smoothstep(25.0, 60.0, t) * (is(1.0) ? 0.62 : a_misc.z < 0.5 || is(8.0) ? 0.55 : 0.90)), is(2.0) || is(6.0) ? 1.0 : 0.0, is(3.0) ? 0.30 : 9.0, exp(-t * 0.010));",
     "  v_w = vec4(w.xyz, warm);",
     "  v_n = vec4(n, max(a_nrm.w, 0.0));",
     "  float k_ = mod(a_misc.x, 4.0), k = floor(a_misc.x / 4.0 + 0.01);",
@@ -129,18 +132,15 @@
     "}"].join("\n");
   var SKY_VS = "attribute vec3 a_pos; varying vec2 v_p; void main() { v_p = a_pos.xy; gl_Position = vec4(a_pos.xy, 0.99999, 1.0); }";
   var SKY = HEAD + "\n" + [
-    "uniform vec3 u_right, u_up, u_fwd; uniform vec2 u_lens; uniform float u_rain; varying vec2 v_p;",
+    "uniform vec3 u_right, u_up, u_fwd, u_ev; uniform vec2 u_lens, u_bolt; uniform vec4 u_met; uniform float u_puff; varying vec2 v_p;",
     "float skyV(float a, float y, float sun) {",
     "  vec4 k = texture2D(u_clouds, vec2(a * 0.4774648 + 0.31 + u_time * 0.0002, 1.0 - clamp((y + 0.02) / 0.24, 0.004, 0.996)));",
     "  vec4 k2 = texture2D(u_clouds, vec2(a * 0.3183099 + 0.57 - u_time * 0.00013, 1.0 - clamp((y - 0.13) / 0.46, 0.004, 0.996)));",
-    "  float dim = mix(1.0, 0.62, u_gloom), v = mix(0.98, 0.60, u_gloom) - 0.10 * smoothstep(0.1, 0.7, y), cover = 0.42 + 0.58 * u_gloom;",
+    "  float dim = u_sky.y, v = u_sky.z - 0.10 * smoothstep(0.1, 0.7, y), cover = u_sky.x;",
     "  v = mix(v, mix(0.10, 0.98, smoothstep(0.35, 0.95, dot(k2.rgb, vec3(0.33)))) * dim, smoothstep(0.1, 0.7, k2.a) * step(0.13, y) * smoothstep(0.13, 0.22, y) * (1.0 - smoothstep(0.45, 0.60, y)) * cover);",
     "  v = mix(v, mix(0.06, 0.98, smoothstep(0.30, 0.95, dot(k.rgb, vec3(0.33)))) * dim, smoothstep(0.1, 0.7, k.a) * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.19, 0.22, y)) * cover);",
-    "  return clamp(v + (0.30 * exp(-sun * sun * 26.0) + 0.12 * exp(-sun * sun * 5.0)) * (1.0 - 0.5 * u_gloom), 0.0, 1.0);",
-    "}",
-    "float drop(vec2 q, float n, float sp) {",
-    "  q.x += q.y * 0.12; float cx = floor(q.x * n), h = hash(vec2(cx, n)), y = q.y * (1.3 + h) + u_time * sp * (0.8 + 0.4 * h) + h * 17.0, r = hash(vec2(cx + 7.0, floor(y))), f = fract(y);",
-    "  return step(0.72, r) * (1.0 - smoothstep(0.10, 0.22, abs(fract(q.x * n) - 0.5))) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.4, 0.5, f));",
+    "  if (u_bolt.y > 0.002) { float o = a - u_bolt.x; o -= 6.28318 * floor(o / 6.28318 + 0.5); v += u_bolt.y * exp(-o * o * 2.6) * (0.45 + 0.55 * k.r) * smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(0.30, 0.62, y)); }",
+    "  return clamp(v + (0.30 * exp(-sun * sun * 26.0) + 0.12 * exp(-sun * sun * 5.0)) * (1.0 - 0.5 * u_sky.w), 0.0, 1.0);",
     "}",
     "void main() {",
     "  vec3 d = normalize(u_fwd + u_right * v_p.x * u_lens.x + u_up * v_p.y * u_lens.y), c;",
@@ -149,29 +149,47 @@
     "    c = t > 185.0 && max(q.x, q.y) < 470.0 ? vec3(0.0) : sea(d, t, p, open_(vec3(p.x, 0.0, p.y))).rgb;",
     "  } else {",
     "    float a = az(d), y = d.y, stands = y < 0.6 ? rise(a) * ragged(a) : 0.0, h = u_wave.x * stands, low = u_wave.y * stands, sun = acos(clamp(dot(d, u_sun), -1.0, 1.0)), one = max(fwidth(y), 1e-6) * u_px, v, b = a - u_turn; b = b - 6.28318 * floor(b / 6.28318 + 0.5);",
-    "    bool wave = h > 0.002 && y < h; vec2 g;",
+    "    bool wave = h > 0.002 && y < h; vec2 g; float rim = 0.0, blue = u_puff < -0.5 || u_sky.z < 0.9 ? 0.0 : 1.0;",
     "    if (wave) {",
     "      float q = y / h; v = clamp(0.16 + 0.30 * (texture2D(u_water, vec2(a * 1.9, y * 2.6)).b - 0.5) + 0.75 * smoothstep(0.80, 1.0, q) + 0.45 * exp(-y * 26.0), 0.0, 1.0);",
     "      g = vec2(b + 0.30 * (y - 0.4 * q * q * h) + 0.012 * noise(vec2(a * 40.0, y * 30.0)), y);",
     "    } else {",
-    "      v = skyV(a, y, sun) * mix(1.0, 0.66, u_night); g = vec2(b * 0.25 + y + 0.05 * noise(vec2(a * 5.0, y * 9.0)), b - 0.25 * y);",
+    "      v = skyV(a, y, sun);",
+    "      if (u_puff > 0.01) {",
+    "        vec2 q = d.xz / (y + 0.16) * 1.15 + vec2(0.006, 0.0035) * u_time; float f = 0.54 * noise(q) + 0.30 * noise(q * 2.3 + 7.0) + 0.16 * noise(q * 5.3 + 3.0), e = mix(0.74, 0.10, u_puff), w_ = max(fwidth(f), 1e-4);",
+    "        float in_ = smoothstep(-0.5, 0.5, (f - e) / w_) * smoothstep(0.012, 0.05, y); v = mix(v, mix(0.99, u_sky.y, smoothstep(0.02, u_puff > 0.9 ? 0.62 : 0.20, f - e)) + 0.25 * (v - u_sky.z), in_);",
+    "        rim = (1.0 - smoothstep(0.6, 1.9, abs(f - e) / w_ / u_px)) * smoothstep(0.03, 0.10, y) * (1.0 - smoothstep(0.02, 0.10, w_)) * 0.55; blue *= 1.0 - in_;",
+    "      }",
+    "      v *= mix(1.0, 0.66 + 0.20 * blue, u_night); g = vec2(b * 0.25 + y + 0.05 * noise(vec2(a * 5.0, y * 9.0)), b - 0.25 * y);",
     "    }",
     "    float w1 = 1.0 - smoothstep(0.30, 0.90, v), w2 = 1.0 - smoothstep(0.10, 0.56, v); vec2 k = hatch(g * " + (4 * TILE / (Math.PI / 2)).toFixed(4) + ", vec2((wave ? 0.25 : 0.19) * w1, 0.26 * w2), wave ? 7.0 : 10.0);",
     "    vec4 page = paper(); c = u_bone * mix(0.76, 1.03, smoothstep(0.0, 1.0, v));",
-    "    c = mix(c, u_pen, (k.x + k.y - k.x * k.y) * 0.74);",
+    "    if (!wave) c *= mix(vec3(1.0), vec3(0.78, 0.90, 1.02), blue * smoothstep(0.02, 0.40, y));",
+    "    if (u_ev.y > 0.004 && !wave && y > 0.05 && y < 0.62) {",
+    "      float n = noise(vec2(a * 3.1 + u_time * 0.016, 7.0)), low_ = 0.14 + 0.07 * sin(a * 2.3 + u_time * 0.021) + 0.05 * n, q = (y - low_) / (0.22 + 0.14 * n), fold = 0.55 + 0.45 * noise(vec2(a * 17.0 + 2.0 * n - u_time * 0.05, y * 1.7));",
+    "      float l = u_ev.y * smoothstep(0.0, 0.10, q) * exp(-max(q, 0.0) * 1.9) * fold * exp(-a * a * a * a * 0.9);",
+    "      v += 0.9 * l; k *= 1.0 - 0.8 * min(l * 1.5, 1.0); c = mix(c, mix(vec3(0.66, 0.84, 0.76), vec3(0.64, 0.54, 0.82), smoothstep(0.1, 1.2, q)) * (0.55 + 0.5 * dot(u_bone, vec3(0.3333))), min(1.6 * l, 0.90));",
+    "    }",
+    "    if (u_ev.x > 0.004 && !wave) {",
+    "      float r = (acos(clamp(dot(d, -u_sun), -1.0, 1.0)) - 0.690) / 0.062;",
+    "      if (r > 0.0 && r < 1.0) { vec3 q = r < 0.25 ? mix(vec3(0.66, 0.60, 0.78), vec3(0.60, 0.71, 0.84), r * 4.0) : r < 0.5 ? mix(vec3(0.60, 0.71, 0.84), vec3(0.70, 0.83, 0.70), r * 4.0 - 1.0) : r < 0.75 ? mix(vec3(0.70, 0.83, 0.70), vec3(0.97, 0.92, 0.70), r * 4.0 - 2.0) : mix(vec3(0.97, 0.92, 0.70), vec3(0.93, 0.70, 0.64), r * 4.0 - 3.0);",
+    "        c = mix(c, c * q * 1.06, u_ev.x * smoothstep(0.0, 0.16, r) * (1.0 - smoothstep(0.84, 1.0, r)) * (0.55 + 0.45 * smoothstep(0.0, 0.10, y))); }",
+    "    }",
+    "    c = mix(c, u_pen, max((k.x + k.y - k.x * k.y) * 0.74, rim));",
     "    if (sun < 0.24) {",
     "      float s1 = max(fwidth(sun), 1e-5) * u_px, disc = 1.0 - smoothstep(0.048, 0.050, sun); vec3 su = normalize(cross(u_sun, vec3(0.0, 1.0, 0.0)));",
     "      float ray = atan(dot(d, cross(su, u_sun)), dot(d, su)) * 34.0 / 6.28318 + 0.10 * (noise(vec2(sun * 90.0, a * 9.0)) - 0.5), ri = floor(ray);",
     "      float rays = (1.0 - smoothstep(0.5, 1.8, abs(fract(ray) - 0.5) * (6.28318 / 34.0) * sun / s1 - 0.7 * hash(vec2(ri, 9.0)))) * smoothstep(0.057, 0.061, sun) * (1.0 - smoothstep(0.0, 0.004, sun - 0.070 - 0.075 * hash(vec2(ri, 4.0))));",
     "      c = mix(c, mix(u_page, vec3(0.97, 0.95, 0.88), 0.86), wave ? 0.0 : disc);",
-    "      c = mix(c, u_pen, (wave ? 0.0 : 1.0) * max((1.0 - smoothstep(0.5, 1.7, abs(sun - 0.050) / s1)) * 0.9, rays * (1.0 - 0.85 * u_gloom) * (1.0 - u_night) * 0.92));",
+    "      c = mix(c, u_pen, (wave ? 0.0 : 1.0) * max((1.0 - smoothstep(0.5, 1.7, abs(sun - 0.050) / s1)) * 0.9, rays * (1.0 - 0.85 * u_sky.w) * (1.0 - u_night) * 0.92));",
     "    }",
-    "    if (u_night > 0.02 && !wave) { vec2 st = vec2(a * 105.0, y * 125.0), so = fract(st) - 0.5; c = mix(c, vec3(0.93, 0.89, 0.78), step(0.982, hash(floor(st))) * (1.0 - smoothstep(0.10, 0.26, abs(so.x) + abs(so.y))) * u_night * (1.0 - 0.85 * u_gloom) * smoothstep(0.08, 0.3, y)); }",
+    "    if (u_night > 0.02 && !wave) { vec2 st = vec2(a * 105.0, y * 125.0), so = fract(st) - 0.5; c = mix(c, vec3(0.93, 0.89, 0.78), step(0.982 - 0.026 * blue, hash(floor(st))) * (1.0 - smoothstep(0.10, 0.26 + 0.12 * blue, abs(so.x) + abs(so.y))) * u_night * (1.0 - 0.85 * u_sky.w) * smoothstep(0.08, 0.3, y)); }",
+    "    if (u_ev.z > 0.004 && !wave) { vec2 g_ = vec2(a - u_met.x, y - u_met.y), e_ = u_met.zw - u_met.xy; g_.x -= 6.28318 * floor(g_.x / 6.28318 + 0.5); g_.x *= cos(y); e_.x *= cos(y); float q = clamp(dot(g_, e_) / max(dot(e_, e_), 1e-6), 0.0, 1.0);",
+    "      c = mix(c, vec3(0.93, 0.89, 0.78), u_ev.z * (1.0 - q) * (1.0 - smoothstep(0.3, 1.5, length(g_ - e_ * q) / one * (1.0 + 0.8 * q)))); }",
     "    if (h > 0.002) c = mix(c, u_pen, 0.9 * (1.0 - smoothstep(0.6, 2.2, abs(y - h) / one)) * smoothstep(0.006, 0.02, h));",
     "    if (u_wave.y > 0.002) { float l = (1.0 - smoothstep(0.6, 1.7, abs(y - low) / one)) * step(0.42, fract(a * 26.0)) * exp(-pow((a - u_wave.z) * 1.1, 4.0)); c = mix(c, mix(u_pen, u_page * 1.25, u_night), l * 0.9); }",
-    "    c = mix(c, mist(), exp(-y * 70.0)) * page.rgb;",
+    "    c = mix(c, mist(), max(exp(-y * 70.0), 0.85 * bank(u_eye.xz + d.xz * 260.0, 260.0) * exp(-y * 13.0))) * page.rgb;",
     "  }",
-    "  if (u_rain > 0.01) { vec2 q = vec2(v_p.x * u_lens.x / u_lens.y, v_p.y); c = mix(c, u_pen, (drop(q, 60.0, 2.0) + drop(q + 3.7, 90.0, 1.5)) * u_rain * 0.6); }",
     "  gl_FragColor = vec4(c, 1.0);",
     "}"].join("\n");
   var SEA_VS = "attribute vec3 a_pos; uniform mat4 u_vp; uniform vec3 u_at; varying vec3 v_w; void main() { v_w = vec3(a_pos.x * 520.0 + u_at.x, u_at.y, a_pos.y * 520.0 + u_at.z); gl_Position = u_vp * vec4(v_w, 1.0); }";
@@ -258,6 +276,47 @@
   var RAY_FS = "precision mediump float; uniform float u_night; varying vec4 v_col; void main() { float a = min(v_col.a * mix(1.25, 0.80, u_night), 0.96); if (v_col.a > 0.995 && abs(v_col.r - v_col.b) < 0.004) { gl_FragColor = vec4(mix(vec3(1.0), v_col.rgb, 0.9), 1.0); return; } gl_FragColor = vec4(v_col.rgb * mix(vec3(0.74, 0.70, 0.70), vec3(1.0), u_night) * a, a * mix(1.0, 0.25, u_night)); }";
   var DEEP_VS = "attribute vec3 a_pos; attribute vec4 a_nrm, a_col, a_misc; uniform mat4 u_sm, u_m; void main() { vec4 w = u_m * vec4(a_pos, 1.0);\n" + SWAY + "  gl_Position = u_sm * w; }";
   var DEEP_FS = "precision highp float; void main() { vec4 p = fract(gl_FragCoord.z * vec4(1.0, 255.0, 65025.0, 16581375.0)); gl_FragColor = p - p.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); }";
+
+  var DROP_VS = [
+    "attribute vec4 a_drop; uniform mat4 u_vp; uniform vec3 u_eye, u_front, u_wet; uniform vec2 u_res; uniform float u_time, u_px, u_flood; varying vec2 v_a;",
+    "vec3 box(vec3 p, vec3 b) { vec3 o = u_eye + u_front * 13.0 - b * 0.5; p -= o; return p - b * floor(p / b) + o; }",
+    "void main() {",
+    "  float k = floor(a_drop.w), own = fract(a_drop.w) * 1.25, far; vec4 q; v_a = vec2(0.0);",
+    "  if (k < 2.5) {",
+    "    vec3 way = vec3(0.10 + 0.40 * u_wet.y, -1.0, 0.03 + 0.16 * u_wet.y), b = vec3(28.0, 23.0, 28.0), p = box(a_drop.xyz * b + way * (17.0 + 8.0 * own) * u_time, b);",
+    "    far = length(p - u_eye); q = u_vp * vec4(p, 1.0); vec4 r = u_vp * vec4(p - way * (0.55 + 0.55 * u_wet.y + 0.35 * own), 1.0);",
+    "    if (own > u_wet.x || far < 1.6 || far > 26.0 || p.y < u_flood || q.w < 0.4 || r.w < 0.4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }",
+    "    vec2 e = (r.xy / r.w - q.xy / q.w) * u_res; e = vec2(-e.y, e.x) / max(length(e), 1e-4);",
+    "    if (k > 1.5) q = r; else q.xy += e * (k * 2.0 - 1.0) * (1.05 + 0.75 * own) * u_px * 2.0 / u_res * q.w;",
+    "    v_a = vec2(0.72 * smoothstep(26.0, 17.0, far) * smoothstep(1.6, 4.0, far), 0.0);",
+    "  } else {",
+    "    vec3 b = vec3(34.0, 12.0, 34.0), p = a_drop.xyz * b + vec3(6.5 + 2.0 * own, 0.0, 4.4) * u_time; p.y += 1.1 * sin(u_time * (0.7 + 0.5 * own) + own * 40.0); p = box(p, b);",
+    "    far = length(p - u_eye); if (own > u_wet.z || far < 1.4 || far > 26.0 || p.y < u_flood) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }",
+    "    float c = k - 3.0, a = u_time * (1.6 + 1.7 * own) + own * 50.0, t = own * 31.0 + u_time * 0.9, up = 0.42 * sin(a); vec3 u = vec3(cos(t), 0.5 * sin(a * 0.7), sin(t)), n = vec3(-sin(t), 0.25, cos(t)) * cos(a) + vec3(0.0, sin(a), 0.0);",
+    "    float size = (0.20 + 0.13 * own) * smoothstep(26.0, 19.0, far); p += size * (c < 0.5 ? u : c < 1.5 ? -u : c < 2.5 ? n * 0.55 + vec3(0.0, 0.16, 0.0) : -n * 0.55 + vec3(0.0, 0.16, 0.0));",
+    "    q = u_vp * vec4(p, 1.0); v_a = vec2(1.0, 0.5 + 0.5 * sin(a) * (c < 1.5 ? 1.0 : c < 2.5 ? 1.4 : 0.4));",
+    "  }",
+    "  gl_Position = q;",
+    "}"].join("\n");
+  var DROP_FS = "precision mediump float; varying vec2 v_a; uniform vec3 u_pen, u_page, u_bone; uniform float u_night; void main() { gl_FragColor = v_a.y < 0.001 ? vec4(mix(u_pen, u_page * 1.3, u_night), 1.0) * v_a.x * mix(1.0, 0.70, u_night) : vec4(u_bone * mix(vec3(0.60, 0.55, 0.46), vec3(0.93, 0.88, 0.76), v_a.y), 1.0); }";
+  var AIRS = { sun: [0, 1, 0.98, 0, 0, 0, 0], cloud: [0, 0.52, 0.98, 0.35, 0, 0, 0.35], rain: [0, 0.28, 0.55, 0.92, 0.50, 0.05, 1], storm: [0, 0.08, 0.35, 1, 1, 1, 1], none: [0, 1, 0.62, 0.95, 0, 0, 0] }, TURNS = 60;
+  function airOf(w, gloom, vix) {
+    if (w === undefined) return [0.42 + 0.58 * gloom, 1 - 0.38 * gloom, 0.98 - 0.38 * gloom, gloom, clamp((vix - 26) / 14, 0, 1), 0, -1];
+    var a = AIRS[(w && w.state) || "none"], h_ = w && w.state === "rain" ? clamp(w.hard || 0, 0, 1) : 0;
+    a = h_ ? mix(a, AIRS.storm, 0.62 * h_) : a.slice(); a[5] = Math.min(a[5], w && w.state === "storm" ? 1 : 0.30);
+    return a;
+  }
+  var BOLT = 34;
+  function bolt(t) { var i = Math.floor(t / BOLT), at = 4 + 20 * dice(i, 3, 71), q = t - i * BOLT - at, most = 0.55 + 0.45 * dice(i, 7, 73); return [6.28318 * dice(i, 5, 72), q < 0 || q > 5.4 ? 0 : most * (q < 1.8 ? ease(q / 1.8) : ease((5.4 - q) / 3.6)), most]; }
+  var HAPPENS = { fog: [240, 420], bow: [180, 300], stars: [180, 300], lights: [240, 420], leaves: [70, 150], crows: [80, 100], whale: [180, 300] }, SLOT = 1800;
+  function lot(ms) {
+    var n = Math.floor(ms / 1000 / SLOT), rnd = seeded((n * 7919 + 13) % 2147483629), keys = Object.keys(HAPPENS), order = [], i;
+    for (i = 0; i < 5; i++) rnd();
+    while (keys.length) order.push(keys.splice(Math.floor(rnd() * keys.length), 1)[0]);
+    var at = 90 + rnd() * (SLOT - 90 - 420 - 60), long = rnd();
+    return { n: n, order: order, seed: Math.floor(rnd() * 1e6), from: (n * SLOT + at) * 1000, long: long };
+  }
+  function canBe(k, q) { var w = q.weather, open_ = w === undefined || !w || w.state === "sun" || w.state === "cloud"; return k === "fog" ? !q.banner : k === "bow" ? !q.night && !!w && (w.state === "sun" || w.state === "cloud") && (w.was === "rain" || w.was === "storm") && !!w.since && q.ms - Date.parse(w.since) < 4 * 36e5 : k === "stars" || k === "lights" ? q.night && open_ && !!(w || w === undefined) : k === "crows" || k === "whale" ? !q.night : true; }
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function isNum(v) { return typeof v === "number" && isFinite(v); }
@@ -1225,6 +1284,94 @@
   }
   function lay(m, S) { S.tris.forEach(function (t) { m.face([t[0], t[1], t[2]], t[3], { out: [t[0][0], -1e4, t[0][2]], shade: 0.94, thin: 0.06 }); }); }
 
+  function hull(m, rows, col, n, o) {
+    var R = rows.map(function (q) { var out = []; for (var i = 0; i < n; i++) { var a = (i + 0.5) / n * 6.28318; out.push([q[2] * Math.cos(a), q[1] + q[3] * Math.sin(a), q[0]]); } return out; }), i, k;
+    for (k = 0; k < R.length - 1; k++) for (i = 0; i < n; i++) m.face([R[k][i], R[k][(i + 1) % n], R[k + 1][(i + 1) % n], R[k + 1][i]], Math.sin((i + 1) / n * 6.28318) < -0.4 ? (o && o.belly) || col : tint(col, i % 2 ? 0.92 : 1.03), { out: [0, (rows[k][1] + rows[k + 1][1]) / 2, (rows[k][0] + rows[k + 1][0]) / 2], thin: 0.2 });
+    m.face(R[0], col, { out: [0, rows[0][1], rows[0][0] + 1] }); m.face(R[R.length - 1], col, { out: [0, rows[rows.length - 1][1], rows[rows.length - 1][0] - 1] });
+  }
+  var DEER = { back: 1.27, neck: [0, 1.12, -0.48], hip: 0.96, fore: -0.40, hind: 0.46, scale: { stag: 1.16, doe: 1, fawn: 0.62 } };
+  function deer(m) {
+    var S = sewer(m), C = rgb("#a08f78"), PALE = rgb("#d8ceba"), DARK = rgb("#39322c"), HORN = rgb("#bdb199");
+    S.part("body", [0, DEER.hip, 0], function () {
+      hull(m, [[-0.62, 1.10, 0.07, 0.10], [-0.46, 1.03, 0.165, 0.245], [-0.12, 1.05, 0.155, 0.195], [0.26, 1.07, 0.160, 0.190], [0.50, 1.08, 0.165, 0.200], [0.66, 1.10, 0.06, 0.10]], C, 6, { belly: PALE });
+      m.face([[-0.05, 1.20, 0.64], [0.05, 1.20, 0.64], [0.035, 1.00, 0.75], [-0.035, 1.00, 0.75]], PALE, { out: [0, 1.1, 0], thin: 0.4 });
+    });
+    S.part("head", DEER.neck, function () {
+      S.limb([0, 1.02, -0.47], [0, 1.66, -0.90], 0.115, 0.058, C, 0.2);
+      hull(m, [[-1.33, 1.575, 0.030, 0.034], [-1.18, 1.605, 0.042, 0.050], [-0.98, 1.665, 0.072, 0.080], [-0.84, 1.685, 0.050, 0.058]], C, 6, { belly: PALE });
+      m.face([[-0.026, 1.600, -1.334], [0.026, 1.600, -1.334], [0.022, 1.562, -1.336], [-0.022, 1.562, -1.336]], DARK, { out: [0, 1.6, 0] });
+      [1, -1].forEach(function (k) {
+        m.face([[0.045 * k, 1.735, -0.90], [0.20 * k, 1.845, -0.86], [0.095 * k, 1.715, -0.83]], tint(C, 0.9), { out: [0, 1.2, -0.9], thin: 0.5 });
+        m.face([[0.068 * k, 1.700, -1.03], [0.060 * k, 1.700, -1.075], [0.066 * k, 1.672, -1.055]], DARK, { out: [0, 1.68, -1.0] });
+      });
+    });
+    [["FR", 1, DEER.fore, 0], ["FL", -1, DEER.fore, 0], ["BR", 1, DEER.hind, 1], ["BL", -1, DEER.hind, 1]].forEach(function (q) {
+      var x = 0.105 * q[1], z = q[2];
+      S.part("leg" + q[0], [x, DEER.hip, z], function () {
+        var knee = q[3] ? [x, 0.52, z + 0.14] : [x, 0.50, z - 0.02], foot = q[3] ? [x, 0.06, z + 0.05] : [x, 0.06, z - 0.01];
+        S.limb([x, 1.02, z], knee, q[3] ? 0.085 : 0.062, 0.030, C, 0.2); S.limb(knee, foot, 0.028, 0.021, tint(C, 0.86), 0.2); S.limb([foot[0], 0.07, foot[2]], [foot[0], 0, foot[2] - 0.03], 0.026, 0.034, DARK, 0.1);
+      });
+    });
+    S.part("horns", DEER.neck, function () {
+      [1, -1].forEach(function (k) {
+        var a = [0.035 * k, 1.745, -0.92], b = [0.17 * k, 1.99, -0.80], c = [0.31 * k, 2.20, -0.80], d = [0.27 * k, 2.47, -0.92];
+        blade(m, a, b, 0.024, 0.020, HORN); blade(m, b, c, 0.020, 0.016, HORN); blade(m, c, d, 0.016, 0.005, HORN);
+        [[a, b, 0.35, [0.03, 0.17, -0.20]], [b, c, 0.25, [0.02, 0.22, -0.16]], [c, d, 0.20, [0.10, 0.20, 0.06]]].forEach(function (q) { var o = mix(q[0], q[1], q[2]); blade(m, o, [o[0] + q[3][0] * k, o[1] + q[3][1], o[2] + q[3][2]], 0.014, 0.004, HORN, 0.6); });
+      });
+    });
+    var P = S.parts, all = P.horns.first + P.horns.n - P.body.first;
+    P.whole = { first: P.body.first, n: all - P.horns.n, at: P.body.at }; P.stag = { first: P.body.first, n: all, at: P.body.at };
+    return P;
+  }
+  function deerPose(K, P, q) {
+    var X = [1, 0, 0], Y = [0, 1, 0], O = [0, 0, 0], L = [], run = clamp((q.v - 3) / 3, 0, 1), go = clamp(q.v / 0.7, 0, 1), a = q.step * (run ? 2.0 : 5.2), hop = run * Math.max(0, Math.sin(a)) * 0.42, B, lie = ease(q.lie || 0);
+    B = K.mMul(K.mPut(q.x, q.y + (hop - 0.70 * lie) * q.k, q.z, q.k), K.mTurn(Y, -q.turn, O));
+    if (q.afar && q.v < 0.4 && lie < 0.1 && q.up > 0.5) return [[q.stag ? P.stag : P.whole, B]];
+    function on(ax, w, name) { return K.mMul(B, K.mTurn(ax, w, P[name].at)); }
+    L.push([P.body, on(X, run * 0.22 * Math.cos(a), "body")]);
+    var bow = (-1.72 * (1 - q.up) - 0.55 * run * 0.5) * (1 - 0.55 * lie) - 0.35 * lie, H = K.mMul(on(Y, -clamp(q.aside || 0, -1.2, 1.2), "head"), K.mTurn(X, bow, DEER.neck));
+    L.push([P.head, H]); if (q.stag) L.push([P.horns, H]);
+    [["FR", 0, 0], ["FL", Math.PI, 0.3], ["BR", Math.PI, 3.4], ["BL", 0, 3.7]].forEach(function (w, i) {
+      var swing = run ? 0.75 * Math.sin(a + w[2]) * run : 0.34 * go * Math.sin(a + w[1]);
+      L.push([P["leg" + w[0]], on(X, swing * (1 - lie) + lie * (i < 2 ? 1.45 : 1.35), "leg" + w[0])]);
+    });
+    return L;
+  }
+  var BIRDS = { gull: { k: 1.15, back: "#c9c6bd", breast: "#ece7da", tip: "#4b4a4d", bill: "#8d7a63" }, crow: { k: 1.0, back: "#2b292e", breast: "#353238", tip: "#1f1d22", bill: "#17161a" }, wren: { k: 0.52, back: "#8b7c69", breast: "#d9cfbc", tip: "#5f5548", bill: "#4a4138" } };
+  function bird_(m, S, name) {
+    var c = BIRDS[name], C = rgb(c.back), W_ = rgb(c.breast), T = rgb(c.tip), B = rgb(c.bill), LEG = rgb("#5a4d42");
+    function head(y, z) { hull(m, [[z - 0.075, y + 0.005, 0.022, 0.024], [z - 0.03, y + 0.012, 0.043, 0.045], [z + 0.03, y, 0.048, 0.052], [z + 0.09, y - 0.03, 0.040, 0.046]], name === "gull" ? W_ : C, 6); m.face([[-0.014, y + 0.012, z - 0.07], [0.014, y + 0.012, z - 0.07], [0, y - 0.006, z - 0.155]], B, { out: [0, y - 1, z] }); [1, -1].forEach(function (k) { m.face([[0.014 * k, y + 0.012, z - 0.07], [0.012 * k, y - 0.014, z - 0.07], [0, y - 0.006, z - 0.155]], B, { out: [-k, y, z] }); m.face([[0.044 * k, y + 0.022, z - 0.022], [0.043 * k, y + 0.022, z - 0.040], [0.046 * k, y + 0.008, z - 0.030]], T, { out: [0, y, z] }); }); }
+    S.part(name + "sit", [0, 0.14, 0], function () {
+      hull(m, [[-0.15, 0.235, 0.040, 0.050], [-0.09, 0.205, 0.072, 0.082], [0.02, 0.170, 0.080, 0.078], [0.14, 0.140, 0.052, 0.045], [0.22, 0.125, 0.026, 0.016]], C, 6, { belly: W_ }); head(0.315, -0.135);
+      [1, -1].forEach(function (k) { m.face([[0.070 * k, 0.245, -0.08], [0.088 * k, 0.165, 0.00], [0.060 * k, 0.125, 0.17], [0.018 * k, 0.130, 0.33], [0.045 * k, 0.215, 0.10]], tint(C, 0.9), { out: [0, 0.18, 0], thin: 0.3 }); S.limb([0.032 * k, 0.10, 0.02], [0.032 * k, 0, 0.0], 0.008, 0.007, LEG); m.face([[0.032 * k - 0.028, 0.004, -0.055], [0.032 * k + 0.028, 0.004, -0.055], [0.032 * k, 0.004, 0.02]], LEG, { out: [0, -1, 0] }); });
+      m.face([[-0.03, 0.135, 0.20], [0.03, 0.135, 0.20], [0.045, 0.105, 0.37], [-0.045, 0.105, 0.37]], T, { out: [0, 0, 0.2], thin: 0.4 });
+    });
+    S.part(name + "body", [0, 0, 0], function () {
+      hull(m, [[-0.16, 0.012, 0.036, 0.040], [-0.09, 0.0, 0.066, 0.066], [0.03, 0.0, 0.066, 0.060], [0.16, 0.012, 0.034, 0.030], [0.22, 0.016, 0.018, 0.012]], C, 6, { belly: W_ }); head(0.028, -0.215);
+      m.face([[-0.02, 0.018, 0.18], [0.02, 0.018, 0.18], [0.075, 0.018, 0.36], [0, 0.018, 0.34], [-0.075, 0.018, 0.36]], T, { out: [0, -1, 0.2], thin: 0.4 });
+    });
+    [["R", 1], ["L", -1]].forEach(function (q) { S.part(name + q[0], [0.045 * q[1], 0.035, 0], function () { var k = q[1], a = [0.040 * k, 0.035, -0.085], b = [0.040 * k, 0.035, 0.085], c_ = [0.33 * k, 0.075, -0.125], d = [0.31 * k, 0.065, 0.075], e = [0.70 * k, 0.030, 0.035], f = [0.46 * k, 0.050, 0.095];
+      m.face([a, c_, d, b], C, { out: [0, -1, 0], thin: 0.4 }); m.face([c_, e, f, d], name === "gull" ? tint(C, 1.05) : T, { out: [0, -1, 0], thin: 0.4 }); m.face([mix(c_, e, 0.66), e, mix(f, e, 0.55)].map(function (p) { return [p[0], p[1] + 0.006, p[2]]; }), T, { out: [0, -1, 0], thin: 0.4 }); }); });
+  }
+  function whale(m, S) {
+    var C = rgb("#59606a"), PALE = rgb("#aeb2b1");
+    S.part("whale", [0, 0, 0], function () { hull(m, [[-8.6, -0.55, 0.35, 0.30], [-7.2, -0.50, 1.35, 0.95], [-4.4, -0.45, 1.85, 1.45], [-0.8, -0.45, 1.75, 1.40], [2.8, -0.55, 1.15, 0.95], [5.6, -0.65, 0.55, 0.50], [7.2, -0.65, 0.22, 0.22]], C, 8, { belly: PALE }); });
+    S.part("fluke", [0, -0.6, 5.2], function () { S.limb([0, -0.62, 5.0], [0.001, -0.60, 7.6], 0.3, 0.2, C); [1, -1].forEach(function (k) { m.face([[0, -0.55, 7.0], [1.3 * k, -0.45, 7.3], [2.6 * k, -0.35, 8.7], [1.1 * k, -0.45, 8.3], [0, -0.52, 8.5]], C, { out: [0, -9, 7], thin: 0.2 }); }); });
+    S.part("spout", [0, 0.9, -5.6], function () { for (var i = 0; i < 7; i++) { var a = i * 0.9, r = 0.28 + 0.12 * (i % 3), y = 2.5 + 0.5 * (i % 2); blade(m, [0, 0.8, -5.6], [Math.cos(a) * r, 0.8 + y, -5.6 + Math.sin(a) * r], 0.07, 0.05, PALE, 0.6); blade(m, [Math.cos(a) * r, 0.8 + y, -5.6 + Math.sin(a) * r], [Math.cos(a) * r * 3.2, 0.7 + y * 0.86, -5.6 + Math.sin(a) * r * 3.2], 0.05, 0.004, PALE, 0.6); } });
+  }
+  function whaleAt(K, P, q) {
+    var DIVE = 38, u = (q.t % DIVE) / DIVE, up = ease(u / 0.10) * (1 - ease((u - 0.56) / 0.14)), tip = ease((u - 0.46) / 0.12) * (1 - ease((u - 0.66) / 0.08)), O = [0, 0, 0], blow = clamp(Math.sin(Math.PI * clamp((u - 0.12) / 0.11, 0, 1)), 0, 1);
+    var M = K.mMul(K.mPut(q.x + Math.sin(q.turn) * u * DIVE * 1.7, q.y - 3.4 * (1 - up * q.k) - 0.5 * tip, q.z - Math.cos(q.turn) * u * DIVE * 1.7, 1), K.mMul(K.mTurn([0, 1, 0], -q.turn, O), K.mTurn([1, 0, 0], -0.24 * tip, O))), L = up * q.k < 0.02 ? [] : [[P.whale, M], [P.fluke, K.mMul(M, K.mTurn([1, 0, 0], -1.05 * tip + 0.10 * Math.sin(q.t * 1.1), P.fluke.at))]];
+    if (blow > 0.03 && L.length) L.push([P.spout, K.mMul(M, K.mPut(0, 0.8 - 0.8 * blow, -5.6 + 5.6 * (0.6 + 0.4 * blow), 0.6 + 0.4 * blow, blow, 0.6 + 0.4 * blow))]);
+    return L;
+  }
+  function birdOf(K, P, q) {
+    var c = BIRDS[q.kind], O = [0, 0, 0], M = K.mMul(K.mPut(q.x, q.y, q.z, c.k), K.mTurn([0, 1, 0], -q.turn, O));
+    if (!q.air) return [[P[q.kind + "sit"], K.mMul(M, K.mTurn([1, 0, 0], -(q.bob || 0), [0, 0.12, 0]))]];
+    M = K.mMul(M, K.mMul(K.mTurn([0, 0, 1], q.bank || 0, O), K.mTurn([1, 0, 0], q.pitch || 0, O)));
+    return [[P[q.kind + "body"], M], [P[q.kind + "R"], K.mMul(M, K.mTurn([0, 0, 1], q.flap, P[q.kind + "R"].at))], [P[q.kind + "L"], K.mMul(M, K.mTurn([0, 0, 1], -q.flap, P[q.kind + "L"].at))]];
+  }
+
   function sewer(m) {
     var P = {};
     return { parts: P,
@@ -1299,6 +1446,183 @@
     S.part("ring", [0, 0, 0], function () { for (var i = 0; i < 12; i++) if (i % 4) { var a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832; m.face([[0.40 * Math.cos(a), 0, 0.40 * Math.sin(a)], [0.40 * Math.cos(b), 0, 0.40 * Math.sin(b)], [0.52 * Math.cos(b), 0, 0.52 * Math.sin(b)], [0.52 * Math.cos(a), 0, 0.52 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
     return S.parts;
   }
+  var SKINS = [["pale", "#f0dcc8"], ["light", "#dfb896"], ["olive", "#bf936d"], ["brown", "#8f6145"], ["deep", "#5f3f2f"]], HAIRS = [["black", "#2a2522"], ["dark brown", "#4b362a"], ["chestnut", "#75503a"], ["sandy", "#a88f6e"], ["grey", "#a19d95"]];
+  function pick_(list, i, or) { return rgb((list[i] || list[or])[1]); }
+  function ribbon_(m, P, w, col, o) { for (var i = 0; i < P.length - 1; i++) m.face([[P[i][0] - w, P[i][1], P[i][2]], [P[i][0] + w, P[i][1], P[i][2]], [P[i + 1][0] + w, P[i + 1][1], P[i + 1][2]], [P[i + 1][0] - w, P[i + 1][1], P[i + 1][2]]], col, o || {}); }
+  function faceOf(m, S, skin, hair, jaw) {
+    var ink = rgb("#2a2520"), dim = tint(skin, 0.80);
+    S.tube([[1.38, 0.056, 0.058, 0.01], [1.475, 0.052, 0.056]], tint(skin, 0.92), 8, { open: true });
+    S.tube([[1.452, jaw * 0.62, 0.060, -0.040], [1.478, jaw, 0.098, -0.022], [1.555, 0.106, 0.122, -0.006], [1.655, 0.117, 0.128], [1.745, 0.094, 0.106]], skin, 8);
+    [-1, 1].forEach(function (k) {
+      m.face([[0.040 * k, 1.545, -0.1195], [0.098 * k, 1.555, -0.070], [0.075 * k, 1.490, -0.074], [0.046 * k, 1.500, -0.1075]], dim, { out: [0, 1.6, 0.1] });
+      m.face([[0.022 * k, 1.592, -0.124], [0.070 * k, 1.592, -0.112], [0.068 * k, 1.622, -0.114], [0.022 * k, 1.622, -0.126]], tint(skin, 0.72), { out: [0, 1.6, 0] });
+      m.face([[0.030 * k, 1.596, -0.1262], [0.058 * k, 1.596, -0.1185], [0.056 * k, 1.614, -0.1200], [0.030 * k, 1.614, -0.1275]], ink, { out: [0, 1.6, 0] });
+      m.face([[0.018 * k, 1.630, -0.130], [0.074 * k, 1.640, -0.116], [0.072 * k, 1.652, -0.116], [0.018 * k, 1.644, -0.131]], tint(hair, 0.8), { out: [0, 1.6, 0] });
+      S.slab(0.106 * k - 0.010, 0.106 * k + 0.010, 1.555, 1.625, -0.022, 0.018, tint(skin, 0.94));
+    });
+    m.face([[-0.018, 1.545, -0.124], [0.018, 1.545, -0.124], [0, 1.552, -0.172]], tint(skin, 0.80), {}); m.face([[-0.019, 1.545, -0.124], [0, 1.552, -0.172], [0, 1.622, -0.126]], skin, { out: [0.2, 1.5, 0] }); m.face([[0.019, 1.545, -0.124], [0, 1.552, -0.172], [0, 1.622, -0.126]], tint(skin, 0.9), { out: [-0.2, 1.5, 0] });
+    m.face([[-0.030, 1.507, -0.1205], [0.036, 1.513, -0.1200], [0.036, 1.519, -0.1210], [-0.030, 1.514, -0.1215]], ink, {});
+    S.slab(0.112, 0.128, 1.578, 1.598, -0.012, 0.008, rgb("#f1ede3")); S.slab(0.116, 0.124, 1.545, 1.580, -0.012, -0.002, rgb("#f1ede3"));
+  }
+  function inHand(S, m) {
+    var dark = rgb("#24272b");
+    S.part("phone", [0.312, 0.69, -0.045], function () { S.slab(0.312 - 0.036, 0.312 + 0.036, 0.655, 0.667, -0.165, -0.010, dark); m.face([[0.281, 0.6685, -0.158], [0.343, 0.6685, -0.158], [0.343, 0.6685, -0.018], [0.281, 0.6685, -0.018]], rgb("#d6e6ea"), { out: [0.312, 0, -0.09], glow: 0.75 }); });
+    S.part("cup", [-0.312, 0.69, -0.045], function () {
+      function round_(y, r) { return ring(-0.312, y, -0.085, r, 8, 0.39); }
+      [[0.640, 0.027, 0.672, 0.030, "#e9e3d5"], [0.672, 0.032, 0.728, 0.036, "#8a6e55"], [0.728, 0.035, 0.760, 0.037, "#e9e3d5"], [0.760, 0.040, 0.776, 0.037, "#3a3532"]].forEach(function (q) { var A = round_(q[0], q[1]), B = round_(q[2], q[3]); for (var i = 0; i < 8; i++) m.face([A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i]], tint(rgb(q[4]), i % 2 ? 0.9 : 1), { out: [-0.312, q[0], -0.085] }); });
+      m.face(round_(0.776, 0.037), rgb("#4a4440"), { out: [-0.312, 0, -0.085] });
+    });
+    S.part("ring", [0, 0, 0], function () { for (var i = 0; i < 12; i++) if (i % 4) { var a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832; m.face([[0.40 * Math.cos(a), 0, 0.40 * Math.sin(a)], [0.40 * Math.cos(b), 0, 0.40 * Math.sin(b)], [0.52 * Math.cos(b), 0, 0.52 * Math.sin(b)], [0.52 * Math.cos(a), 0, 0.52 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
+  }
+  function badge(S, m, z) {
+    [1, -1].forEach(function (k) { ribbon_(m, [[0.070 * k, 1.385, -0.108], [0.050 * k, 1.300, z - 0.012], [0.004 * k, 1.110, z - 0.014]], 0.006, rgb("#3b4a45")); });
+    S.slab(-0.034, 0.034, 1.012, 1.110, z - 0.020, z - 0.012, rgb("#ece7da")); m.face([[-0.018, 1.060, z - 0.0215], [0.018, 1.060, z - 0.0215], [0.018, 1.096, z - 0.0215], [-0.018, 1.096, z - 0.0215]], rgb("#77716a"), { out: [0, 1, 0] });
+  }
+  function rolled(S, x0, x1, y, z, r) {
+    var m = S.mesh, cream = rgb(PAPER), band = rgb("#3f4d55"), i, a, b;
+    function rim(x, k) { return ring(0, 0, 0, r * k, 8, 0.39).map(function (p) { return [x, y + p[0], z + p[2]]; }); }
+    [[x0, x1, 1, cream], [x0 + (x1 - x0) * 0.18, x0 + (x1 - x0) * 0.27, 1.08, band], [x0 + (x1 - x0) * 0.73, x0 + (x1 - x0) * 0.82, 1.08, band]].forEach(function (q) { a = rim(q[0], q[2]); b = rim(q[1], q[2]); for (i = 0; i < 8; i++) m.face([a[i], a[(i + 1) % 8], b[(i + 1) % 8], b[i]], tint(q[3], i % 2 ? 0.9 : 1), { out: [(x0 + x1) / 2, y, z] }); });
+    m.face(rim(x0, 1), tint(cream, 0.86), { out: [x1, y, z] }); m.face(rim(x1, 1), tint(cream, 0.86), { out: [x0, y, z] });
+  }
+  function fleece(m, q) {
+    q = q || {};
+    var S = sewer(m), skin = pick_(SKINS, q.skin, 1), hair = pick_(HAIRS, q.hair, 1), vest = rgb("#5a6670"), shirt = rgb("#c3d2da"), chino = rgb("#b9ab90"), shoe = rgb("#563b30"), dark = rgb("#33393e");
+    S.mesh = m;
+    [["R", 1], ["L", -1]].forEach(function (w) {
+      var k = w[1];
+      S.part("thigh" + w[0], [0.11 * k, 0.84, 0], function () { S.limb([0.096 * k, 0.86, 0], [0.115 * k, 0.45, -0.01], 0.070, 0.062, chino); });
+      S.part("shin" + w[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.115 * k, 0.46, -0.01], [0.115 * k, 0.175, 0], 0.062, 0.050, chino); S.limb([0.115 * k, 0.155, 0], [0.115 * k, 0.178, 0], 0.056, 0.056, tint(chino, 0.86)); S.limb([0.115 * k, 0.17, 0], [0.115 * k, 0.06, 0.005], 0.030, 0.032, skin);
+        S.slab(0.115 * k - 0.056, 0.115 * k + 0.056, 0.016, 0.078, -0.150, 0.062, shoe); S.slab(0.115 * k - 0.046, 0.115 * k + 0.046, 0.016, 0.062, -0.200, -0.150, tint(shoe, 1.12)); S.slab(0.115 * k - 0.060, 0.115 * k + 0.060, 0, 0.018, -0.205, 0.068, rgb("#2b2320")); S.slab(0.115 * k - 0.040, 0.115 * k + 0.040, 0.078, 0.092, -0.115, -0.060, tint(shoe, 1.3)); });
+      S.part("arm" + w[0], [0.24 * k, 1.29, 0], function () { S.limb([0.232 * k, 1.335, 0], [0.30 * k, 1.03, 0.01], 0.064, 0.056, shirt); });
+      S.part("fore" + w[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.075, 0.01], [0.303 * k, 0.975, 0], 0.056, 0.060, tint(shirt, 1.05)); S.limb([0.303 * k, 0.98, 0], [0.31 * k, 0.76, -0.035], 0.041, 0.030, skin); S.limb([0.31 * k, 0.765, -0.035], [0.312 * k, 0.67, -0.05], 0.034, 0.026, tint(skin, 0.96));
+        if (k < 0) { S.limb([-0.3085, 0.812, -0.029], [-0.3095, 0.782, -0.032], 0.037, 0.036, dark); S.slab(-0.360, -0.343, 0.772, 0.822, -0.058, -0.004, rgb("#c9cdce")); } });
+    });
+    S.part("coat", [0, 0.84, 0], function () {
+      S.tube([[0.755, 0.150, 0.110], [0.90, 0.190, 0.140]], chino, 8);
+      S.tube([[0.80, 0.212, 0.152], [0.90, 0.226, 0.166], [1.10, 0.232, 0.168], [1.28, 0.242, 0.158], [1.375, 0.160, 0.118]], vest, 8); S.tube([[1.355, 0.142, 0.122], [1.448, 0.118, 0.112]], tint(vest, 1.12), 8, { open: true });
+      S.tube([[0.798, 0.216, 0.156], [0.835, 0.220, 0.160]], tint(vest, 0.78), 8, { open: true });
+      m.face([[-0.072, 1.405, -0.118], [0.072, 1.405, -0.118], [0.060, 1.300, -0.158], [0, 1.120, -0.166], [-0.060, 1.300, -0.158]], shirt, { out: [0, 1.2, 0] });
+      ribbon_(m, [[0, 1.120, -0.168], [0, 0.90, -0.1625], [0, 0.805, -0.1525]], 0.009, dark);
+      m.face([[-0.150, 1.205, -0.150], [-0.085, 1.205, -0.158], [-0.085, 1.250, -0.156], [-0.150, 1.250, -0.146]], tint(vest, 1.32), { out: [0, 1.2, 0] });
+      [1, -1].forEach(function (k) { m.face([[0.075 * k, 0.985, -0.160], [0.165 * k, 0.945, -0.142], [0.165 * k, 0.957, -0.142], [0.075 * k, 0.997, -0.160]], dark, { out: [0, 1, 0] }); });
+      badge(S, m, -0.160);
+    });
+    S.part("neat", [0, 0.84, 0], function () { [1, -1].forEach(function (k) { m.face([[0.012 * k, 1.425, -0.104], [0.100 * k, 1.432, -0.070], [0.098 * k, 1.352, -0.146], [0.020 * k, 1.366, -0.158]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] }); }); });
+    S.part("loose", [0, 0.84, 0], function () {
+      m.face([[-0.034, 1.410, -0.121], [0.034, 1.410, -0.121], [0, 1.255, -0.1665]], skin, { out: [0, 1.3, 0] });
+      m.face([[0.040, 1.425, -0.104], [0.108, 1.450, -0.060], [0.172, 1.372, -0.118], [0.074, 1.330, -0.164]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] }); m.face([[-0.034, 1.425, -0.104], [-0.106, 1.436, -0.066], [-0.118, 1.500, -0.070], [-0.052, 1.462, -0.116]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] });
+    });
+    S.part("head", [0, 1.44, 0], function () {
+      faceOf(m, S, skin, hair, 0.088);
+      S.tube([[1.702, 0.114, 0.122, 0.010], [1.745, 0.118, 0.132, 0.012], [1.804, 0.096, 0.122, 0.022], [1.830, 0.050, 0.084, 0.034]], hair, 10, { thin: 0.15 });
+      S.tube([[1.478, 0.082, 0.030, 0.094], [1.560, 0.112, 0.052, 0.082], [1.690, 0.122, 0.076, 0.066], [1.735, 0.120, 0.100, 0.040]], hair, 8, { thin: 0.15 }); [-1, 1].forEach(function (k) { m.face([[0.116 * k, 1.712, -0.050], [0.120 * k, 1.712, 0.030], [0.121 * k, 1.600, -0.004], [0.119 * k, 1.600, -0.034]], hair, { out: [0, 1.65, 0] }); });
+      [-0.066, -0.022, 0.024, 0.068].forEach(function (x, i) { ribbon_(m, [[x, 1.748, -0.123 + Math.abs(x) * 0.3], [x * 1.02, 1.808, -0.074], [x * 0.9, 1.831 - Math.abs(x) * 0.12, 0.030], [x * 0.9, 1.786, 0.128], [x * 0.95, 1.690, 0.149]], 0.0045, tint(hair, i % 2 ? 1.65 : 0.6)); });
+      [-0.052, 0, 0.050].forEach(function (x, i) { m.face([[x - 0.026, 1.505, 0.119], [x + 0.026, 1.505, 0.119], [x + (i - 1) * 0.014, 1.474, 0.170]], tint(hair, 1.15), { thin: 0.3 }); });
+    });
+    S.part("mess", [0, 1.44, 0], function () { [[-0.050, -0.020, 1.600], [-0.012, 0.022, 1.575], [0.040, 0.066, 1.610]].forEach(function (x) { m.face([[x[0] - 0.013, 1.748, -0.128], [x[0] + 0.013, 1.748, -0.128], [x[1] + 0.004, x[2], -0.150], [x[1] - 0.003, x[2], -0.148]], tint(hair, 1.1), { out: [0, 1.7, 0], thin: 0.3 }); }); });
+    S.part("pack", [0, 1.24, 0.15], function () {
+      S.slab(-0.150, 0.150, 0.905, 1.290, 0.150, 0.275, rgb("#454a4f")); S.slab(-0.122, 0.122, 0.935, 1.105, 0.275, 0.305, rgb("#565c62")); S.slab(-0.155, 0.155, 1.262, 1.305, 0.145, 0.282, rgb("#3a3f44")); S.slab(-0.035, 0.035, 1.305, 1.332, 0.190, 0.206, rgb("#3a3f44"));
+      ribbon_(m, [[0, 1.255, 0.2765], [0, 1.115, 0.2765]], 0.006, rgb("#9aa0a4")); m.face([[-0.095, 1.055, 0.307], [0.095, 1.055, 0.307], [0.095, 1.063, 0.307], [-0.095, 1.063, 0.307]], rgb("#9aa0a4"), { out: [0, 1, 0] });
+      [1, -1].forEach(function (k) { ribbon_(m, [[0.128 * k, 0.935, -0.148], [0.150 * k, 1.120, -0.162], [0.152 * k, 1.290, -0.150], [0.140 * k, 1.392, -0.070], [0.128 * k, 1.402, 0.030], [0.120 * k, 1.285, 0.152]], 0.018, rgb("#3a3f44")); });
+      rolled(S, -0.235, 0.235, 0.845, 0.215, 0.054);
+    });
+    inHand(S, m);
+    return S.parts;
+  }
+  function blazer(m, q) {
+    q = q || {};
+    var S = sewer(m), skin = pick_(SKINS, q.skin, 3), hair = pick_(HAIRS, q.hair, 0), coat = rgb("#66546d"), trousers = rgb("#4c4353"), silk = rgb("#ece4d6"), dark = rgb("#2d2a30"), shoe = rgb("#e8e3d8"), hide = rgb("#7d5640");
+    S.mesh = m;
+    [["R", 1], ["L", -1]].forEach(function (w) {
+      var k = w[1];
+      S.part("thigh" + w[0], [0.11 * k, 0.84, 0], function () { S.limb([0.096 * k, 0.86, 0], [0.117 * k, 0.45, -0.005], 0.078, 0.088, trousers); });
+      S.part("shin" + w[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.117 * k, 0.465, -0.005], [0.122 * k, 0.050, 0.010], 0.088, 0.116, trousers); ribbon_(m, [[0.120 * k, 0.450, -0.0945], [0.122 * k, 0.060, -0.1075]], 0.0035, tint(trousers, 1.6));
+        S.slab(0.118 * k - 0.054, 0.118 * k + 0.054, 0.020, 0.090, -0.185, 0.075, shoe); S.slab(0.118 * k - 0.060, 0.118 * k + 0.060, 0, 0.024, -0.205, 0.085, rgb("#f3efe6")); S.slab(0.118 * k - 0.055, 0.118 * k + 0.055, 0.050, 0.072, -0.150, -0.120, rgb("#6f8f86")); });
+      S.part("arm" + w[0], [0.24 * k, 1.29, 0], function () { S.limb([0.232 * k, 1.352, 0], [0.30 * k, 1.03, 0.01], 0.072, 0.056, coat); });
+      S.part("fore" + w[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.055, 0.01], [0.308 * k, 0.790, -0.030], 0.056, 0.050, coat); S.limb([0.308 * k, 0.792, -0.030], [0.309 * k, 0.768, -0.033], 0.044, 0.044, silk); S.limb([0.309 * k, 0.77, -0.033], [0.312 * k, 0.67, -0.05], 0.034, 0.026, skin); });
+    });
+    S.part("coat", [0, 0.84, 0], function () {
+      S.tube([[0.755, 0.155, 0.115], [0.90, 0.190, 0.135]], trousers, 8);
+      S.tube([[0.725, 0.232, 0.172, 0.004], [0.90, 0.216, 0.156], [1.06, 0.204, 0.146], [1.22, 0.226, 0.152], [1.330, 0.250, 0.138], [1.392, 0.140, 0.104]], coat, 8);
+      m.face([[-0.066, 1.405, -0.106], [0.066, 1.405, -0.106], [0.058, 1.300, -0.1385], [0, 1.085, -0.1425], [-0.058, 1.300, -0.1385]], silk, { out: [0, 1.2, 0] });
+      [1, -1].forEach(function (k) {
+        m.face([[0.060 * k, 1.412, -0.096], [0.118 * k, 1.392, -0.090], [0.128 * k, 1.275, -0.142], [0.004 * k, 1.075, -0.1470], [0.052 * k, 1.300, -0.1450]], tint(coat, 1.22), { out: [0, 1.2, 0] });
+        m.face([[0.080 * k, 0.905, -0.1485], [0.172 * k, 0.905, -0.124], [0.172 * k, 0.930, -0.124], [0.080 * k, 0.930, -0.1485]], tint(coat, 0.72), { out: [0, 1, 0] });
+      });
+      ribbon_(m, [[0.006, 1.075, -0.1405], [0.016, 0.90, -0.1495], [0.034, 0.728, -0.1595]], 0.005, tint(coat, 0.6)); S.slab(-0.002, 0.026, 1.020, 1.046, -0.148, -0.138, rgb("#c9bfae"));
+      ribbon_(m, [[0, 0.980, 0.1385], [0, 0.728, 0.1645]], 0.005, tint(coat, 0.6));
+      badge(S, m, -0.146);
+    });
+    S.part("neat", [0, 0.84, 0], function () {
+      S.tube([[1.385, 0.078, 0.082], [1.428, 0.066, 0.070]], silk, 8, { open: true });
+      [1, -1].forEach(function (k) { m.face([[0.004 * k, 1.372, -0.146], [0.074 * k, 1.402, -0.142], [0.082 * k, 1.352, -0.150], [0.008 * k, 1.352, -0.152]], tint(silk, k > 0 ? 1.04 : 0.95), { out: [0, 1.35, 0] }); m.face([[0.004 * k, 1.356, -0.150], [0.024 * k, 1.356, -0.150], [0.052 * k, 1.225, -0.158], [0.022 * k, 1.215, -0.158]], tint(silk, 0.9), { out: [0, 1.35, 0] }); });
+    });
+    S.part("loose", [0, 0.84, 0], function () {
+      m.face([[-0.036, 1.412, -0.109], [0.036, 1.412, -0.109], [0, 1.262, -0.1445]], skin, { out: [0, 1.3, 0] });
+      [[1, 1.075], [-1, 1.005]].forEach(function (k) { ribbon_(m, [[0.074 * k[0], 1.420, -0.075], [0.062 * k[0], 1.330, -0.142], [0.058 * k[0], 1.200, -0.160], [0.074 * k[0], k[1], -0.160]], 0.014, tint(silk, k[0] > 0 ? 1.04 : 0.92)); });
+    });
+    S.part("head", [0, 1.44, 0], function () {
+      faceOf(m, S, skin, hair, 0.076);
+      S.tube([[1.690, 0.116, 0.121, 0.012], [1.735, 0.118, 0.130, 0.010], [1.795, 0.094, 0.116, 0.020], [1.820, 0.046, 0.074, 0.030]], hair, 10, { thin: 0.15 });
+      S.tube([[1.500, 0.086, 0.034, 0.088], [1.570, 0.116, 0.056, 0.076], [1.690, 0.122, 0.076, 0.062], [1.730, 0.119, 0.100, 0.038]], hair, 8, { thin: 0.15 });
+      [-1, 1].forEach(function (k) { m.face([[0.104 * k, 1.722, -0.084], [0.116 * k, 1.660, -0.070], [0.114 * k, 1.545, -0.040], [0.121 * k, 1.560, 0.000], [0.124 * k, 1.722, 0.030]], tint(hair, 1.12), { out: [0, 1.6, 0.1], thin: 0.2 }); });
+      ribbon_(m, [[0.030, 1.735, -0.1265], [0.030, 1.800, -0.080], [0.026, 1.824, 0.000]], 0.004, tint(skin, 0.8));
+      S.tube([[1.432, 0.030, 0.026, 0.166], [1.456, 0.066, 0.052, 0.168], [1.506, 0.078, 0.062, 0.172], [1.552, 0.058, 0.048, 0.166], [1.572, 0.020, 0.018, 0.160]], tint(hair, 1.08), 8, { thin: 0.15 });
+      [[-0.150, 1.566, 0.128, 0.150, 1.452, 0.205, "#3f4d55"], [0.128, 1.4604, 0.1994, 0.150, 1.452, 0.205, "#c9cdce"]].forEach(function (p) { m.face([[p[0], p[1] - 0.007, p[2]], [p[3], p[4] - 0.007, p[5]], [p[3], p[4] + 0.007, p[5]], [p[0], p[1] + 0.007, p[2]]], rgb(p[6]), {}); m.face([[p[0], p[1], p[2] - 0.007], [p[3], p[4], p[5] - 0.007], [p[3], p[4], p[5] + 0.007], [p[0], p[1], p[2] + 0.007]], rgb(p[6]), {}); });
+      [-1, 1].forEach(function (k) { [[0.046, 0.026, 1.604]].forEach(function (g) { for (var i = 0; i < 8; i++) { var a = i / 8 * 6.2832, b = (i + 1) / 8 * 6.2832, z = function (x) { return -0.136 + Math.abs(x) * 0.10; }, P = function (t, r) { var x = g[0] * k + r * 1.12 * Math.cos(t); return [x, g[2] + r * Math.sin(t), z(x)]; }; m.face([P(a, 0.026), P(b, 0.026), P(b, 0.033), P(a, 0.033)], dark, { out: [0, 1.6, 0] }); } }); m.face([[0.083 * k, 1.606, -0.128], [0.083 * k, 1.614, -0.128], [0.112 * k, 1.612, -0.020], [0.112 * k, 1.604, -0.020]], dark, { out: [0, 1.6, 0] }); });
+      m.face([[-0.012, 1.606, -0.135], [0.012, 1.606, -0.135], [0.012, 1.612, -0.135], [-0.012, 1.612, -0.135]], dark, {});
+    });
+    S.part("mess", [0, 1.44, 0], function () { [[-0.080, -0.102, 1.470, -0.112], [0.074, 0.112, 1.505, -0.104], [0.020, 0.060, 1.585, -0.146]].forEach(function (x) { m.face([[x[0] - 0.011, 1.745, -0.116], [x[0] + 0.011, 1.745, -0.116], [x[1] + 0.004, x[2], x[3]], [x[1] - 0.003, x[2], x[3]]], tint(hair, 1.2), { out: [0, 1.7, 0], thin: 0.3 }); }); m.face([[-0.03, 1.555, 0.170], [0.01, 1.555, 0.170], [-0.06, 1.655, 0.215]], tint(hair, 1.2), { thin: 0.3 }); });
+    S.part("pack", [0, 1.24, 0.15], function () {
+      S.slab(-0.330, 0.020, 0.770, 1.060, 0.168, 0.275, hide); S.slab(-0.336, 0.026, 1.040, 1.072, 0.162, 0.281, tint(hide, 1.25)); m.face([[-0.300, 0.800, 0.2765], [-0.010, 0.800, 0.2765], [-0.010, 1.015, 0.2765], [-0.300, 1.015, 0.2765]], tint(hide, 0.86), { out: [-0.15, 0.9, 0] });
+      [[0.166, -0.010], [0.278, 0.022]].forEach(function (z) { ribbon_(m, [[-0.270, 1.050, z[0]], [-0.215, 1.250, z[0] - 0.045], [-0.168, 1.405, z[1] + 0.030], [-0.150, 1.412, z[1]]], 0.011, tint(hide, 1.3)); ribbon_(m, [[-0.050, 1.050, z[0]], [-0.100, 1.250, z[0] - 0.045], [-0.140, 1.405, z[1] + 0.030], [-0.150, 1.412, z[1]]], 0.011, tint(hide, 1.3)); });
+      var from = m.n; rolled(S, -0.225, 0.225, 0, 0, 0.050); for (var i = from; i < m.n; i++) { var x = m.f[i * 7], y = m.f[i * 7 + 1], b = i * 28, nx = m.s[b + 12], ny = m.s[b + 13]; m.f[i * 7] = -0.105 - y * 0.97 + x * 0.24; m.f[i * 7 + 1] = 1.075 + x * 0.97 + y * 0.24; m.f[i * 7 + 2] += 0.222; m.s[b + 12] = -ny * 0.97 + nx * 0.24; m.s[b + 13] = nx * 0.97 + ny * 0.24; }
+    });
+    inHand(S, m);
+    return S.parts;
+  }
+  var WEAR = [["fleece", "Fleece vest", fleece], ["blazer", "Blazer", blazer], ["straw", "Straw hat", walker]];
+  function worn(q) {
+    q = q && typeof q === "object" ? q : {};
+    function n(v, list, or) { return typeof v === "number" && list[v] ? v : or; }
+    function own(v, a, b) { v = v && typeof v === "object" ? v : []; return [n(v[0], SKINS, a), n(v[1], HAIRS, b)]; }
+    return { who: WEAR.some(function (x) { return x[0] === q.who; }) ? q.who : WEAR[0][0], fleece: own(q.fleece, 1, 1), blazer: own(q.blazer, 3, 0) };
+  }
+  function sewYou(m, q, who) { q = worn(q); who = who || q.who; return WEAR.filter(function (x) { return x[0] === who; })[0][2](m, { skin: (q[who] || [])[0], hair: (q[who] || [])[1] }); }
+  function portrait(pix, w, h, m, L, turn) {
+    var Z = new Float32Array(w * h), N = new Float32Array(w * h * 3), c = Math.cos(turn), s = Math.sin(turn), k = h / 2.0, thick = Math.max(1, Math.round(h / 330)), sun = [-0.46, 0.66, 0.59], i, x, y, j;
+    for (i = 0; i < Z.length; i++) Z[i] = -1e9;
+    L.forEach(function (q) {
+      var M = q[1], f = m.f;
+      function at(n) { var a = f[n * 7], b = f[n * 7 + 1], d = f[n * 7 + 2], X = M[0] * a + M[4] * b + M[8] * d + M[12], Y = M[1] * a + M[5] * b + M[9] * d + M[13], D = M[2] * a + M[6] * b + M[10] * d + M[14], u = X * c + D * s, v = -X * s + D * c; return [w / 2 - u * k, h - (Y * 0.990 + v * 0.139 + 0.07) * k, (Y * 0.139 - v * 0.990) * k]; }
+      for (var n = q[0].first; n < q[0].first + q[0].n; n += 3) {
+        var A = at(n), B = at(n + 1), C = at(n + 2), e = [B[0] - A[0], A[1] - B[1], B[2] - A[2]], g = [C[0] - A[0], A[1] - C[1], C[2] - A[2]], o = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], l = Math.hypot(o[0], o[1], o[2]) || 1, area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+        if (Math.abs(area) < 1e-6) continue;
+        if (o[2] < 0) l = -l;
+        o = o.map(function (v) { return v / l; });
+        var lit = m.b[n * 28 + 19] / 255, tone = 0.36 + 0.64 * Math.max(0, o[0] * sun[0] + o[1] * sun[1] + o[2] * sun[2]), col = [0, 1, 2].map(function (i) { return m.b[n * 28 + 16 + i] * (lit + (1 - lit) * (0.66 + 0.42 * tone)); });
+        for (y = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))); y <= Math.min(h - 1, Math.ceil(Math.max(A[1], B[1], C[1]))); y++) for (x = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))); x <= Math.min(w - 1, Math.ceil(Math.max(A[0], B[0], C[0]))); x++) {
+          var a = ((B[0] - x) * (C[1] - y) - (B[1] - y) * (C[0] - x)) / area, b = ((C[0] - x) * (A[1] - y) - (C[1] - y) * (A[0] - x)) / area, d = 1 - a - b;
+          if (a < -0.001 || b < -0.001 || d < -0.001) continue;
+          var z = a * A[2] + b * B[2] + d * C[2]; i = y * w + x;
+          if (z <= Z[i]) continue;
+          Z[i] = z; N[i * 3] = o[0]; N[i * 3 + 1] = o[1]; N[i * 3 + 2] = o[2];
+          var ink = lit < 0.5 && tone < 0.62 && (x + y * 2) % (thick * 7) < thick * (tone < 0.45 ? 2 : 1) ? 0.62 : 1;
+          for (j = 0; j < 3; j++) pix[i * 4 + j] = col[j] * ink;
+          pix[i * 4 + 3] = 255;
+        }
+      }
+    });
+    var P = new Uint8Array(w * h);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x;
+      [x + thick < w ? i + thick : -1, y + thick < h ? i + thick * w : -1].forEach(function (n) {
+        if (n < 0 || (Z[i] < -1e8 && Z[n] < -1e8)) return;
+        if (Math.abs(Z[i] - Z[n]) > 0.028 * k) P[i] = 255; else if (N[i * 3] * N[n * 3] + N[i * 3 + 1] * N[n * 3 + 1] + N[i * 3 + 2] * N[n * 3 + 2] < 0.80) P[i] = Math.max(P[i], 120);
+      });
+    }
+    for (i = 0; i < P.length; i++) if (P[i]) { var q = P[i] / 255; if (!pix[i * 4 + 3]) { pix[i * 4] = pix[i * 4 + 1] = pix[i * 4 + 2] = 40; pix[i * 4 + 3] = P[i]; } else for (j = 0; j < 3; j++) pix[i * 4 + j] = pix[i * 4 + j] * (1 - q) + [36, 32, 34][j] * q; }
+  }
   function songbird(m) {
     var S = sewer(m), Y = rgb("#f0bf27"), PALE = rgb("#ffdc62"), DEEP = rgb("#cf9618"), BEAK = rgb("#dd7430"), LEG = rgb("#a9603a"), INK = rgb("#1f1b18"), CREAM = rgb(PAPER);
     S.part("body", [0, 0.40, 0], function () { S.tube([[0.07, 0.09, 0.11, 0.07], [0.25, 0.225, 0.285, 0.04], [0.50, 0.245, 0.285, -0.02], [0.74, 0.15, 0.17, -0.07]], Y, 8); m.face([[-0.11, 0.20, -0.235], [0.11, 0.20, -0.235], [0.10, 0.60, -0.285], [-0.10, 0.60, -0.285]], PALE, { out: [0, 0.4, 0], thin: 0.5 }); });
@@ -1348,44 +1672,228 @@
     }
     m.column(x, z, y + h + 0.70 * k, y + h + 0.80 * k, 0.16 * k, G, { n: 8 }); m.column(x, z, y + h + 0.80 * k, y + h + 0.98 * k, 0.05 * k, D, { n: 6 });
   }
-  var WHEEL = { r: 0.58, x: 1.02, z: [-1.22, 1.22] }, DRAFT = -0.52;
-  function amphibian(m) {
-    var S = sewer(m), hull = rgb(PAPER), low = rgb("#d8ccb2"), stripe = rgb("#2f7a6c"), deck = rgb("#9a7850"), dark = rgb("#33393c"), lit = rgb("#ffd27a");
-    var L = [[-2.45, 0, 1.02, 0.03, 1.20, 0.05, 1.50], [-1.65, 0.34, 0.52, 0.62, 0.86, 0.74, 1.26], [-0.4, 0.52, 0.42, 0.84, 0.72, 0.96, 1.12], [1.2, 0.52, 0.42, 0.84, 0.72, 0.95, 1.12], [2.05, 0.40, 0.56, 0.68, 0.84, 0.78, 1.22]];
-    S.part("hull", [0, 0, 0], function () {
-      var i, c = [0, 0.8, 0];
-      for (i = 0; i < L.length - 1; i++) [1, -1].forEach(function (k) {
-        var A = L[i], B = L[i + 1], v = function (q, j) { return [q[1 + j * 2] * k, q[2 + j * 2], q[0]]; };
-        m.face([v(A, 0), v(B, 0), v(B, 1), v(A, 1)], low, { out: c, thin: 0.3, shade: 0.8 }); m.face([v(A, 1), v(B, 1), v(B, 2), v(A, 2)], hull, { out: c, thin: 0.3 });
-        m.face([[0, A[2] - 0.05, A[0]], [0, B[2] - 0.05, B[0]], v(B, 0), v(A, 0)], tint(low, 0.8), { out: c, shade: 0.6 });
-        var a = v(A, 2), b = v(B, 2), o = 0.012 * k; m.face([[a[0] + o, a[1] - 0.17, a[2]], [b[0] + o, b[1] - 0.17, b[2]], [b[0] + o, b[1] - 0.03, b[2]], [a[0] + o, a[1] - 0.03, a[2]]], stripe, { out: c });
-        m.face([[a[0], a[1], a[2]], [b[0], b[1], b[2]], [b[0] * 0.80, b[1] - 0.03, b[2]], [a[0] * 0.80, a[1] - 0.03, a[2]]], tint(hull, 1.03), { out: [0, 0, 0] });
-        m.face([[a[0] * 0.80, a[1] - 0.03, a[2]], [b[0] * 0.80, b[1] - 0.03, b[2]], [b[0] * 0.72, 0.72, b[2]], [a[0] * 0.72, 0.72, a[2]]], tint(hull, 0.8), { shade: 0.8 });
-        m.face([[0, 0.72, A[0]], [0, 0.72, B[0]], [b[0] * 0.72, 0.72, b[2]], [a[0] * 0.72, 0.72, a[2]]], deck, { out: [0, 0, 0], shade: 0.75 });
+  var LIFT = { up: 0.5, y: 0.565, r: 0.46, z: [-1.10, 1.00], bar: [0.30, 1.225, -0.34], seat: [1.045, 0.32], steer: [0, 1.0, -0.62] };
+  function spar(m, a, b, wa, wb, col, o) {
+    var d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]), up = Math.abs(d[1]) > l * 0.95, q = up ? 1 : Math.hypot(d[0], d[2]), s = up ? [1, 0, 0] : [d[2] / q, 0, -d[0] / q], u = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]].map(function (v) { return v / l; }), c = mix(a, b, 0.5), i;
+    function box(p, w) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) { return p.map(function (v, i) { return v + (s[i] * k[0] + u[i] * k[1]) * w; }); }); }
+    var A = box(a, wa), B = box(b, wb);
+    for (i = 0; i < 4; i++) m.face([A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]], tint(col, i % 2 ? 0.88 : 1), Object.assign({ out: c, thin: 0.2 }, o));
+    m.face(A, col, { out: c }); m.face(B, col, { out: c });
+  }
+  function hoverbike(m) {
+    var S = sewer(m), bone = rgb(PAPER), low = rgb("#d8ccb2"), ink = rgb("#33393c"), brass = rgb("#8f7a52"), hide = rgb("#5b4430"), lit = rgb("#ffd9a0"), pale = rgb("#ddd6f2"), sides = [1, -1];
+    var L = [[-0.96, 0.03, 0.71, 0.045, 0.78, 0.03, 0.86], [-0.58, 0.07, 0.67, 0.135, 0.80, 0.09, 0.98], [-0.18, 0.09, 0.65, 0.160, 0.80, 0.115, 1.03], [0.10, 0.09, 0.65, 0.135, 0.78, 0.09, 0.96], [0.62, 0.07, 0.67, 0.125, 0.78, 0.09, 0.93], [1.04, 0.03, 0.75, 0.070, 0.85, 0.05, 1.00], [1.56, 0.004, 0.94, 0.014, 1.00, 0.010, 1.12]];
+    S.part("frame", [0, 0, 0], function () {
+      var i, q = L[0];
+      for (i = 0; i < L.length - 1; i++) sides.forEach(function (k) {
+        var A = L[i], B = L[i + 1], c = [0, 0.8, (A[0] + B[0]) / 2], v = function (q, j) { return [q[1 + j * 2] * k, q[2 + j * 2], q[0]]; };
+        m.face([v(A, 0), v(B, 0), v(B, 1), v(A, 1)], low, { out: c, thin: 0.3 }); m.face([v(A, 1), v(B, 1), v(B, 2), v(A, 2)], bone, { out: c, thin: 0.3 });
+        m.face([[0, A[2], A[0]], [0, B[2], B[0]], v(B, 0), v(A, 0)], tint(low, 0.8), { out: c }); m.face([[0, A[6] + 0.015, A[0]], [0, B[6] + 0.015, B[0]], v(B, 2), v(A, 2)], tint(bone, 1.03), { out: c });
       });
-      var T = L[4]; m.face([[-T[1], T[2], T[0]], [T[1], T[2], T[0]], [T[3], T[4], T[0]], [T[5], T[6], T[0]], [-T[5], T[6], T[0]], [-T[3], T[4], T[0]]], hull, { out: c });
-      var B = L[1], F = L[0]; [1, -1].forEach(function (k) { m.face([[F[5] * k, F[6], F[0]], [B[5] * k, B[6], B[0]], [0, B[6] + 0.07, B[0] + 0.12], [0, F[6] + 0.01, F[0]]], tint(hull, 0.96), { out: [0, 0, 0] }); });
-      m.face([[-0.60, 1.22, -1.42], [0.60, 1.22, -1.42], [0.48, 1.66, -1.16], [-0.48, 1.66, -1.16]], rgb("#cfe0df"), { thin: 0.8, glow: 0.05 });
-      S.slab(-0.42, 0.42, 0.72, 0.84, 0.12, 0.62, deck); S.slab(-0.42, 0.42, 0.80, 1.28, 0.60, 0.70, tint(deck, 0.9));
-      S.limb([0, 0.74, -0.72], [0, 1.16, -0.50], 0.03, 0.03, dark); var W_ = ring(0, 0, 0, 0.19, 8, 0), w_ = ring(0, 0, 0, 0.14, 8, 0); for (i = 0; i < 8; i++) { var j = (i + 1) % 8; m.face([W_[i], W_[j], w_[j], w_[i]].map(function (q) { return [q[0], 1.18 + q[2] * 0.75, -0.49 - q[2] * 0.62]; }), dark, {}); }
-      S.limb([0, 1.48, -2.30], [0, 1.62, -2.30], 0.02, 0.02, dark); S.limb([0, 1.62, -2.30], [0, 1.78, -2.30], 0.075, 0.075, lit); m.face([[-0.1, 1.79, -2.4], [0.1, 1.79, -2.4], [0.1, 1.79, -2.2], [-0.1, 1.79, -2.2]], dark, {});
-      WHEEL.z.forEach(function (z) { S.limb([-WHEEL.x, WHEEL.r, z], [-WHEEL.x + 0.001, WHEEL.r + 0.02, z], 0.05, 0.05, dark); S.slab(-WHEEL.x, WHEEL.x, WHEEL.r - 0.035, WHEEL.r + 0.035, z - 0.035, z + 0.035, dark); });
-      S.limb([0.55, 1.18, 1.92], [0.55, 2.35, 2.0], 0.022, 0.014, dark);
+      m.face([[-q[1], q[2], q[0]], [q[1], q[2], q[0]], [q[3], q[4], q[0]], [q[5], q[6], q[0]], [-q[5], q[6], q[0]], [-q[3], q[4], q[0]]], low, { out: [0, 0.8, 0] });
+      spar(m, [0, 0.605, -1.10], [0, 0.605, 1.02], 0.042, 0.042, ink);
+      [[-0.46, 0.170, 0.62, 1.045], [-0.30, 0.182, 0.61, 1.065], [0.82, 0.128, 0.66, 1.005]].forEach(function (r) { sides.forEach(function (k) { var P = [[0.05 * k, r[2], r[0]], [r[1] * k, r[2] + 0.17, r[0]], [r[1] * 0.70 * k, r[3] - 0.07, r[0]], [0, r[3], r[0]]]; for (i = 0; i < 3; i++) spar(m, P[i], P[i + 1], 0.016, 0.016, brass); }); });
+      m.face([[-0.095, 0.975, 0.07], [0.095, 0.975, 0.07], [0.115, 0.950, 0.60], [-0.115, 0.950, 0.60]], hide, { out: [0, 0, 0.3] }); m.face([[-0.115, 0.950, 0.60], [0.115, 0.950, 0.60], [0.085, 1.080, 0.77], [-0.085, 1.080, 0.77]], tint(hide, 1.2), { out: [0, 0, 1.6] });
+      sides.forEach(function (k) { spar(m, [0.09 * k, 0.61, 0.10], [0.31 * k, 0.505, 0.13], 0.022, 0.020, ink); spar(m, [0.09 * k, 0.70, 0.60], [0.21 * k, 0.59, 0.98], 0.020, 0.018, brass); });
     });
-    S.part("lamp", [0, 1.7, -2.30], function () { S.limb([0, 1.63, -2.30], [0, 1.77, -2.30], 0.079, 0.079, lit); for (var i = P0(S), n = m.n; i < n; i++) m.b[i * 28 + 19] = 255; });
-    S.part("flag", [0.55, 2.3, 2.0], function () { m.face([[0.55, 2.33, 2.0], [0.55, 2.02, 1.98], [0.55, 2.17, 2.62]], stripe, { thin: 0.7 }); m.face([[0.556, 2.24, 2.12], [0.556, 2.10, 2.12], [0.556, 2.17, 2.36]], rgb("#9cc568"), { thin: 0.7 }); m.face([[0.544, 2.24, 2.12], [0.544, 2.10, 2.12], [0.544, 2.17, 2.36]], rgb("#9cc568"), { thin: 0.7 }); });
-    S.part("wheel", [0, 0, 0], function () {
-      var i, R = 0.43, w = 0.13, r = WHEEL.r;
-      for (i = 0; i < 8; i++) {
-        var a = i / 8 * 6.28318, b = (i + 1) / 8 * 6.28318, c = Math.cos(a), q = Math.sin(a), A = [R * c, R * q], B = [R * Math.cos(b), R * Math.sin(b)];
-        m.face([[-w, A[0], A[1]], [w, A[0], A[1]], [w, B[0], B[1]], [-w, B[0], B[1]]], i % 2 ? dark : tint(dark, 1.25), { out: [0, 0, 0] });
-        [1, -1].forEach(function (k) { m.face([[w * k, 0, 0], [w * k, A[0], A[1]], [w * k, B[0], B[1]]], i % 2 ? hull : low, { out: [0, 0, 0] }); });
-        m.face([[-w * 1.35, R * 0.86 * c, R * 0.86 * q], [w * 1.35, R * 0.86 * c, R * 0.86 * q], [w * 1.35, r * c, r * q], [-w * 1.35, r * c, r * q]], stripe, { thin: 0.2 });
+    S.part("fork", LIFT.steer, function () {
+      sides.forEach(function (k) {
+        spar(m, [0.16 * k, 0.60, -1.10], [0.145 * k, 1.02, -0.74], 0.024, 0.026, brass); spar(m, [0.145 * k, 1.02, -0.74], [0.095 * k, 1.27, -0.52], 0.026, 0.024, brass); spar(m, [0.095 * k, 1.27, -0.52], [0, 1.44, -0.37], 0.024, 0.016, brass);
+        spar(m, [0.04 * k, 1.23, -0.53], [LIFT.bar[0] * 0.80 * k, LIFT.bar[1] + 0.01, LIFT.bar[2] - 0.03], 0.016, 0.016, ink); spar(m, [LIFT.bar[0] * 0.80 * k, LIFT.bar[1] + 0.01, LIFT.bar[2] - 0.03], [LIFT.bar[0] * 1.16 * k, LIFT.bar[1], LIFT.bar[2] + 0.02], 0.022, 0.020, hide);
+        m.face([[0.10 * k, 1.285, -0.60], [0, 0.80, -1.58], [0, 0.99, -0.90]], low, { out: [0.6 * -k, 1.5, -1], thin: 0.4 });
+      });
+      m.face([[-0.10, 1.285, -0.60], [0.10, 1.285, -0.60], [0, 0.80, -1.58]], bone, { out: [0, 0, 0], thin: 0.4 });
+      m.face([[-0.005, 1.085, -1.0085], [0.005, 1.085, -1.0085], [0.004, 0.83, -1.522], [-0.004, 0.83, -1.522]], ink, { out: [0, 0, 0] });
+      m.face([[-0.022, 1.108, -0.962], [0, 1.128, -0.922], [0.022, 1.108, -0.962], [0, 1.088, -1.002]], ink, { out: [0, 0, 0] });
+      spar(m, [0, 1.36, -0.52], [0, 1.352, -0.60], 0.036, 0.046, lit, { glow: 0.9 });
+    });
+    S.part("lamp", [0, 1.06, 1.55], function () { spar(m, [0, 1.045, 1.535], [0, 1.115, 1.63], 0.034, 0.020, pale, { glow: 0.95 }); });
+    S.part("ring", [0, 0, 0], function () {
+      var n = 14, R = LIFT.r, r = R - 0.095, i, C = ring(0, 0, 0, 1, n, 0);
+      for (i = 0; i < n; i++) {
+        var a = C[i], b = C[(i + 1) % n], c = [(a[0] + b[0]) / 2 * (R - 0.05), 0, (a[2] + b[2]) / 2 * (R - 0.05)], col = i % 2 ? brass : tint(brass, 0.86), at = function (q, r, y) { return [q[0] * r, y, q[2] * r]; };
+        m.face([at(a, R, -0.045), at(b, R, -0.045), at(b, R, 0.045), at(a, R, 0.045)], col, { out: c }); m.face([at(a, r, -0.045), at(b, r, -0.045), at(b, r, 0.045), at(a, r, 0.045)], tint(col, 0.8), { out: c });
+        m.face([at(a, r, 0.045), at(b, r, 0.045), at(b, R, 0.045), at(a, R, 0.045)], tint(col, 1.12), { out: c }); m.face([at(a, r, -0.05), at(b, r, -0.05), at(b, R, -0.05), at(a, R, -0.05)], pale, { out: c, glow: 0.95 });
       }
+      for (i = 0; i < 6; i++) { var t = i / 6 * 6.2832, u = t + 0.50; m.face([[0.06 * Math.cos(t), 0.012, 0.06 * Math.sin(t)], [0.06 * Math.cos(u), -0.012, 0.06 * Math.sin(u)], [r * Math.cos(u), -0.034, r * Math.sin(u)], [r * Math.cos(t), 0.034, r * Math.sin(t)]], i % 2 ? bone : low, { thin: 0.7 }); }
+      m.column(0, 0, -0.05, 0.06, 0.07, ink, { n: 6 });
     });
+    S.part("ripple", [0, 0, 0], function () { for (var i = 0; i < 14; i++) if (i % 4 !== 3) { var a = i / 14 * 6.2832, b = (i + 1) / 14 * 6.2832; m.face([[0.62 * Math.cos(a), 0, 0.62 * Math.sin(a)], [0.62 * Math.cos(b), 0, 0.62 * Math.sin(b)], [0.70 * Math.cos(b), 0, 0.70 * Math.sin(b)], [0.70 * Math.cos(a), 0, 0.70 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
     return S.parts;
   }
-  function P0(S) { var k = Object.keys(S.parts), q = S.parts[k[k.length - 1]]; return q ? q.first + q.n : 0; }
+
+  var LIFE = { top: 40, belt: 5, sales: 10, sale: 2, twice: 4, spare: 2, drain: 6 };
+  function doubled(p, paid) {
+    var all = isNum(p.bank) ? p.bank : null;
+    (p.belt || []).forEach(function (q) { var w = isNum(q.worth) ? q.worth : paid && isNum(q.paid) ? q.paid : null; all = all === null || w === null ? null : all + w; });
+    return all === null ? null : all > 0 ? Math.max(0, Math.floor(LIFE.twice * Math.log2(all / (p.start > 0 ? p.start : 1000)) + 1e-9)) : 0;
+  }
+  function vital() { return { now: 1, most: 1, left: Infinity, sand: 0, up: null }; }
+  function purse(H, p) {
+    if (!p) return Object.assign(H, vital());
+    var up = doubled(p);
+    H.up = up !== null ? up : H.up !== null ? H.up : doubled(p, true) || 0;
+    H.most = clamp(1 + Math.min((p.belt || []).length, LIFE.belt) + LIFE.sale * clamp(Math.floor(p.good) || 0, 0, LIFE.sales) + H.up, 1, LIFE.top);
+    H.now = Math.max(1, Math.min(H.left, H.most));
+    return H;
+  }
+  function mend(H, how) {
+    var n = { pack: 1, loss: 1, gain: LIFE.top }[how];
+    if (n) { H.left = H.now + n >= H.most ? Infinity : H.now + n; H.now = Math.min(H.left, H.most); H.sand = 0; }
+    return H;
+  }
+  function smite(H) { H.left = H.now -= 1; H.sand = 0; return H.now < 1; }
+  function rouse(H) { H.now = Math.max(1, Math.floor(H.most / 2)); H.left = H.now < H.most ? H.now : Infinity; H.sand = 0; return H; }
+  function trickle(H, dt, near) {
+    H.sand = near ? H.sand + dt / LIFE.drain : Math.max(0, H.sand - dt * 1.5 / LIFE.drain);
+    return H.sand >= 1;
+  }
+  var BEASTS = {
+    shark: { n: 4, sees: 26, leaves: 42, v: 5.6, stroll: 1.3, near: 1.2, warns: 0.85, r: 0.8, name: "A Wall Street shark", hint: "Shark: jump as it comes, or get to the shallows", trick: "It keeps to deep water: circles you, then darts straight at where you are. Jump over it, step aside, or wade to where it's shallow. It can bump what you ride, and no more." },
+    quant: { n: 3, sees: 19, leaves: 30, v: 13, stroll: 5, near: 0.85, warns: 0.75, r: 0.35, name: "A quant", hint: "Quant: it goes where you're heading, so turn", trick: "From a hedge fund. It works out where you'll be and gets there in one quick straight step, along the dots you see on the ground. Change direction." },
+    seller: { n: 2, sees: 17, leaves: 25, v: 0.85, stroll: 0.45, near: 5, warns: 0, r: 0.55, name: "An option seller", hint: "Option seller: time runs out near it, so walk off", trick: "From an institution. Slow, and patient: inside the clock on the ground around it your health runs out by the second, as time eats an option. You walk faster than it does." },
+    zombie: { n: 6, crowd: 3, sees: 15, leaves: 24, v: 1.15, stroll: 0.5, near: 0.85, warns: 0.75, r: 0.35, name: "A zombie fund", hint: "Zombie funds: they fall as they grab, so go round", trick: "It should have closed years ago. Slow, never alone, and it falls flat as it grabs at you. Walk round it while it's down: it always gets up again." },
+    caller: { n: 1, sees: 99, leaves: 60, v: 2.7, stroll: 0, near: 1.3, warns: 0.7, r: 0.4, name: "The margin caller", hint: "Margin call: run till it hangs up", trick: "It rings before you see it, and comes when your health is low. Faster than you walk and slower than you run: keep going until it hangs up, or stand where it's safe." }
+  };
+  function menagerie(m, few) {
+    var N = few ? 8 : 12, S = sewer(m), suit = rgb("#3d424b"), pin = rgb("#cbc6b6"), white = rgb("#f4eddc"), ink = rgb("#24211f"), tie = rgb("#665a78"), bone = rgb("#e2d9c3"), robe = rgb("#55505c"), sheet = rgb("#dfe0d6"), flesh = rgb("#c9c4ae"), rag = rgb("#837a69"), brown = rgb("#5e5144"), sand = rgb("#b79b6c"), i, j;
+    function laid(draw) { var k = m.n, b, y; draw(); for (; k < m.n; k++) { y = m.f[k * 7 + 1]; m.f[k * 7 + 1] = m.f[k * 7 + 2]; m.f[k * 7 + 2] = -y; b = k * 28 + 12; y = m.s[b + 1]; m.s[b + 1] = m.s[b + 2]; m.s[b + 2] = -y; } }
+    function aside(x, draw) { var k = m.n; draw(); for (; k < m.n; k++) m.f[k * 7] += x; }
+    function flat(p, col, from) { m.face(p, col, { out: from || [0, 1, 0], thin: 0.4 }); }
+    function disc(x, y, z, r, n, col) { var p = []; for (var k = 0; k < n; k++) { var a = k / n * 6.28318; p.push([x + r * Math.cos(a), y + r * Math.sin(a), z]); } m.face(p, col, { out: [x, y, 9], plain: r < 0.03 }); }
+    function both(draw) { [["R", 1], ["L", -1]].forEach(function (q) { draw(q[0], q[1]); }); }
+    tag("dull", [m]);
+    S.part("shark.body", [0, 0, 0], function () {
+      var R = [[-1.60, 0.05, 0.11, 0.03], [-0.80, 0.21, 0.27, 0], [0.15, 0.37, 0.39, -0.02], [0.95, 0.33, 0.30, 0], [1.45, 0.21, 0.17, 0.06], [1.82, 0.07, 0.05, 0.10]];
+      laid(function () {
+        S.tube(R, suit, few ? 8 : 10);
+        (few ? [0.8, 2.34] : [0.55, 1.05, 2.09, 2.59]).forEach(function (a) { for (i = 0; i < R.length - 1; i++) flat([[a - 0.045, 0], [a + 0.045, 0], [a + 0.045, 1], [a - 0.045, 1]].map(function (q) { var r = R[i + q[1]]; return [1.02 * r[1] * Math.cos(q[0]), r[0], r[3] + 1.02 * r[2] * Math.sin(q[0])]; }), pin, [0, 0, -9]); });
+      });
+      both(function (s, k) {
+        flat([[0, 0.34, -0.55], [0.085 * k, 0.34, 0.05], [0, 1.62, 0.62]], suit, [-9 * k, 1, 0]); flat([[0.085 * k, 0.34, 0.05], [0, 0.34, 0.52], [0, 0.80, 0.36], [0, 1.62, 0.62]], tint(suit, 1.15), [-9 * k, 1, 0]);
+        [0.22, 0.45, 0.68].forEach(function (f) { var a = [0.10 * k * (1 - Math.abs(f - 0.5)), 0.42, -0.55 + 1.05 * f], b = [0.012 * k, 1.30 - 0.42 * f, 0.36 + 0.16 * f]; flat([a, [a[0], a[1], a[2] + 0.030], [b[0], b[1], b[2] + 0.018], b], pin, [-9 * k, 1, 0]); });
+        flat([[0, 0.52, -0.50], [0.125 * k, 0.52, 0.02], [0.125 * k, 0.70, 0.02], [0, 0.70, -0.43]], white, [0, 0.6, 0.1]); flat([[0.125 * k, 0.52, 0.02], [0, 0.52, 0.50], [0, 0.70, 0.45], [0.125 * k, 0.70, 0.02]], tint(white, 0.9), [0, 0.6, -0.1]);
+        m.face([[0.01 * k, 0.72, -0.46], [0.20 * k, 0.70, -0.16], [0.17 * k, 0.40, -0.46]], tint(white, 1.03), { thin: 0.3 });
+        flat([[0.35 * k, -0.06, -0.45], [1.00 * k, -0.30, 0.22], [0.34 * k, -0.10, 0.12]], tint(suit, 0.85), [0, -9, 0]);
+        disc(0.262 * k, 0.13, -1.235, 0.055, 7, white); disc(0.262 * k, 0.13, -1.240, 0.024, 6, ink);
+        for (i = 0; i < 4; i++) { var z = -1.72 + 0.16 * i, x = (0.075 + 0.045 * i) * k; m.face([[x, 0.03, z], [x + 0.012 * k, 0.02, z + 0.12], [x * 0.94, -0.09, z + 0.06]], white, { thin: 0.2 }); }
+      });
+      S.slab(-0.045, 0.045, 0.50, 0.63, -0.56, -0.47, tie);
+    });
+    S.part("shark.jaw", [0, -0.04, -0.98], function () {
+      flat([[-0.23, -0.10, -0.95], [0.23, -0.10, -0.95], [0.06, -0.05, -1.66], [-0.06, -0.05, -1.66]], tint(pin, 0.9), [0, 9, 0]); flat([[-0.23, -0.10, -0.95], [0.23, -0.10, -0.95], [0.05, -0.15, -1.60], [-0.05, -0.15, -1.60]], suit, [0, 9, 0]);
+      both(function (s, k) { for (i = 0; i < 4; i++) { var z = -1.60 + 0.16 * i, x = (0.06 + 0.042 * i) * k; m.face([[x, -0.05 - 0.01 * i, z], [x, -0.05 - 0.01 * i, z + 0.11], [x * 0.95, 0.05, z + 0.05]], white, { thin: 0.2 }); } });
+    });
+    S.part("shark.tie", [0, 0.56, -0.52], function () { var L = [[0, 0.55, -0.54, 0.05], [0.24, 0.46, -0.34, 0.07], [0.46, 0.45, 0.10, 0.09], [0.60, 0.45, 0.58, 0.11]]; for (i = 0; i < 3; i++) flat([[L[i][0] - L[i][3], L[i][1], L[i][2]], [L[i][0] + L[i][3], L[i][1], L[i][2]], [L[i + 1][0] + L[i + 1][3], L[i + 1][1], L[i + 1][2]], [L[i + 1][0] - L[i + 1][3], L[i + 1][1], L[i + 1][2]]], tint(tie, i % 2 ? 0.8 : 1.1), [0, -9, 0]); flat([[0.49, 0.45, 0.58], [0.71, 0.45, 0.58], [0.64, 0.45, 0.76]], tie, [0, -9, 0]); });
+    S.part("shark.tail", [0, 0.02, 1.5], function () { both(function (s, k) { flat([[0, 0.10, 1.45], [0.05 * k, 0.02, 1.62], [0, 0.86, 2.25]], suit, [-9 * k, 0, 0]); flat([[0, -0.05, 1.45], [0.05 * k, 0.02, 1.62], [0, -0.52, 2.08]], tint(suit, 0.85), [-9 * k, 0, 0]); }); });
+    S.part("quant.body", [0, 1.16, 0], function () {
+      S.tube([[1.08, 0.05, 0.05], [1.18, 0.07, 0.07]], bone, 8); S.tube([[1.18, 0.10, 0.08], [1.50, 0.145, 0.10], [1.76, 0.215, 0.115], [1.85, 0.07, 0.07]], robe, 8);
+      flat([[-0.045, 1.26, -0.103], [0.045, 1.26, -0.103], [0.105, 1.76, -0.128], [-0.105, 1.76, -0.128]], sheet, [0, 1.5, 9]);
+      for (i = 0; i < 5; i += few ? 2 : 1) { var y = 1.33 + 0.09 * i, w = 0.05 + 0.011 * i; flat([[-w, y, -0.110 - 0.004 * i], [w, y, -0.110 - 0.004 * i], [w, y + 0.010, -0.110 - 0.004 * i], [-w, y + 0.010, -0.110 - 0.004 * i]], tint(robe, 1.1), [0, 1.5, 9]); }
+      [-0.045, 0, 0.045].forEach(function (x) { flat([[x * 0.5 - 0.004, 1.27, -0.108], [x * 0.5 + 0.004, 1.27, -0.108], [x + 0.004, 1.75, -0.132], [x - 0.004, 1.75, -0.132]], tint(robe, 1.1), [0, 1.5, 9]); });
+    });
+    S.part("quant.head", [0, 1.88, 0], function () {
+      S.limb([0, 1.82, 0], [0, 1.99, 0], 0.030, 0.030, ink); S.slab(-0.14, 0.14, 1.97, 2.40, -0.12, 0.12, bone);
+      disc(-0.058, 2.25, -0.123, 0.066, 10, ink); disc(-0.058, 2.25, -0.126, 0.020, 6, white); disc(0.072, 2.27, -0.123, 0.034, 8, ink); disc(0.072, 2.27, -0.126, 0.010, 5, white);
+      flat([[-0.085, 2.075, -0.123], [0.085, 2.075, -0.123], [0.085, 2.10, -0.123], [-0.085, 2.10, -0.123]], ink, [0, 2, 9]);
+      if (!few) both(function (s, k) { for (i = 0; i < 4; i++) for (j = 0; j < 3; j++) if ((i * 3 + j * 5) % 4) flat([[0.143 * k, 2.06 + 0.085 * i, -0.075 + 0.055 * j], [0.143 * k, 2.06 + 0.085 * i, -0.045 + 0.055 * j], [0.143 * k, 2.105 + 0.085 * i, -0.045 + 0.055 * j], [0.143 * k, 2.105 + 0.085 * i, -0.075 + 0.055 * j]], ink, [0, 2.2, 0]); });
+      S.slab(-0.15, 0.15, 2.40, 2.46, -0.13, 0.13, ink); m.face([[0, 2.465, -0.29], [0.29, 2.465, 0], [0, 2.465, 0.29], [-0.29, 2.465, 0]], tint(suit, 0.8), { out: [0, 0, 0] }); m.face([[0, 2.45, -0.29], [0.29, 2.45, 0], [0, 2.45, 0.29], [-0.29, 2.45, 0]], ink, { out: [0, 9, 0] });
+      m.face([[0.27, 2.47, 0.01], [0.30, 2.47, -0.01], [0.305, 2.24, 0.0], [0.265, 2.24, 0.02]], tie, {});
+    });
+    S.part("quant.tape", [0, 2.08, -0.12], function () { var L = [[2.09, -0.125], [1.95, -0.20], [1.80, -0.165], [1.63, -0.235], [1.50, -0.20]]; for (i = 0; i < 4; i++) { m.face([[-0.034, L[i][0], L[i][1]], [0.034, L[i][0], L[i][1]], [0.034, L[i + 1][0], L[i + 1][1]], [-0.034, L[i + 1][0], L[i + 1][1]]], i % 2 ? tint(white, 0.93) : white, { thin: 0.6 }); var y = (L[i][0] + L[i + 1][0]) / 2, z = (L[i][1] + L[i + 1][1]) / 2 - 0.006; m.face([[-0.018, y, z], [0.012, y, z], [0.012, y + 0.016, z], [-0.018, y + 0.016, z]], ink, { plain: true }); } });
+    both(function (s, k) {
+      S.part("quant.leg" + s, [0, 1.13, 0], function () { S.limb([0.042 * k, 1.15, 0], [0.050 * k, 0.60, 0], 0.034, 0.024, bone); S.limb([0.050 * k, 0.62, 0], [0.050 * k, 0, 0], 0.022, 0.004, ink); });
+      S.part("quant.arm" + s, [0.21 * k, 1.73, 0], function () { S.limb([0.215 * k, 1.75, 0], [0.30 * k, 1.36, 0.02], 0.034, 0.026, robe); });
+      S.part("quant.fore" + s, [0.30 * k, 1.37, 0.02], function () { S.limb([0.30 * k, 1.38, 0.02], [0.31 * k, 0.98, 0], 0.024, 0.020, bone); S.limb([0.31 * k, 0.99, 0], [0.31 * k, 0.78, -0.01], 0.012, 0.003, ink); });
+    });
+    S.part("seller.body", [0, 0, 0], function () {
+      S.tube([[0.16, 0.66, 0.60], [0.60, 0.50, 0.46], [1.22, 0.18, 0.17]], robe, N, { open: true }); S.tube([[1.22, 0.18, 0.17], [1.80, 0.33, 0.25, 0.03], [2.36, 0.52, 0.33, 0.07], [2.66, 0.38, 0.27, 0.03], [2.82, 0.14, 0.13, -0.04]], robe, N);
+      for (i = 0; i < N; i++) { var a = (i + 0.5) / N * 6.28318, b = (i + 1.5) / N * 6.28318, c = (a + b) / 2; m.face([[0.66 * Math.cos(a), 0.17, 0.60 * Math.sin(a)], [0.66 * Math.cos(b), 0.17, 0.60 * Math.sin(b)], [0.72 * Math.cos(c), i % 3 ? 0.0 : 0.07, 0.66 * Math.sin(c)]], tint(robe, i % 2 ? 0.8 : 0.95), { out: [0, 0.3, 0], thin: 0.5 }); }
+      [-0.30, -0.15, 0.15, 0.30].forEach(function (x) { flat([[x * 1.02 - 0.010, 0.62, -0.47 + 0.55 * x * x], [x * 1.02 + 0.010, 0.62, -0.47 + 0.55 * x * x], [x * 0.40 + 0.006, 1.22, -0.178 + 0.10 * Math.abs(x)], [x * 0.40 - 0.006, 1.22, -0.178 + 0.10 * Math.abs(x)]], pin, [0, 1, 9]); });
+      both(function (s, k) {
+        S.limb([0.44 * k, 2.52, 0.04], [0.56 * k, 1.98, -0.16], 0.115, 0.085, tint(robe, 1.1)); S.limb([0.56 * k, 2.02, -0.16], [0.27 * k, 1.66, -0.50], 0.085, 0.050, tint(robe, 1.1));
+        for (i = 0; i < 4; i++) m.face([[0.27 * k, 1.68 - 0.035 * i, -0.50], [0.27 * k, 1.655 - 0.035 * i, -0.50], [(0.07 + 0.02 * (i % 2)) * k, 1.70 - 0.045 * i, -0.735]], flesh, { thin: 0.2 });
+      });
+    });
+    S.part("seller.head", [0, 2.78, -0.02], function () {
+      S.tube([[2.70, 0.06, 0.06, -0.05], [2.84, 0.10, 0.11, -0.12], [3.04, 0.125, 0.135, -0.14], [3.20, 0.10, 0.11, -0.11]], bone, 8);
+      both(function (s, k) { flat([[0.022 * k, 3.035, -0.277], [0.085 * k, 3.065, -0.252], [0.080 * k, 3.095, -0.250], [0.022 * k, 3.055, -0.277]], ink, [0, 3, 9]); flat([[0, 3.05, -0.27], [0.026 * k, 2.95, -0.268], [0, 2.85, -0.44]], tint(bone, k > 0 ? 0.95 : 0.82), [-0.3 * k, 3, 0]); });
+      flat([[-0.045, 2.862, -0.235], [0.045, 2.870, -0.235], [0.045, 2.878, -0.236], [-0.045, 2.872, -0.236]], ink, [0, 3, 9]);
+      S.tube([[3.17, 0.27, 0.27, -0.09], [3.195, 0.27, 0.27, -0.09]], ink, N - 2); S.tube([[3.195, 0.155, 0.155, -0.09], [3.52, 0.14, 0.14, -0.03]], suit, N - 2, { open: true }); S.tube([[3.52, 0.14, 0.14, -0.03], [3.80, 0.165, 0.16, 0.10]], tint(suit, 0.9), N - 2, { open: true });
+    });
+    S.part("seller.glass", [0, 1.70, -0.62], function () {
+      var z = -0.62; [[1.24, 1.285], [2.115, 2.16]].forEach(function (y) { S.tube([[y[0], 0.21, 0.21, z], [y[1], 0.21, 0.21, z]], brown, N - 4); });
+      for (i = 0; i < 3; i++) { var a = i * 2.0944 + 0.52; S.limb([0.18 * Math.cos(a), 1.28, z + 0.18 * Math.sin(a)], [0.18 * Math.cos(a), 2.12, z + 0.18 * Math.sin(a)], 0.014, 0.014, brown); }
+      S.tube([[1.285, 0.145, 0.145, z], [1.46, 0.135, 0.135, z], [1.68, 0.022, 0.022, z]], sheet, N - 4, { thin: 0.9, glow: 0.12 }); S.tube([[1.72, 0.022, 0.022, z], [1.94, 0.135, 0.135, z], [2.115, 0.145, 0.145, z]], sheet, N - 4, { thin: 0.9, glow: 0.12 });
+      S.tube([[1.286, 0.152, 0.152, z], [1.40, 0.144, 0.144, z], [1.47, 0.03, 0.03, z]], sand, N - 4, { open: true });
+    });
+    S.part("zombie.body", [0, 0.82, 0.02], function () {
+      S.tube([[0.72, 0.225, 0.18, 0.05], [1.04, 0.235, 0.185, 0.04], [1.34, 0.285, 0.22, 0.01], [1.49, 0.13, 0.12, -0.10]], rag, few ? 7 : 9); for (i = 0; i < 6; i += few ? 2 : 1) { var a = i / 6 * 6.28318 + 0.3; m.face([[0.225 * Math.cos(a), 0.74, 0.05 + 0.18 * Math.sin(a)], [0.225 * Math.cos(a + 0.8), 0.74, 0.05 + 0.18 * Math.sin(a + 0.8)], [0.24 * Math.cos(a + 0.35), 0.62 - 0.05 * (i % 3), 0.05 + 0.20 * Math.sin(a + 0.35)]], tint(rag, i % 2 ? 0.75 : 0.95), { thin: 0.6 }); }
+      flat([[-0.03, 1.40, -0.205], [0.05, 1.40, -0.205], [0.10, 0.98, -0.175], [0.02, 0.94, -0.170]], tie, [0, 1, 9]); flat([[-0.20, 1.06, -0.115], [-0.08, 1.08, -0.170], [-0.09, 1.20, -0.185], [-0.21, 1.17, -0.130]], tint(rag, 1.35), [0, 1, 9]);
+      flat([[0.02, 1.02, 0.232], [0.18, 1.05, 0.190], [0.17, 1.22, 0.205], [0.01, 1.20, 0.245]], bone, [0, 1, -9]);
+    });
+    S.part("zombie.head", [0, 1.45, -0.12], function () {
+      S.tube([[1.36, 0.055, 0.06, -0.15], [1.44, 0.105, 0.12, -0.21], [1.60, 0.130, 0.145, -0.21], [1.73, 0.080, 0.09, -0.17]], flesh, few ? 7 : 8);
+      m.face([[-0.095, 1.560, -0.343], [-0.030, 1.548, -0.356], [-0.022, 1.600, -0.356], [-0.055, 1.632, -0.350], [-0.098, 1.612, -0.340]], ink, { out: [0, 1.6, 9] }); m.face([[0.030, 1.565, -0.356], [0.080, 1.572, -0.346], [0.082, 1.612, -0.344], [0.036, 1.610, -0.355]], ink, { out: [0, 1.6, 9] });
+      m.face([[-0.055, 1.470, -0.335], [0.045, 1.455, -0.338], [0.062, 1.495, -0.345], [-0.030, 1.505, -0.350]], ink, { out: [0, 1.5, 9] }); [-0.028, 0.012].forEach(function (x) { m.face([[x, 1.500, -0.353], [x + 0.022, 1.498, -0.353], [x + 0.011, 1.478, -0.352]], white, { out: [0, 1.5, 9], plain: true }); });
+      for (i = 0; i < 5; i++) { var a = i * 1.35 + 0.4; m.face([[0.06 * Math.cos(a), 1.72, -0.17 + 0.06 * Math.sin(a)], [0.06 * Math.cos(a + 0.5), 1.72, -0.17 + 0.06 * Math.sin(a + 0.5)], [0.15 * Math.cos(a + 0.4), 1.80 - 0.03 * (i % 2), -0.15 + 0.15 * Math.sin(a + 0.4)]], brown, { thin: 0.6 }); }
+    });
+    both(function (s, k) {
+      S.part("zombie.leg" + s, [0.11 * k, 0.80, 0.03], function () { S.limb([0.11 * k, 0.82, 0.03], [0.13 * k, k > 0 ? 0.22 : 0.30, 0.02], 0.095, 0.080, brown); S.limb([0.13 * k, 0.32, 0.02], [0.13 * k, 0.08, 0.01], 0.040, 0.034, flesh); S.slab(0.13 * k - 0.065, 0.13 * k + 0.065, 0, 0.10, -0.19, 0.08, ink); });
+      S.part("zombie.arm" + s, [0.28 * k, 1.36, -0.02], function () { S.limb([0.285 * k, 1.40, -0.02], [0.315 * k, 1.05, -0.02], 0.080, 0.066, rag); });
+      S.part("zombie.fore" + s, [0.315 * k, 1.06, -0.02], function () { S.limb([0.315 * k, 1.07, -0.02], [0.32 * k, 0.82, -0.02], 0.064, 0.060, tint(rag, 0.9)); S.limb([0.32 * k, 0.83, -0.02], [0.32 * k, 0.70, -0.02], 0.030, 0.034, flesh); for (i = -1; i < 2; i++) m.face([[0.32 * k + 0.022 * i - 0.012, 0.71, -0.02], [0.32 * k + 0.022 * i + 0.012, 0.71, -0.02], [0.32 * k + 0.036 * i, 0.55, -0.05]], flesh, { thin: 0.3 }); });
+    });
+    S.part("zombie.case", [-0.32, 0.72, -0.02], function () { S.slab(-0.37, -0.27, 0.36, 0.64, -0.24, 0.20, brown); S.slab(-0.335, -0.305, 0.64, 0.71, -0.07, 0.03, ink); m.face([[-0.32, 0.64, 0.02], [-0.30, 0.66, 0.18], [-0.26, 0.52, 0.34], [-0.29, 0.50, 0.20]], white, { thin: 0.7 }); });
+    S.part("caller.body", [0, 1.02, 0], function () {
+      S.tube([[0.46, 0.33, 0.27, 0.05], [1.00, 0.185, 0.155], [1.56, 0.265, 0.165], [1.71, 0.09, 0.09]], suit, few ? 7 : 9); flat([[-0.085, 1.67, -0.140], [0.085, 1.67, -0.140], [0.045, 1.42, -0.180], [0, 1.16, -0.182], [-0.045, 1.42, -0.180]], white, [0, 1, 9]); [1.28, 1.40, 1.52].forEach(function (y) { disc(0, y, -0.186, 0.012, 5, ink); });
+    });
+    S.part("caller.head", [0, 1.72, 0], function () {
+      S.limb([0, 1.68, 0], [0, 1.90, 0], 0.045, 0.030, ink); laid(function () { S.tube([[-0.10, 0.215, 0.215, 2.06], [0.09, 0.185, 0.185, 2.06]], ink, N); }); disc(0, 2.06, -0.093, 0.165, N, bone); disc(0, 2.06, -0.098, 0.050, 8, ink);
+      for (i = 0; i < 10; i++) { var a = i / 10 * 5.2 + 0.9; disc(0.112 * Math.cos(a), 2.06 + 0.112 * Math.sin(a), -0.098, 0.024, few ? 4 : 6, ink); }
+      both(function (s, k) { S.limb([0.10 * k, 2.22, 0], [0.13 * k, 2.36, 0], 0.018, 0.016, ink); aside(0.35 * k, function () { S.tube([[2.24, 0.105, 0.105], [2.30, 0.095, 0.095], [2.44, 0.050, 0.050]], ink, 8); }); });
+      S.slab(-0.35, 0.35, 2.36, 2.44, -0.045, 0.045, ink);
+    });
+    S.part("caller.cord", [-0.35, 2.24, 0], function () { for (i = 0; i < 9; i++) { var x = -0.35 + 0.02 * i, y = 2.24 - 0.115 * i, z = 0.05 + 0.012 * i, k = i % 2 ? 0.045 : -0.045; if (few) m.face([[x + k - 0.02, y, z], [x + k + 0.02, y, z], [x - k + 0.04, y - 0.115, z], [x - k, y - 0.115, z]], ink, { plain: true }); else S.limb([x + k, y, z], [x + 0.02 - k, y - 0.115, z + 0.01], 0.013, 0.013, ink); } });
+    both(function (s, k) {
+      S.part("caller.leg" + s, [0.09 * k, 1.02, 0], function () { S.limb([0.09 * k, 1.04, 0], [0.10 * k, 0.55, -0.01], 0.070, 0.050, ink); S.limb([0.10 * k, 0.56, -0.01], [0.10 * k, 0.08, 0], 0.050, 0.034, ink); m.face([[0.05 * k, 0.08, 0.07], [0.15 * k, 0.08, 0.07], [0.10 * k, 0.02, -0.33]], tint(suit, 0.8), { out: [0, -1, 0] }); });
+      S.part("caller.arm" + s, [0.25 * k, 1.54, 0], function () { S.limb([0.255 * k, 1.57, 0], [0.31 * k, 1.18, 0.02], 0.066, 0.048, suit); });
+      S.part("caller.fore" + s, [0.31 * k, 1.19, 0.02], function () { S.limb([0.31 * k, 1.20, 0.02], [0.32 * k, 0.86, 0], 0.048, 0.036, suit); S.limb([0.32 * k, 0.87, 0], [0.32 * k, 0.76, 0], 0.036, 0.034, white); for (i = -1; i < 2; i++) m.face([[0.32 * k + 0.02 * i - 0.011, 0.77, 0], [0.32 * k + 0.02 * i + 0.011, 0.77, 0], [0.32 * k + 0.03 * i, 0.60, -0.02]], white, { thin: 0.3 }); });
+    });
+    S.part("caller.ring", [0, 2.36, 0], function () { both(function (s, k) { [0.30, 0.46, 0.62].forEach(function (r) { for (i = -2; i < 2; i++) { var a = i * 0.30, b = (i + 1) * 0.30; m.face([[(0.36 + r * Math.cos(a)) * k, 2.36 + r * Math.sin(a), 0], [(0.36 + r * Math.cos(b)) * k, 2.36 + r * Math.sin(b), 0], [(0.36 + (r + 0.035) * Math.cos(b)) * k, 2.36 + (r + 0.035) * Math.sin(b), 0], [(0.36 + (r + 0.035) * Math.cos(a)) * k, 2.36 + (r + 0.035) * Math.sin(a), 0]], ink, { plain: true }); } }); }); });
+    tag(null, [m]);
+    return S.parts;
+  }
+  function beastPose(k_, P, q) {
+    var up = [0, 1, 0], X = [1, 0, 0], O = [0, 0, 1], t = q.t + q.hand * 3.1 + q.home[0], L = [], g = q.go, w = Math.sin(q.step * 6.28318), who = q.who, tall = Math.max(0.02, q.tall), wide = 0.3 + 0.7 * tall, y = q.y + q.soft, lie = q.lies, a = q.act, M, A, H, i;
+    function put(name, m) { L.push([P[who + "." + name], m]); }
+    function on(m, name, ax, r) { return k_.mMul(m, k_.mTurn(ax, r, P[who + "." + name].at)); }
+    function base(up_, tip) { var B = k_.mMul(k_.mPut(q.x, y + up_, q.z, wide * q.size, tall * q.size, wide * q.size), k_.mTurn(up, -q.turn, [0, 0, 0])); return tip ? k_.mMul(B, k_.mTurn(X, tip, [0, 0, 0])) : B; }
+    if (who === "shark") {
+      M = k_.mMul(base(0.12 + 0.05 * Math.sin(t * 1.3) + 0.36 * a, 0.30 * a), k_.mTurn(O, 0.10 * Math.sin(t * 0.9) - q.lean * 0.5, [0, 0, 0]));
+      put("body", M); put("jaw", on(M, "jaw", X, -0.10 - 0.62 * a)); put("tie", on(on(M, "tie", up, 0.16 * Math.sin(t * 2.3)), "tie", O, 0.05 * Math.sin(t * 3.1))); put("tail", on(M, "tail", up, (0.22 + 0.3 * a) * Math.sin(t * (3 + 9 * a) + q.step * 6)));
+    } else if (who === "quant") {
+      var ang = 0.09 + 0.60 * a, n = Math.floor(t * 0.9), tilt = (dice(n, 3, 5) - 0.5) * 0.9, way = q.hand;
+      M = base(1.13 * (Math.cos(ang) - 1), 0); H = k_.mMul(M, k_.mTurn(X, -0.16 * a, P["quant.body"].at));
+      put("body", H); A = on(on(H, "head", up, q.look), "head", O, tilt); put("head", A); put("tape", on(A, "tape", X, 0.12 * Math.sin(t * 2.7) + 0.35 * a));
+      put("legR", on(M, "legR", X, ang * way)); put("legL", on(M, "legL", X, -ang * way));
+      A = on(on(H, "armR", O, 0.12), "armR", X, 0.25 + 1.25 * q.aims); put("armR", A); put("foreR", on(A, "foreR", X, 1.35 - 1.25 * q.aims)); A = on(on(H, "armL", O, -0.12), "armL", X, 0.25 - 0.4 * a); put("armL", A); put("foreL", on(A, "foreL", X, 1.45));
+    } else if (who === "seller") {
+      M = k_.mMul(base(0.03 * Math.sin(t * 1.1), 0), k_.mTurn(O, 0.035 * Math.sin(t * 0.7) + 0.03 * w * g, [0, 0, 0]));
+      put("body", M); put("head", on(on(on(M, "head", up, q.look), "head", X, -0.10 + 0.05 * Math.sin(t * 0.6)), "head", O, 0.10 * Math.sin(t * 0.43))); put("glass", on(M, "glass", O, 0.05 * Math.sin(t * 0.9)));
+    } else if (who === "zombie") {
+      M = k_.mMul(base(0.20 * lie, -1.50 * lie), k_.mTurn(O, 0.10 * w * g, [0, 0, 0])); H = on(M, "body", X, -0.12 + 0.03 * Math.sin(t * 1.2));
+      put("body", H); put("head", on(on(on(H, "head", up, q.look * 0.6), "head", O, 0.34 * q.hand + 0.12 * Math.sin(t * 0.8)), "head", X, -0.20 * (1 - a) + 0.45 * lie));
+      put("legR", on(M, "legR", X, 0.42 * w * g)); put("legL", on(M, "legL", X, -0.42 * w * g + 0.05));
+      A = on(H, "armR", X, 0.80 + 0.12 * Math.sin(t * 1.9) + 0.9 * a * (1 - lie) + 2.2 * lie); put("armR", A); put("foreR", on(A, "foreR", X, (0.45 - 0.3 * a + 0.2 * Math.sin(t * 2.6)) * (1 - 0.8 * lie)));
+      A = on(H, "armL", X, 0.10 + 0.10 * w * g + 1.3 * a * q.empty * (1 - lie) + 3.2 * lie); put("armL", A); A = on(A, "foreL", X, 0.10); put("foreL", A); if (!q.empty) put("case", on(A, "case", X, -0.15 - 0.10 * w * g));
+    } else {
+      M = base(0.02 * Math.abs(w) * g, 0); H = on(M, "body", X, -0.10 * g - 0.10 * a); i = q.rings ? 0.09 * Math.sin(t * 70) : 0;
+      put("body", H); A = on(on(H, "head", up, q.look), "head", O, i); put("head", A); put("cord", on(A, "cord", X, 0.12 * Math.sin(t * 2.2) - 0.2 * g)); if (q.rings) put("ring", k_.mMul(A, k_.mPut(0, 0, 0, 1)));
+      put("legR", on(M, "legR", X, 0.52 * w * g)); put("legL", on(M, "legL", X, -0.52 * w * g));
+      A = on(H, "armR", X, 0.25 - 0.4 * w * g + 1.3 * a); put("armR", A); put("foreR", on(A, "foreR", X, 0.7 - 0.65 * a)); A = on(H, "armL", X, 0.15 + 0.4 * w * g); put("armL", A); put("foreL", on(A, "foreL", X, 0.5));
+    }
+    return L;
+  }
 
   var NAMED = 7, LEFT = 9.5, NEARER = 1.5, STANDS = /^(name|lamp|ship|road|balloon|farm|find|mine|studio|dam|canary|desk|side|point|island)$/;
   function gapTo(t, x, z) {
@@ -1405,6 +1913,91 @@
       if (cost < low) { low = cost; best = t; }
     });
     return best;
+  }
+
+  var PACKET = { w: 196, h: 276, top: 40, bits: 36, card: [164, 236], leak: { common: "#46566b", uncommon: "#a9c0cf", rare: "#8a6bea", rarest: "#e8a820" } };
+  var SHAPES = {
+    fence: [[[-1, 0], [-1, 0.7], [-0.8, 0.9], [-0.6, 0.7], [-0.6, 0]], [[-0.4, 0], [-0.4, 0.8], [-0.2, 1], [0, 0.8], [0, 0]], [[0.2, 0], [0.2, 0.7], [0.4, 0.9], [0.6, 0.7], [0.6, 0]]],
+    tents: [[[-1, 0], [-0.4, 1.3], [0.2, 0]], [[0, 0], [0.55, 1], [1.05, 0]]], stakes: [-0.8, -0.4, 0, 0.4, 0.8].map(function (x, i) { return [[x - 0.13, 0], [x - 0.13, 1 + i % 2 * 0.3], [x, 1.4 + i % 2 * 0.3], [x + 0.13, 1 + i % 2 * 0.3], [x + 0.13, 0]]; }),
+    ruin: [[[-1, 0], [-1, 1.5], [-0.7, 1.2], [-0.45, 1.35], [-0.2, 0.7], [0.1, 0.8], [0.35, 0.45], [0.6, 1.1], [1, 0.9], [1, 0]]], stones: [[[-0.9, 0], [-0.85, 1.2], [-0.5, 1.25], [-0.45, 0]], [[0.45, 0], [0.5, 1.25], [0.85, 1.2], [0.9, 0]], [[-1, 1.28], [-0.95, 1.55], [0.95, 1.55], [1, 1.28]]],
+    arches: [[[-1, 0], [-1, 1.4], [1, 1.4], [1, 0], [0.72, 0], [0.7, 0.7], [0.5, 0.95], [0.3, 0.7], [0.28, 0], [-0.28, 0], [-0.3, 0.7], [-0.5, 0.95], [-0.7, 0.7], [-0.72, 0]]],
+    keep: [[[-0.7, 0], [-0.7, 1.7], [-0.45, 1.7], [-0.45, 1.5], [-0.15, 1.5], [-0.15, 1.7], [0.15, 1.7], [0.15, 1.5], [0.45, 1.5], [0.45, 1.7], [0.7, 1.7], [0.7, 0]]],
+    turrets: [[[-1, 0], [-1, 1.4], [-0.8, 1.9], [-0.6, 1.4], [-0.6, 1], [-0.25, 1], [-0.25, 1.6], [0, 2], [0.25, 1.6], [0.25, 1], [0.6, 1], [0.6, 1.4], [0.8, 1.9], [1, 1.4], [1, 0]]],
+    fortress: [[[-1.2, 0], [-1.2, 1.3], [-1.05, 1.3], [-1.05, 1.15], [-0.9, 1.15], [-0.9, 1.3], [-0.7, 1.3], [-0.7, 0.9], [-0.4, 0.9], [-0.4, 1.9], [-0.2, 1.9], [-0.2, 1.7], [0.2, 1.7], [0.2, 1.9], [0.4, 1.9], [0.4, 0.9], [0.7, 0.9], [0.7, 1.3], [0.9, 1.3], [0.9, 1.15], [1.05, 1.15], [1.05, 1.3], [1.2, 1.3], [1.2, 0]]] };
+  function packet(c, s) {
+    var P = PACKET, w = P.w, h = P.h, y0 = -h / 2, tear = clamp(s.tear || 0, 0, 1), dir = s.dir < 0 ? -1 : 1, up = ease(s.up), out = clamp(s.out || 0, 0, 1), INK = "#23262b", BONE = "#efe7d6", rnd = seeded(41), i;
+    function X(u) { return dir * (u - 0.5) * w; }
+    function path(ps, open) { c.beginPath(); ps.forEach(function (p, k) { if (k) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); if (!open) c.closePath(); }
+    function hatch(x0, x1, ya, yb, gap, a) { c.save(); c.clip(); c.globalAlpha = a; c.strokeStyle = INK; c.lineWidth = 0.8; for (var k = x0 - (yb - ya); k < x1; k += gap * (0.8 + 0.4 * rnd())) { c.beginPath(); c.moveTo(k, yb); c.lineTo(k + (yb - ya), ya); c.stroke(); } c.restore(); }
+    function rag(u) { return y0 + P.top + 5 * Math.sin(u * 41) + 4 * dice(Math.round(u * 26), 7, 3) - 2; }
+    c.lineJoin = "round"; c.lineCap = "round";
+    if (tear > 0.02 && out < 1 || out > 0) leak(c, s, P, out);
+    if (out > 0) { c.save(); c.translate(0, 26 - 26 * ease(out)); back(c, s, P); c.restore(); }
+    c.save();
+    c.translate(0, (1 - up) * 420 + 4 * Math.sin((s.t || 0) * 1.7) * up + 560 * Math.pow(clamp(out - 0.35, 0, 1) / 0.65, 2));
+    c.rotate(0.03 * Math.sin((s.t || 0) * 1.1) * up);
+    var top = [], n = 26;
+    for (i = 0; i <= n; i++) { var u = i / n; top.push([X(u), u <= tear ? rag(u) : y0 + P.top]); }
+    var body = top.concat([[X(1), h / 2 - 3], [X(0.5), h / 2 + 1], [X(0), h / 2 - 2]]);
+    path(body); c.fillStyle = BONE; c.shadowColor = "rgba(0,0,0,0.45)"; c.shadowBlur = 22; c.shadowOffsetY = 10; c.fill(); c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    path(body); var g = c.createLinearGradient(-w / 2, 0, w / 2, h / 3); g.addColorStop(0, "rgba(120,92,50,0.05)"); g.addColorStop(0.7, "rgba(120,92,50,0.12)"); g.addColorStop(1, "rgba(74,56,32,0.34)"); c.fillStyle = g; c.fill();
+    path([[w / 2 - 40, y0 + P.top], [w / 2, y0 + P.top], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2, h / 2 - 30], [w / 2 - 54, h / 2 - 44]]); hatch(-w / 2, w / 2, y0, h / 2, 5, 0.34);
+    path(body); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
+    c.save(); c.globalAlpha = 0.5; c.lineWidth = 0.9; path([[-w / 2 + 9, y0 + P.top + 16], [w / 2 - 9, y0 + P.top + 16], [w / 2 - 9, h / 2 - 12], [-w / 2 + 9, h / 2 - 12]]); c.stroke(); c.restore();
+    var S = SHAPES[s.look] || SHAPES.fence, k = 46;
+    S.forEach(function (q) { path(q.map(function (p) { return [p[0] * k, 44 - p[1] * k]; })); c.fillStyle = "#d8cdb6"; c.fill(); hatch(-60, 60, -60, 46, 4, 0.4); path(q.map(function (p) { return [p[0] * k, 44 - p[1] * k]; })); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke(); });
+    c.beginPath(); c.moveTo(-66, 45); c.lineTo(66, 45); c.lineWidth = 1.4; c.stroke();
+    c.fillStyle = INK; c.textAlign = "center"; c.font = "600 26px Spectral, Georgia, serif"; c.fillText(s.name || "", 0, 80); c.font = "italic 400 13px Spectral, Georgia, serif"; c.globalAlpha = 0.75; c.fillText("one, drawn at random", 0, 100); c.globalAlpha = 1;
+    if (tear < 0.995) {
+      c.save(); c.translate(X(tear), y0 + P.top); c.rotate(-dir * 0.42 * tear); c.translate(-X(tear), -(y0 + P.top));
+      var strip = [[X(tear), y0 + P.top], [X(tear), y0 + (tear > 0 ? 4 : 0)], [X(1), y0], [X(1), y0 + P.top]];
+      path(strip); c.fillStyle = "#e4dac5"; c.fill(); c.save(); path(strip); c.clip(); c.globalAlpha = 0.45; c.lineWidth = 0.9;
+      for (i = 0; i <= 38; i++) { c.beginPath(); c.moveTo(X(i / 38), y0 + 5); c.lineTo(X(i / 38), y0 + P.top - 9); c.stroke(); }
+      c.restore(); path(strip); c.lineWidth = 2.2; c.stroke();
+      if (!tear) { c.setLineDash([5, 5]); c.globalAlpha = 0.6; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-w / 2 + 4, y0 + P.top); c.lineTo(w / 2 - 4, y0 + P.top); c.stroke(); c.setLineDash([]); }
+      c.restore();
+    }
+    seal(c, X(0.5), y0 + P.top + 1, tear);
+    c.restore();
+    (s.at || []).forEach(function (t0, k) {
+      var a = (s.t || 0) - t0;
+      if (t0 === null || a < 0 || a > 1.6) return;
+      var vx = (dice(k, 1, 9) - 0.5) * 150, vy = -60 - 130 * dice(k, 2, 9), x = X(k / P.bits) + vx * a, y = y0 + P.top + vy * a + 210 * a * a, r = 2 + 5 * dice(k, 3, 9), q = a * (3 + 5 * dice(k, 4, 9));
+      c.save(); c.globalAlpha = clamp(1.6 - a, 0, 1); c.translate(x, y); c.rotate(q); path([[-r, -r * 0.6], [r, -r * 0.3], [r * 0.5, r * 0.8]]); c.fillStyle = k % 3 ? BONE : "#d8cdb6"; c.fill(); c.lineWidth = 0.8; c.strokeStyle = INK; c.stroke(); c.restore();
+    });
+  }
+  function seal(c, x, y, tear) {
+    [-1, 1].forEach(function (q) {
+      c.save(); c.translate(x + q * 16 * ease(clamp((tear - 0.45) * 4, 0, 1)), y + 10 * ease(clamp((tear - 0.45) * 4, 0, 1))); c.rotate(q * 0.5 * ease(clamp((tear - 0.45) * 4, 0, 1)));
+      c.beginPath(); c.rect(q < 0 ? -30 : 0, -30, 30, 60); c.clip(); c.beginPath();
+      for (var i = 0; i <= 22; i++) { var a = i / 22 * 6.2832, r = 19 + 2.6 * Math.sin(a * 5 + 1) + 1.4 * Math.sin(a * 9); c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+      c.fillStyle = "#8d2a2c"; c.fill(); c.lineWidth = 1.8; c.strokeStyle = "#2a1214"; c.stroke(); c.beginPath(); c.arc(0, 0, 12.5, 0, 6.2832); c.lineWidth = 1.2; c.globalAlpha = 0.7; c.stroke(); c.globalAlpha = 1;
+      c.fillStyle = "#c65a54"; c.beginPath(); c.moveTo(-3, -8); c.lineTo(3, -8); c.lineTo(3, -2); c.lineTo(8, 6); c.lineTo(-8, 6); c.lineTo(-3, -2); c.closePath(); c.fill(); c.restore();
+    });
+  }
+  function leak(c, s, P, out) {
+    var col = P.leak[s.tier] || P.leak.common, a = Math.max(0.25 * clamp(s.tear, 0, 1), 0.75 * ease(out)) * (s.tier === "common" ? 0.75 : 1), y = out > 0 ? 0 : -P.h / 2 + 30, r = 120 + 90 * ease(out), g = c.createRadialGradient(0, y, 20, 0, y, r), i, k;
+    g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
+    c.save(); c.globalAlpha = a * (0.88 + 0.12 * Math.sin((s.t || 0) * 1.3)); c.fillStyle = g; c.fillRect(-240, y - 240, 480, 480); c.restore();
+    if (s.tier !== "rarest" || out < 0.3) return;
+    c.save(); c.strokeStyle = "#ffd873"; c.lineWidth = 1.5;
+    for (i = 0; i < 14; i++) {
+      var q = i / 14 * 6.2832 + 0.2 * Math.sin((s.t || 0) * 0.5 + i), x0 = Math.cos(q) * 88, z0 = Math.sin(q) * 124, l = 26 + 26 * dice(i, 5, 2);
+      c.globalAlpha = (out - 0.3) * (0.45 + 0.4 * Math.sin((s.t || 0) * 1.1 + i * 2.1)); c.beginPath(); c.moveTo(x0, z0);
+      for (k = 1; k <= 4; k++) c.lineTo(x0 + Math.cos(q) * l * k / 4 + 7 * (dice(i, k, 11) - 0.5), z0 + Math.sin(q) * l * k / 4 + 7 * (dice(k, i, 12) - 0.5));
+      c.stroke();
+    }
+    c.restore();
+  }
+  function back(c, s, P) {
+    var w = P.card[0], h = P.card[1], k = Math.cos(Math.PI * clamp(s.turn || 0, 0, 0.5)), i;
+    if (k < 0.02) return;
+    c.save(); c.scale(k, 1); c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.fillStyle = "#2c2f38"; c.shadowColor = "rgba(0,0,0,0.5)"; c.shadowBlur = 16; c.fill(); c.shadowColor = "transparent"; c.strokeStyle = "#efe7d6"; c.lineWidth = 2; c.strokeRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16);
+    c.save(); c.beginPath(); c.rect(-w / 2 + 9, -h / 2 + 9, w - 18, h - 18); c.clip(); c.globalAlpha = 0.5; c.lineWidth = 0.8;
+    for (i = 0; i < 18; i++) { c.beginPath(); c.arc(0, 8, 44 + i * 5, Math.PI * (1.08 + i * 0.012), Math.PI * (1.92 - i * 0.012)); c.stroke(); }
+    c.restore(); c.fillStyle = "#2c2f38"; c.beginPath(); c.arc(0, 26, 40, 0, 6.2832); c.fill();
+    c.beginPath(); c.moveTo(-9, -30); c.lineTo(-9, -4); c.bezierCurveTo(-12, 4, -34, 12, -34, 34); c.arc(0, 34, 34, Math.PI, 0, true); c.bezierCurveTo(34, 12, 12, 4, 9, -4); c.lineTo(9, -30); c.closePath(); c.fillStyle = "#3a3e4a"; c.fill(); c.lineWidth = 2; c.stroke();
+    c.fillStyle = "#efe7d6"; c.fillRect(-13, -38, 26, 8); c.font = "600 34px Spectral, Georgia, serif"; c.textAlign = "center"; c.fillText("?", 0, 47); c.restore();
   }
 
   var AVI_VS = "attribute vec3 a_pos; attribute vec4 a_nrm, a_col; uniform mat4 u_vp, u_m; varying vec3 v_n, v_w; varying vec4 v_c; varying float v_s; void main() { vec4 w = u_m * vec4(a_pos, 1.0); v_w = w.xyz; v_n = mat3(u_m[0].xyz, u_m[1].xyz, u_m[2].xyz) * a_nrm.xyz; v_c = a_col; v_s = max(a_nrm.w, 0.0); gl_Position = u_vp * w; }";
@@ -2522,7 +3115,8 @@
       W.parts.push(rest);
       upload("world", m); upload("mid", mid); upload("fine", fine); upload("blades", b);
       if (him.sewn) upload("him", him.mesh); else if (d.him && !him.asked) sew();
-      if (!W.buf.you) { var y_ = new Mesh(2048), c_ = new Mesh(2048); you.part = walker(y_); car.part = amphibian(c_); upload("you", y_); upload("car", c_); }
+      if (!W.buf.you) { var y_ = new Mesh(2048), c_ = new Mesh(2048); you.part = sewYou(y_, you.worn); car.part = hoverbike(c_); upload("you", y_); upload("car", c_); }
+      if (!W.buf.zoo) { var z_ = new Mesh(8192), Z_; tag("beast", [z_]); zoo.parts = deer(z_); Z_ = sewer(z_); Object.keys(BIRDS).forEach(function (k) { bird_(z_, Z_, k); }); whale(z_, Z_); Object.assign(zoo.parts, Z_.parts); upload("zoo", z_); }
       if (d.canary && !W.buf.bird) { var f_ = new Mesh(2048); tag("bare", [f_]); bird.part = songbird(f_); upload("bird", f_); }
       var gl = W.gl, R = new Float32Array(rays.length * 4), C = new Uint8Array(R.buffer);
       rays.forEach(function (q, i) { R[i * 4] = q[0][0]; R[i * 4 + 1] = q[0][1]; R[i * 4 + 2] = q[0][2]; C[i * 16 + 12] = q[1][0]; C[i * 16 + 13] = q[1][1]; C[i * 16 + 14] = q[1][2]; C[i * 16 + 15] = clamp(q[2], 0, 1) * 255; });
@@ -2858,9 +3452,9 @@
       else if (him.wet && !him.boat) { k = 1 + 0.10 * Math.sin(t * 2.6) + 0.12 * g; L.push([P.ring, mMul(kit.mPut(him.x, W.flood, him.z, k, 1, k), kit.mTurn(up, W.t * 0.4, [0, 0, 0]))]); }
       return L;
     }
-    var you = { turn: 0, v: 0, flow: 0, pace: 0, way: [0, -1], y: 0, soft: 0, air: false, up: 0, top: 0, hard: 0, down: 9, hang: 0, gait: 0, step: 0, out: 0, near: 1, lift: 0, open: 0, path: null, slip: [0, 0, 0], looked: -9, told: "" }, car = { x: 7, z: 49, y: 0, turn: 2.6, v: 0, on: false, open: 1, tip: 0, roll: 0, spin: 0, steer: 0, fall: 0, wet: false, went: 0 }, trail = [];
-    var SEA = 17, LANDED = 14, FAST = 1.7, LEDGE = 2.4;
-    W.you = you; W.car = car; W.look = look; W.stopped = stopped; W.yard = YARD; W.yourPose = yourPose; W.route = route; W.jump = jump; W.stand = posts;
+    var you = { turn: 0, v: 0, flow: 0, pace: 0, way: [0, -1], y: 0, soft: 0, air: false, up: 0, top: 0, hard: 0, down: 9, hang: 0, gait: 0, step: 0, out: 0, near: 1, lift: 0, open: 0, path: null, slip: [0, 0, 0], looked: -9, told: "", rest: 0, worn: null }, car = { x: 7, z: 49, y: 0, turn: 2.6, way: 2.6, v: 0, on: false, open: 1, tip: 0, roll: 0, spin: 0, steer: 0, fall: 0, pull: 0, wet: false, went: 0 }, trail = [];
+    var SEA = 17, LANDED = 14, FAST = 1.7, LEDGE = 2.4, HULL = 1.6;
+    W.you = you; W.car = car; W.look = look; W.stopped = stopped; W.yard = YARD; W.yourPose = yourPose; W.carPose = carPose; W.route = route; W.jump = jump; W.stand = posts;
     function angle(a) { a %= 2 * Math.PI; return a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a; }
     function posts() {
       if (W.posts && W.postsOf === W.things) return W.posts;
@@ -2881,7 +3475,7 @@
       var at = keepOut(x, z, gap, was), some = posts();
       W.fleet.forEach(function (f) { var b = f.b, dx = at.x - b.x, dz = at.z - b.z, k = Math.hypot(dx / (b.a * 0.72 + gap), dz / (b.c * 0.72 + gap)); if (k < 1) { at.x = b.x + dx / (k || 1); at.z = b.z + dz / (k || 1); } });
       if (him.sewn && W.d.him && him.fade > 0) some = some.concat([[him.x, him.z, 0.7]]);
-      if (!car.on && car.open > 0.5 && gap < 1) some = some.concat([[car.x, car.z, 1.35]]);
+      if (!car.on && car.open > 0.5 && gap < 1) some = some.concat([[car.x, car.z, 1.30]]);
       some.forEach(function (q) { var dx = at.x - q[0], dz = at.z - q[1], l = Math.hypot(dx, dz), r = q[2] + gap; if (l < r) { if (l < 1e-6) { dx = 0; dz = 1; l = 1; } at.x = q[0] + dx / l * r; at.z = q[1] + dz / l * r; } });
       if (!open(at.x, at.z, gap - 0.02)) return open(was.x, was.z, gap - 0.02) ? was : at;
       return at;
@@ -2968,20 +3562,35 @@
       you.gait += ((moving && you.v > 0.12 && !you.air ? 1 : 0) - you.gait) * (moving ? Math.min(1, dt * 12) : 1);
       if (!you.air) you.step = (you.step + got / strideOf(you.flow, LEGS.you)) % 1;
     }
+    function faced(x, z, dx, dz, h) {
+      var a = Math.sin(car.turn), b = Math.cos(car.turn), X = 0, Z = 0, i, f, r, u, v, l;
+      for (i = 0; i < 12; i++) {
+        f = 1.45 * Math.cos(i * Math.PI / 6); r = 0.55 * Math.sin(i * Math.PI / 6); u = a * f + b * r; v = a * r - b * f;
+        if ((u * dx + v * dz > 0.05 || (!dx && !dz)) && groundAt(x + u, z + v) - h > LEDGE) { l = Math.hypot(u, v); X += u / l; Z += v / l; }
+      }
+      l = Math.hypot(X, Z);
+      return l > 0.01 ? [X / l, Z / l] : null;
+    }
     function stride(dx, dz, far, gap) {
-      var c = W.cam, n = Math.max(1, Math.ceil(far / 0.4)), got = 0, i, was, at, h = groundAt(c.x, c.z), up;
+      var c = W.cam, n = Math.max(1, Math.ceil(far / 0.4)), s = far / n, got = 0, i, was, at, h = Math.max(groundAt(c.x, c.z), W.flood), up, mx, mz, q = faced(c.x, c.z, 0, 0, h), into;
+      if (q) { at = bump(c.x - q[0] * Math.min(0.3, far), c.z - q[1] * Math.min(0.3, far), gap, { x: c.x, z: c.z }); if (Math.max(groundAt(at.x, at.z), W.flood) - h < LEDGE) { c.x = at.x; c.z = at.z; } }
       for (i = 0; i < n; i++) {
-        was = { x: c.x, z: c.z };
-        at = bump(clamp(c.x + dx * far / n, -330, 330), clamp(c.z + dz * far / n, -330, 330), gap, was);
-        up = groundAt(at.x, at.z);
-        if (up - h > LEDGE) { at = was; up = h; }
+        was = { x: c.x, z: c.z }; mx = dx; mz = dz;
+        if ((q = faced(was.x + mx * s, was.z + mz * s, mx, mz, h))) {
+          into = mx * q[0] + mz * q[1];
+          if (into > 0) { mx -= into * q[0]; mz -= into * q[1]; }
+          if (faced(was.x + mx * s, was.z + mz * s, mx, mz, h)) break;
+        }
+        at = bump(clamp(c.x + mx * s, -330, 330), clamp(c.z + mz * s, -330, 330), gap, was); at = bump(at.x, at.z, gap, was);
+        up = Math.max(groundAt(at.x, at.z), W.flood);
+        if (up - h > LEDGE) break;
         h = up;
         got += Math.hypot(at.x - was.x, at.z - was.z);
         c.x = clamp(at.x, -330, 330); c.z = clamp(at.z, -330, 330);
       }
       return got;
     }
-    function uphill(dx, dz) { var c = W.cam; return (Math.max(groundAt(c.x + dx * 1.6, c.z + dz * 1.6), FLOOR) - Math.max(groundAt(c.x, c.z), FLOOR)) / 1.6; }
+    function uphill(dx, dz) { var c = W.cam; return (Math.max(groundAt(c.x + dx * 1.6, c.z + dz * 1.6), W.flood) - Math.max(groundAt(c.x, c.z), W.flood)) / 1.6; }
     function along(near) {
       var P = you.path, c = W.cam, q, left, i;
       while (P.pts.length > 1 && Math.hypot(P.pts[0].x - c.x, P.pts[0].z - c.z) < near) { P.pts.shift(); P.best = 1e9; }
@@ -2998,75 +3607,94 @@
       return { yaw: Math.atan2(q.x - c.x, -(q.z - c.z)), left: left };
     }
     function drive(dt, moving, fwd, side, turn) {
-      var c = W.cam, hurry = W.keys.shift ? FAST : 1, aim_ = null, q, d, dir, top, want, got;
+      var c = W.cam, hurry = W.keys.shift ? FAST : 1, aim_ = null, was = car.v, q, d, dir, top, want, got;
       if (you.path) { you.path.stuck += dt; q = along(Math.abs(car.v) * 0.25 + 1.5); if (!q) { car.v = 0; return; } aim_ = q.yaw; fwd = clamp(q.left / 16, 0.2, 1); hurry = 1.4; }
       else if (W.stick) { fwd = Math.min(1, Math.hypot(W.stick[0], W.stick[1])); side = 0; if (fwd > 0.12) aim_ = c.yaw + Math.atan2(W.stick[0], -W.stick[1]); else fwd = 0; }
       if (aim_ !== null) { d = angle(aim_ - car.turn); car.steer += (clamp(d * 1.6, -1, 1) - car.steer) * Math.min(1, dt * 8); car.turn += clamp(d * 2.6, -2.3, 2.3) * dt; fwd *= clamp(1.15 - Math.abs(d) / 1.8, 0.25, 1); }
       else { d = clamp(side + turn, -1, 1); car.steer += (d - car.steer) * Math.min(1, dt * 7); car.turn += car.steer * dt * 1.9 * clamp(Math.abs(car.v) / 6, 0, 1) * (car.v < 0 ? -1 : 1); }
+      car.way += clamp(angle(car.turn - car.way), -1.2, 1.2) * Math.min(1, dt * (you.path || Math.abs(car.v) < 4 ? 14 : 14 - 7.5 * clamp((Math.abs(car.v) - 4) / 14, 0, 1)));
       dir = car.v < 0 || (fwd < 0 && car.v < 0.5) ? -1 : 1;
-      var fx = Math.sin(car.turn), fz = -Math.cos(car.turn);
+      var fx = Math.sin(car.way), fz = -Math.cos(car.way);
       top = (car.wet ? SEA : LANDED) * hurry * clamp(1.10 - uphill(fx * dir, fz * dir) * 0.70, 0.10, 1);
       want = clamp(fwd, -1, 1) * top * (fwd < 0 ? 0.4 : 1);
-      car.v += (want - car.v) * Math.min(1, dt * (Math.abs(want) < Math.abs(car.v) ? 2.4 : 1.4));
+      car.v += (want - car.v) * Math.min(1, dt * (Math.abs(want) < Math.abs(car.v) ? 2.6 : 2.3));
       if (Math.abs(car.v) > top) car.v = Math.sign(car.v) * Math.max(top, Math.abs(car.v) - dt * 45);
       if (Math.abs(car.v) < 0.05 && !fwd) car.v = 0;
       if (!moving && !fwd) car.v = 0;
-      got = car.v ? stride(fx * Math.sign(car.v), fz * Math.sign(car.v), Math.abs(car.v) * dt, 1.5) : 0;
+      got = car.v ? stride(fx * Math.sign(car.v), fz * Math.sign(car.v), Math.abs(car.v) * dt, HULL) : 0;
       if (car.v && dt && got < Math.abs(car.v) * dt * 0.6) car.v *= Math.max(0, 1 - dt * 7);
-      car.x = c.x; car.z = c.z; car.spin += car.v * dt / WHEEL.r; car.went += got;
+      if (dt) car.pull += (clamp((car.v - was) / dt, -30, 30) - car.pull) * (moving ? Math.min(1, dt * 7) : 1);
+      car.x = c.x; car.z = c.z; car.spin += (3 + Math.abs(car.v) * 0.9) * dt; car.went += got;
       sit(dt, moving);
-      c.y = car.y + 2.0;
+      c.y = car.y + 1.9;
       if (!W.drag && W.t - you.looked > 1.4 && Math.abs(car.v) > 1) { c.yaw += angle(car.turn - c.yaw) * Math.min(1, dt * 2.1); c.pitch += (-0.05 - c.pitch) * Math.min(1, dt * 0.8); }
       if (moving) churn();
     }
     function sit(dt, moving) {
-      var a = Math.sin(car.turn), b = Math.cos(car.turn), l = WHEEL.z[1], w = WHEEL.x, k = moving ? Math.min(1, dt * 9) : 1;
-      function under(f, r) { return Math.max(groundAt(car.x + a * f + b * r, car.z - b * f + a * r), DRAFT + W.flood); }
-      var fr = under(l, w), fl = under(l, -w), br = under(-l, w), bl = under(-l, -w), mid = under(0, 0), y = Math.max((fr + fl + br + bl) / 4, mid);
-      car.wet = y < W.flood - 0.25;
-      var to = car.y + (y + (car.wet && moving ? 0.05 * Math.sin(W.t * 1.5) : 0) - car.y) * k;
-      if (to < car.y && moving) { car.fall = Math.min(26, car.fall + 20 * dt); to = Math.max(to, car.y - car.fall * dt); car.fall = Math.min(car.fall, (car.y - to) / (dt || 1) + 2); } else car.fall = 0;
-      car.y = to;
-      if (car.y < mid - 0.5) car.y = mid - 0.5;
-      car.tip += (Math.atan2((fr + fl - br - bl) / 2, 2 * l) + (car.wet ? clamp(car.v, 0, 20) * 0.006 + (moving ? 0.02 * Math.sin(W.t * 1.1) : 0) : 0) - car.tip) * k;
-      car.roll += (Math.atan2((fr + br - fl - bl) / 2, 2 * w) - car.steer * clamp(car.v / 20, -0.2, 1) * 0.10 + (car.wet && moving ? 0.025 * Math.sin(W.t * 0.9 + 1) : 0) - car.roll) * k;
+      var a = Math.sin(car.turn), b = Math.cos(car.turn), l = 1.05, w = 0.42, k = moving ? Math.min(1, dt * 9) : 1;
+      function under(f, r) { return Math.max(groundAt(car.x + a * f + b * r, car.z - b * f + a * r), W.flood); }
+      var fr = under(l, w), fl = under(l, -w), br = under(-l, w), bl = under(-l, -w), mid = under(0, 0), nose = under(l + LIFT.r + Math.max(0, car.v) * 0.10, 0), tail = under(-l - LIFT.r, 0), y = Math.max((fr + fl + br + bl) / 4, mid, Math.max(br, bl, tail - mid > LEDGE ? mid : tail, fr, fl, nose - mid > LEDGE ? mid : nose) - 0.40);
+      car.wet = mid < W.flood + 0.02;
+      if (!car.on) { car.pull = 0; car.way = car.turn; if (moving) car.spin += dt * 1.5; }
+      var to = car.y + (y - car.y) * k;
+      if (to < car.y && moving) { car.fall = Math.min(26, car.fall + 17 * dt); to = Math.max(to, car.y - car.fall * dt); car.fall = Math.min(car.fall, (car.y - to) / (dt || 1) + 2); } else car.fall = 0;
+      car.y = Math.max(to, mid - 0.35);
+      car.tip += (Math.atan2((fr + fl - br - bl) / 2, 2 * l) + (moving && car.on ? clamp(car.pull * 0.011, -0.17, 0.17) + 0.003 * clamp(car.v, 0, 24) : 0) - car.tip) * k;
+      car.roll += (Math.atan2((fr + br - fl - bl) / 2, 2 * w) * 0.7 - (moving && car.on ? car.steer * clamp(car.v / 14, -0.25, 1) * 0.42 : 0) - car.roll) * k;
     }
     function churn() {
       if (Math.abs(car.v) < 3) { car.went = 0; return; }
       while (car.went > 0.8) {
         car.went -= 0.8;
         [-1, 1].forEach(function (k) {
-          var a = Math.sin(car.turn), b = Math.cos(car.turn), r = (car.wet ? 0.85 : 0.95) * k, f = car.wet ? -1.9 : -1.5;
-          trail.push({ x: car.x + a * f + b * r, z: car.z - b * f + a * r, y: car.wet ? W.flood + 0.05 : car.y, wet: car.wet, side: k, turn: car.turn, at: W.t, seed: dice(trail.length, Math.round(W.t * 60), 7) });
+          var a = Math.sin(car.turn), b = Math.cos(car.turn), n = trail.length, seed = dice(n, Math.round(W.t * 60), 7), r = (car.wet ? 0.42 : 0.50) * k, f = car.wet ? -1.0 : 0.3 - 1.3 * seed, x = car.x + a * f + b * r, z = car.z - b * f + a * r;
+          trail.push({ x: x, z: z, y: car.wet ? W.flood + 0.05 : Math.max(groundAt(x, z), W.flood), wet: car.wet, side: k, turn: car.turn, at: W.t, seed: seed, tuft: !car.wet && dice(n, Math.round(W.t * 60), 9) < 0.42 });
         });
       }
       if (trail.length > 72) trail.splice(0, trail.length - 72);
     }
     function strewn() {
-      var m = you.scraps || (you.scraps = new Mesh(2048)), white = rgb("#e9ece6"), sand = rgb("#cfc4a8");
+      var m = you.scraps || (you.scraps = new Mesh(2048)), white = rgb("#e9ece6"), sand = rgb("#cfc4a8"), grass = [rgb("#7f8263"), rgb("#94957a")];
       m.n = 0;
-      trail = trail.filter(function (q) { return W.t - q.at < (q.wet ? 1.9 : 0.9) && W.t >= q.at; });
+      trail = trail.filter(function (q) { return W.t - q.at < (q.wet ? 1.7 : 0.9) && W.t >= q.at; });
       trail.forEach(function (q) {
-        var a = Math.sin(q.turn), b = Math.cos(q.turn), k = (W.t - q.at) / (q.wet ? 1.9 : 0.9), r = q.side * k * (q.wet ? 2.0 : 0.6), x = q.x + b * r, z = q.z + a * r, i;
-        if (q.wet) { var l = 0.31, w = 0.13 * (1 - k) + 0.02, s2 = q.side * 0.16; m.face([[-w, -l], [w, -l], [w, l], [-w, l]].map(function (p) { var u = p[0] - p[1] * s2 * 0.5, v = p[1]; return [x + a * v + b * u, 0.05, z - b * v + a * u]; }), white, { out: [x, -1, z] }); }
-        else {
-          var h = 0.20 * (1 - k) * (0.7 + 0.7 * q.seed), y = q.y + 0.15 + k * (0.5 + 0.7 * q.seed), P = [[h, 0], [-h * 0.6, h * 0.8], [-h * 0.6, -h * 0.8]].map(function (p) { return [x + p[0], y - h * 0.5, z + p[1]]; });
-          for (i = 0; i < 3; i++) m.face([P[i], P[(i + 1) % 3], [x, y + h, z]], sand, { out: [x, y, z], thin: 0.5 });
-        }
+        var a = Math.sin(q.turn), b = Math.cos(q.turn), k = (W.t - q.at) / (q.wet ? 1.7 : 0.9), r = q.side * k * (q.wet ? 1.7 : 0.8), x = q.x + b * r, z = q.z + a * r, i;
+        function puff(h, y, col) { var P = [[h, 0], [-h * 0.6, h * 0.8], [-h * 0.6, -h * 0.8]].map(function (p) { return [x + p[0], y - h * 0.5, z + p[1]]; }); for (i = 0; i < 3; i++) m.face([P[i], P[(i + 1) % 3], [x, y + h, z]], col, { out: [x, y, z], thin: 0.5 }); }
+        if (q.wet) {
+          var l = 0.36, w = 0.10 * (1 - k) + 0.02, s2 = q.side * 0.10;
+          m.face([[-w, -l], [w, -l], [w, l], [-w, l]].map(function (p) { var u = p[0] - p[1] * s2 * 0.5, v = p[1]; return [x + a * v + b * u, q.y, z - b * v + a * u]; }), white, { out: [x, -1, z] });
+          if (q.seed < 0.5 && k < 0.42) puff(0.10 * (1 - k * 2.2) * (0.7 + q.seed), q.y + 0.1 + 2.6 * k * (0.44 - k) * 4 * (0.5 + q.seed), white);
+        } else if (q.tuft) {
+          var flat = 1 - ease(k * 1.15), h = 0.34 * (0.7 + 0.5 * q.seed) * Math.min(1, (1 - k) * 6), X = b * q.side, Z = a * q.side;
+          [-0.10, 0, 0.11].forEach(function (o, i) { var u = q.x + a * o + X * 0.30, v = q.z - b * o + Z * 0.30, reach = h * (0.25 + 0.75 * flat) * (0.8 + 0.2 * i), up = h * (1 - 0.78 * flat); m.face([[u - a * 0.022, q.y - 0.02, v + b * 0.022], [u + a * 0.022, q.y - 0.02, v - b * 0.022], [u + X * reach, q.y + up, v + Z * reach]], grass[i % 2], { thin: 0.6 }); });
+        } else puff(0.17 * (1 - k) * (0.7 + 0.7 * q.seed), q.y + 0.12 + k * (0.35 + 0.5 * q.seed), sand);
       });
       return m;
+    }
+    function pools(common, only) {
+      if (!you.part || car.open < 0.6 || W.rise < 0.98 || Math.hypot(car.x - W.view.x, car.z - W.view.z) > 140) return;
+      var gl = W.gl, F = new Float32Array(LIFT.z.length * 36 * 4), C = new Uint8Array(F.buffer), n = 0, col = mix([126, 114, 172], [206, 198, 240], W.night), much = 0.34 + 0.22 * W.night;
+      LIFT.z.forEach(function (z) {
+        var x = car.x - Math.sin(car.turn) * z, w = car.z + Math.cos(car.turn) * z, y = Math.max(groundAt(x, w), W.flood) + 0.07;
+        for (var k = 0; k < 12; k++) [null, k, k + 1].forEach(function (i) { var a = i / 12 * 6.2832; F.set([x + (i === null ? 0 : Math.cos(a) * 0.95), y, w + (i === null ? 0 : Math.sin(a) * 0.95)], n * 4); C.set([col[0], col[1], col[2], i === null ? much * 255 : 0], n * 16 + 12); n++; });
+      });
+      common(W.prog.rays);
+      fill("pools", F, n);
+      only(2);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, n);
     }
     function board(on) {
       var c = W.cam, was = [c.x, c.y, c.z], at;
       if (W.fly || W.go || on === car.on) return;
       you.path = null;
       if (on) {
-        if (Math.hypot(car.x - c.x, car.z - c.z) > 5) { at = clear(c.x, c.z, 1.6); car.x = at.x; car.z = at.z; car.turn = c.yaw; car.open = moves() ? 0 : 1; }
+        if (Math.hypot(car.x - c.x, car.z - c.z) > 5) { at = clear(c.x, c.z, HULL + 0.1); car.x = at.x; car.z = at.z; car.turn = c.yaw; car.open = moves() ? 0 : 1; }
         you.pace = you.v = you.flow = you.gait = 0; you.air = false;
-        car.on = true; car.v = 0; car.steer = 0; c.x = car.x; c.z = car.z; sit(0, false); c.y = car.y + 2.0;
+        car.on = true; car.v = car.pull = 0; car.steer = 0; car.way = car.turn; c.x = car.x; c.z = car.z; sit(0, false); c.y = car.y + 1.9;
       } else {
         car.on = false; car.v = 0;
-        at = bump(car.x - Math.cos(car.turn) * 2.1, car.z - Math.sin(car.turn) * 2.1, 0.5, { x: c.x, z: c.z });
+        at = bump(car.x - Math.cos(car.turn) * 1.9, car.z - Math.sin(car.turn) * 1.9, 0.5, { x: c.x, z: c.z });
         c.x = at.x; c.z = at.z; c.y = groundAt(c.x, c.z) + EYE; you.y = c.y - EYE; you.turn = car.turn; you.air = false; you.pace = you.soft = 0;
       }
       if (moves()) you.slip = [was[0] - c.x, was[1] - c.y, was[2] - c.z];
@@ -3093,8 +3721,9 @@
       you.slip = you.slip.map(function (v) { return m ? v * Math.max(0, 1 - dt * 5) : 0; });
       you.out = m ? clamp(out ? 1 : 0, you.out - dt * 3.5, you.out + dt * 2.2) : out ? 1 : 0;
       V.x = c.x + you.slip[0]; V.y = c.y + you.slip[1]; V.z = c.z + you.slip[2]; V.yaw = c.yaw; V.pitch = c.pitch;
+      if (car.on && !W.fly && !(W.go && W.go.far > 3)) { k = 0.9 * (1 - ease(you.out)); V.x -= Math.sin(c.yaw) * k; V.z += Math.cos(c.yaw) * k; V.y = Math.max(V.y - 0.17 * k, groundAt(V.x, V.z) + 0.45, W.flood + 0.4); }
       if (you.out < 0.001) return;
-      var e = ease(you.out), far = (car.on ? 8.6 : 5.0) * (W.w < W.hh ? 1.15 : 1), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), side = car.on ? 0 : 0.75, head = [V.x, V.y - 0.05, V.z], best = null, p, d;
+      var e = ease(you.out), far = (car.on ? 7.2 : 5.0) * (W.w < W.hh ? 1.15 : 1), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), side = car.on ? 0 : 0.75, head = [V.x, V.y - 0.05, V.z], best = null, p, d;
       function from(up) { p = clamp(clamp(c.pitch - (car.on ? 0.14 : 0.11), -1.25, 0.55) - up, -1.45, 0.55); return [-sy * Math.cos(p) * far + cy * side, -Math.sin(p) * far + (car.on ? 0.9 : 0.45), cy * Math.cos(p) * far + sy * side]; }
       function clear_(up) { return freely(head, from(up).map(function (v) { return v * 1.35; })); }
       k = clear_(0);
@@ -3111,31 +3740,95 @@
       V.y = Math.max(V.y, groundAt(V.x, V.z) + 0.45, W.flood + 0.4);
       V.pitch = c.pitch + (p - c.pitch) * e * Math.min(1, you.near * 3);
     }
-    function yourPose(t) {
-      var P = you.part, c = W.cam, up = [0, 1, 0], X = [1, 0, 0], g = you.gait, h = you.hang, k = ease(you.open), L = [], base, ride = car.on, K = LEGS.you, tall = K.thigh + K.shin, G = gait(you.flow, you.step, K), run = G.run * g;
-      var hip = ride ? tall : tall + (G.hip - tall) * g * (1 - h) - dip(you), swing = clamp((G.feet[0].f - G.feet[1].f) / 0.8, -1.2, 1.2) * g * (1 - h);
+    function idle_(dt, moving) { var on = !W.fly && !W.go && !car.on && !you.air && you.pace < 0.05 && you.gait < 0.1; you.rest = moving ? on ? Math.min(1, you.rest + dt * 1.5) : Math.max(-0.7, Math.min(you.rest, 1) - dt * 5) : on ? 1 : 0; }
+    function hands_(t, me, ride) {
+      var r = me.part.phone && !ride ? ease(me.rest || 0) * (1 - me.hang) : 0, a = (t * 0.071 + 0.46) % 1, b = (t * 0.047 + 0.10) % 1, read = r * ease(Math.min(a, 0.42 - a) * 14), sip = r * ease(Math.min(b, 0.10 - b) * 40);
+      return { rest: r, read: read, sip: sip, R: [0.42 * read, 1.55 * read, 0.55 * read], L: [0.24 * r + 0.10 * sip, 1.22 * r + 0.62 * sip, 0.34 * r + 0.20 * sip] };
+    }
+    function worse() { var q = W.health; return !!q && isNum(q.now) && isNum(q.most) && q.most > 0 && q.now < q.most * 0.34; }
+    function dress(q) {
+      q = worn(q);
+      if (you.worn && JSON.stringify(you.worn) === JSON.stringify(q)) return q;
+      you.worn = q;
+      if (W.gl && !W.lost && W.buf.you) { var m = new Mesh(2048); you.part = sewYou(m, q); upload("you", m); W.gl.bindBuffer(W.gl.ARRAY_BUFFER, null); }
+      wake();
+      return q;
+    }
+    function likeness(cv, q, who, turn) {
+      var m = new Mesh(2048), me = { part: sewYou(m, q, who), gait: 0, hang: 0, open: 1, flow: 0, step: 0, y: 0, soft: 0, hard: 0, down: 9, turn: 0, rest: 1 }, ctx = cv.getContext("2d"), img;
+      if (!ctx) return;
+      img = ctx.createImageData(cv.width, cv.height);
+      portrait(img.data, cv.width, cv.height, m, yourPose(37.5, me, { x: 0, z: 0, yaw: 0, pitch: 0 }), turn || 0);
+      ctx.putImageData(img, 0, 0);
+    }
+    function wardrobe(kept, first) {
+      var box = h("div", { class: "vz-wear" });
+      function pick(q, e) { if (e && e.detail && W.stage) W.stage.focus({ preventScroll: true }); q = dress(q); draw(); kept(q); }
+      function but(q, key, v) { q = worn(q); q[key] = v; return q; }
+      function draw() {
+        var q = worn(you.worn), at = box.contains(document.activeElement) ? document.activeElement.getAttribute("data-wear") : null, tones = q[q.who];
+        function button(x, words) { return h("button", { type: "button", "data-wear": x[0], "aria-pressed": !first && q.who === x[0] ? "true" : "false", on: { click: function (e) { pick(but(q, "who", x[0]), e); } } }, words); }
+        box.replaceChildren.apply(box, [h("div", { class: "vz-figs", role: "group", "aria-label": "What you wear" }, WEAR.slice(0, first ? 2 : 3).map(function (x, i) {
+          var cv = h("canvas", { width: 210, height: 330, "aria-hidden": "true" });
+          likeness(cv, q, x[0], i === 1 ? -0.38 : 0.38);
+          return button(x, [cv, h("span", null, x[1])]);
+        }))].concat(first ? [button(WEAR[2], WEAR[2][1] + ", as before")] : !tones ? [] : [["Skin", SKINS, 0], ["Hair", HAIRS, 1]].map(function (r) {
+          return h("div", { class: "vz-tones", role: "group", "aria-label": r[0] }, h("span", null, r[0]), r[1].map(function (c, i) {
+            var b = h("button", { type: "button", "data-wear": r[0] + i, "aria-label": r[0] + ": " + c[0], title: c[0], "aria-pressed": tones[r[2]] === i ? "true" : "false", on: { click: function (e) { var t = tones.slice(); t[r[2]] = i; pick(but(q, q.who, t), e); } } });
+            b.style.background = c[1];
+            return b;
+          }));
+        })));
+        at = at && box.querySelector('[data-wear="' + at + '"]');
+        if (at) at.focus();
+      }
+      draw();
+      return box;
+    }
+    function yourPose(t, me, c) {
+      me = me || you; c = c || W.cam;
+      var P = me.part, up = [0, 1, 0], X = [1, 0, 0], g = me.gait, h = me.hang, k = ease(me.open), L = [], base, ride = me === you && car.on, K = LEGS.you, tall = K.thigh + K.shin, G = gait(me.flow, me.step, K), run = G.run * g;
+      var hip = ride ? tall : tall + (G.hip - tall) * g * (1 - h) - dip(me), swing = clamp((G.feet[0].f - G.feet[1].f) / 0.8, -1.2, 1.2) * g * (1 - h), H = hands_(t, me, ride), low = me === you && worse();
       function put(name, m) { L.push([P[name], mMul(base, m)]); }
       function bend(a, name) { return kit.mTurn(X, a, P[name].at); }
-      if (ride) base = mMul(carBase(), kit.mPut(0, -0.02, 0.36, 1)); else base = mMul(kit.mPut(c.x, you.y + you.soft + hip - tall, c.z, 0.45 + 0.55 * k, k, 0.45 + 0.55 * k), kit.mTurn(up, -you.turn, [0, 0, 0]));
-      var lean = bend((ride ? -0.04 : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(you)) - 0.012 * Math.sin(t * 1.6), "coat");
+      var B_ = ride ? astride() : null;
+      if (ride) base = mMul(carBase(), kit.mPut(0, LIFT.seat[0] - 0.84, LIFT.seat[1], 1)); else base = mMul(kit.mPut(c.x, me.y + me.soft + hip - tall, c.z, 0.45 + 0.55 * k, k, 0.45 + 0.55 * k), kit.mTurn(up, -me.turn, [0, 0, 0]));
+      var tip = (ride ? B_.lean : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(me)) - 0.012 * Math.sin(t * 1.6), lean = bend(tip, "coat"), head;
       [["R", 1], ["L", -1]].forEach(function (q, i) {
-        var s = q[0], F = G.feet[i], hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h, hip - F.y * g * (1 - h) - hung[1] * h, K), thigh = bend(ride ? 1.38 : b.hip, "thigh" + s), arm = mMul(lean, bend(ride ? 0.95 : -q[1] * swing * (0.42 + 0.45 * run) + 0.05 + 0.75 * h, "arm" + s));
-        put("thigh" + s, thigh); put("shin" + s, mMul(thigh, bend(ride ? -1.22 : -b.knee, "shin" + s)));
-        put("arm" + s, arm); put("fore" + s, mMul(arm, bend(ride ? 0.55 : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h, "fore" + s)));
+        var s = q[0], F = G.feet[i], hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h, hip - F.y * g * (1 - h) - hung[1] * h, K), thigh = ride ? mMul(kit.mTurn([0, 0, 1], q[1] * 0.21, P["thigh" + s].at), bend(1.22, "thigh" + s)) : bend(b.hip, "thigh" + s), a = (ride ? B_[s][0] : -q[1] * swing * (0.42 + 0.45 * run) + 0.05 + 0.75 * h) + H[s][0], e = (ride ? B_[s][1] : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h) + H[s][1], arm = mMul(lean, bend(a, "arm" + s)), fore = mMul(arm, bend(e, "fore" + s));
+        if (H[s][2]) fore = mMul(arm, mMul(kit.mTurn(up, q[1] * H[s][2], P["fore" + s].at), bend(e, "fore" + s)));
+        put("thigh" + s, thigh); put("shin" + s, mMul(thigh, bend(ride ? -1.55 : -b.knee, "shin" + s)));
+        put("arm" + s, arm); put("fore" + s, fore);
+        if (!i && P.phone && !ride) put("phone", mMul(fore, bend(-1.57 + 0.67 * H.read, "phone")));
+        if (i && P.cup && H.rest > 0.02) put("cup", mMul(fore, mMul(bend(0.55 * H.sip - tip - a - e, "cup"), kit.mPut(P.cup.at[0] * (1 - H.rest), P.cup.at[1] * (1 - H.rest), P.cup.at[2] * (1 - H.rest), H.rest))));
       });
       put("coat", lean);
-      put("head", mMul(lean, mMul(kit.mTurn(up, -clamp(angle(c.yaw - (ride ? car.turn : you.turn)), -1.1, 1.1) * 0.75, P.head.at), kit.mTurn(X, clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run, P.head.at))));
-      put("pack", lean); put("tree", mMul(lean, mMul(kit.mTurn(X, 0.05 * Math.sin(t * 1.9) + (0.05 + 0.08 * run) * g * Math.sin(you.step * 12.566 + 1) - (ride ? 0.012 * car.v : 0), P.tree.at), kit.mTurn([0, 0, 1], 0.05 * Math.sin(t * 1.3 + 2), P.tree.at))));
-      if (!ride && !you.air && you.y < W.flood - 0.1) L.push([P.ring, kit.mPut(c.x, W.flood + 0.05, c.z, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g, 1, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g)]);
+      put("head", head = mMul(lean, mMul(kit.mTurn(up, -clamp(angle(c.yaw - (ride ? car.turn : me.turn)), -1.1, 1.1) * 0.75 * (1 - H.read) - 0.16 * H.read, P.head.at), kit.mTurn(X, (ride ? -B_.lean * 0.85 : 0) + (clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run) * (1 - H.read) - (me === you ? 0.40 : 0.06) * H.read + 0.22 * H.sip, P.head.at))));
+      put("pack", lean); if (P.tree) put("tree", mMul(lean, mMul(kit.mTurn(X, 0.05 * Math.sin(t * 1.9) + (0.05 + 0.08 * run) * g * Math.sin(me.step * 12.566 + 1) - (ride ? 0.012 * car.v : 0), P.tree.at), kit.mTurn([0, 0, 1], 0.05 * Math.sin(t * 1.3 + 2), P.tree.at))));
+      if (P.neat) put(low ? "loose" : "neat", lean);
+      if (P.mess && low) put("mess", head);
+      if (me === you && !ride && !you.air && you.y < W.flood - 0.1) L.push([P.ring, kit.mPut(c.x, W.flood + 0.05, c.z, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g, 1, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g)]);
       return L;
     }
+    function forked() { return -0.22 * car.steer; }
+    function astride() {
+      var lean = -0.40 - 0.16 * clamp(Math.abs(car.v) / 9, 0, 1) - clamp(car.pull * 0.004, -0.06, 0.06), y = LIFT.seat[0] + 0.45 * Math.cos(lean), z = LIFT.seat[1] + 0.45 * Math.sin(lean), t = forked(), out = { lean: lean };
+      [["R", 1], ["L", -1]].forEach(function (q) {
+        var bx = LIFT.bar[0] * q[1], bz = LIFT.bar[2] - LIFT.steer[2], gz = LIFT.steer[2] - Math.sin(t) * bx + Math.cos(t) * bz, f = z - gz, d = y - LIFT.bar[1], A = 0.262, B = 0.315, l = clamp(Math.hypot(f, d), 0.12, A + B - 0.002), arm = Math.atan2(f, d) - Math.acos(clamp((A * A + l * l - B * B) / (2 * A * l), -1, 1));
+        out[q[0]] = [arm - lean, Math.PI - Math.acos(clamp((A * A + B * B - l * l) / (2 * A * B), -1, 1)) - 0.17];
+      });
+      return out;
+    }
     function carBase() {
-      var k = ease(car.open), wide = 0.25 + 0.75 * k;
-      return mMul(kit.mPut(car.x, car.y, car.z, wide, k, wide), mMul(kit.mTurn([0, 1, 0], -car.turn, [0, 0, 0]), mMul(kit.mTurn([1, 0, 0], car.tip, [0, 0.4, 0]), kit.mTurn([0, 0, 1], car.roll, [0, 0.4, 0]))));
+      var k = ease(car.open), wide = 0.25 + 0.75 * k, bob = moves() ? 0.055 * (1 - 0.8 * Math.min(1, Math.abs(car.v) / 8)) : 0;
+      return mMul(kit.mPut(car.x, car.y + bob * Math.sin(W.t * 1.9), car.z, wide, k, wide), mMul(kit.mTurn([0, 1, 0], -car.turn, [0, 0, 0]), mMul(kit.mTurn([1, 0, 0], car.tip + bob * 0.25 * Math.sin(W.t * 1.3), [0, LIFT.y, 0]), kit.mTurn([0, 0, 1], car.roll + bob * 0.5 * Math.sin(W.t * 1.05 + 1), [0, LIFT.y, 0]))));
     }
     function carPose(t) {
-      var P = car.part, base = carBase(), L = [[P.hull, base], [P.lamp, base], [P.flag, mMul(base, kit.mTurn([0, 1, 0], 0.35 * Math.sin(t * 3.1) + 0.12 * Math.sin(t * 7.3), P.flag.at))]];
-      WHEEL.z.forEach(function (z, i) { [-1, 1].forEach(function (k) { L.push([P.wheel, mMul(base, mMul(kit.mPut(WHEEL.x * k, WHEEL.r, z, 1), mMul(kit.mTurn([0, 1, 0], i ? 0 : -car.steer * 0.45, [0, 0, 0]), kit.mTurn([1, 0, 0], -car.spin, [0, 0, 0]))))]); }); });
+      var P = car.part, base = carBase(), L = [[P.frame, base], [P.lamp, base], [P.fork, mMul(base, kit.mTurn([0, 1, 0], forked(), P.fork.at))]], still = 1 - Math.min(1, Math.abs(car.v) / 4);
+      LIFT.z.forEach(function (z, i) {
+        L.push([P.ring, mMul(base, mMul(kit.mPut(0, LIFT.y, z, 1), mMul(kit.mTurn([0, 0, 1], i ? 0 : -car.steer * 0.13, [0, 0, 0]), kit.mTurn([0, 1, 0], i ? -car.spin : car.spin, [0, 0, 0]))))]);
+        if (car.wet && still > 0.05 && car.open > 0.9) { var q = moves() ? (t * 0.55 + i * 0.5) % 1 : 0.3, k = 0.75 + 0.85 * q; L.push([P.ripple, kit.mPut(car.x - Math.sin(car.turn) * z, W.flood + 0.05 - 0.09 * q, car.z + Math.cos(car.turn) * z, k, 1, k)]); }
+      });
       return L;
     }
     W.self = function (g) {
@@ -3143,6 +3836,7 @@
       if (!you.part) return;
       if (g.moving) { you.open = clamp(foot ? 1 : 0, you.open - g.dt * 5, you.open + g.dt * 2.4); car.open = Math.min(1, car.open + g.dt * 2.4); } else { you.open = foot ? 1 : 0; car.open = 1; }
       if (!car.on) sit(g.dt, g.moving);
+      if (g.dt) idle_(g.dt, g.moving);
       function draw_(L) { L.forEach(function (q) { gl.uniformMatrix4fv(u, false, q[1]); gl.drawArrays(gl.TRIANGLES, q[0].first, q[0].n); }); }
       if (car.open > 0.02 && Math.hypot(car.x - W.view.x, car.z - W.view.z) < 260) { g.bind("car"); draw_(carPose(W.t)); }
       if (you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
@@ -3174,7 +3868,8 @@
       function shade_(x, y, z, r, much) { for (k = 0; k < 12; k++) [null, k, k + 1].forEach(function (i) { var a = i / 12 * 6.2832; one([x + (i === null ? 0 : Math.cos(a) * r), y + 0.05, z + (i === null ? 0 : Math.sin(a) * r)], i === null ? much : 0); }); }
       if (here && !him.wet && him.fade >= 1) shade_(him.x, him.y, him.z, 0.95, 0.55);
       if (you.part && you.open > 0.6 && you.out > 0.5 && !car.on && (gy = groundAt(W.cam.x, W.cam.z)) > W.flood - 0.05) shade_(W.cam.x, gy, W.cam.z, 0.6, 0.5 / (1 + 0.8 * Math.max(0, you.y - gy)));
-      if (you.part && car.open > 0.6 && !car.wet) shade_(car.x, car.y, car.z, 2.1, 0.45);
+      if (you.part && car.open > 0.6 && !car.wet) shade_(car.x, groundAt(car.x, car.z), car.z, 1.7, 0.36);
+      if (W.wild && W.beasts) W.beasts.forEach(function (q) { if (!q.gone && q.who !== "shark" && Math.hypot(q.x - c.x, q.z - c.z) < 60) shade_(q.x, q.y, q.z, q.who === "seller" ? 0.95 : 0.55, 0.5 * q.tall); });
       var dark = P.length;
       if (here && him.point && him.hand && him.raise > 0.7) {
         var hand = him.hand, q = him.point, l = Math.hypot(q.x - hand[0], q.z - hand[2]) || 1, sx = -(q.z - hand[2]) / l, sz = (q.x - hand[0]) / l;
@@ -3219,6 +3914,274 @@
       }
       if (!s) return him.called ? "Ask me anything. I've read your book." : him.at ? him.at + ". Ask me about it." : "Ask me anything. I've read your book.";
       return s.t + ": " + (s.kind === "held" ? "I'm " + s.side + (isNum(s.ret) ? ", " + kit.pct(s.ret, 1) : "") + "." : "I'm waiting to go " + s.side + (isNum(s.level) ? " at " + kit.px(s.level) : "") + ".");
+    }
+
+    var HAVEN = [[LAMP.x, LAMP.z, 15], [LANDS.farm[0], LANDS.farm[1], 27]], SHALLOWS = 4.5, fate = seeded(90210);
+    W.health = vital(); W.wild = false; W.calm = 0; W.prowl = prowl; W.safe = safe; W.deep = deep;
+    function safe(x, z, gap) { return HAVEN.some(function (q) { return Math.hypot(x - q[0], z - q[1]) < q[2] + (gap || 0); }); }
+    function deep(x, z, r) { for (var i = 0; i < 9; i++) if (high(i ? x + r * Math.cos(i * 0.7854) : x, i ? z + r * Math.sin(i * 0.7854) : z) > W.flood + 0.02) return false; return true; }
+    function roomy(x, z) { return Math.max(Math.abs(x), Math.abs(z)) < 320 && deep(x, z, SHALLOWS) && open(x, z, 1.6) && !safe(x, z, 2) && W.fleet.every(function (f) { return Math.hypot(f.x - x, f.z - z) > 10; }) && !(him.sewn && W.d.him && Math.hypot(him.x - x, him.z - z) < 2.6); }
+    function playing() {
+      var r = W.reading ? W.reading() : "";
+      return onfoot() && W.rise > 0.98 && !W.calmed && !him.called && !(r && (r !== "looks" || you.v < 0.3)) && (you.v > 0.1 || performance.now() - W.touched < 20000);
+    }
+    function poor() { return W.health.now <= Math.max(1, Math.floor(W.health.most / 3)); }
+    function den() {
+      var roll = seeded(4021), S = [], flood = W.flood, isles = W.shape.isles.filter(function (q, i) { return W.d.districts[i].key !== "book"; }), free = isles, x, z, y;
+      function round_(r, ok) { for (var i = 0; i < 8; i++) if (!ok(groundAt(x + r * Math.cos(i * 0.7854), z + r * Math.sin(i * 0.7854)))) return false; return true; }
+      function wet(g) { return g < 0; }
+      function ample(x, z, most) {
+        var seen = {}, S = [Math.round(x), Math.round(z)], n = 0, a, b, h, i, u, v, k, y; seen[(S[0] + 400) * 801 + S[1]] = 1;
+        while (S.length && n < most) {
+          b = S.pop(); a = S.pop(); n++; h = high(a, b);
+          for (i = 0; i < 4; i++) { u = a + [1, -1, 0, 0][i]; v = b + [0, 0, 1, -1][i]; k = (u + 400) * 801 + v; if (seen[k]) continue; y = high(u, v); if (y > 0.15 && Math.abs(y - h) < FEET.step && open(u, v, 0.5)) { seen[k] = 1; S.push(u, v); } }
+        }
+        return n >= most;
+      }
+      function add(who, i, off) {
+        var a = off ? i * 2.0944 : 0; x = S[S.length - 1][0] + off * Math.sin(a); z = S[S.length - 1][1] + off * Math.cos(a);
+        W.beasts.push({ who: who, i: i, home: [x, z], x: x, z: z, y: who === "shark" ? FLOOR : groundAt(x, z), turn: roll() * 6.2832, hand: roll() < 0.5 ? -1 : 1, size: 0.95 + 0.12 * roll(), is: who === "caller" ? "away" : "idle", at: 0, since: 0, wait: who === "caller" ? 40 : 1 + 5 * roll(), to: null, vain: 0, round: 0, far: 999,
+          go: 0, step: roll(), act: 0, aims: 0, lies: 0, look: 0, lean: 0, tall: who === "caller" ? 0 : 1, rings: false, empty: i ? 1 : 0, gone: who === "caller", air: false, up: 0, top: 0, soft: 0, hard: 0, down: 9, hang: 0 });
+      }
+      W.beasts = []; W.denOf = W.shape.key; W.flood = 0;
+      ["shark", "quant", "seller", "zombie"].forEach(function (who) {
+        for (var B = BEASTS[who], left = isles.length || who === "shark" ? B.n / (B.crowd || 1) : 0, tries = 0, i, k, r, isle, sea = who === "shark"; left && tries < 2400; tries++) {
+          if (sea) { r = 48 + 62 * roll(); k = roll() * 6.2832; x = r * Math.cos(k); z = r * Math.sin(k); }
+          else {
+            if (tries % 60 === 0) isle = (tries < 1200 && free.length ? free : isles)[Math.floor(roll() * (tries < 1200 && free.length ? free : isles).length)];
+            r = isle.r * Math.sqrt(roll()); k = roll() * 6.2832; x = isle.x + r * Math.cos(k); z = isle.z + r * Math.sin(k);
+          }
+          if (Math.hypot(x - LAMP.x, z - LAMP.z) < 46 || safe(x, z, 8) || !S.every(function (q) { return Math.hypot(q[0] - x, q[1] - z) > (q[2] !== who ? 12 : sea ? 45 : 20); }) || !Object.keys(LANDS).every(function (k) { return Math.hypot(LANDS[k][0] - x, LANDS[k][1] - z) > (sea ? 24 : 13); })) continue;
+          y = groundAt(x, z);
+          if (sea ? !wet(y) || !open(x, z, 7) || !W.fleet.every(function (f) { return Math.hypot(f.x - x, f.z - z) > 24; }) || ![4, 7, 10].every(function (r) { return round_(r, wet); })
+            : y < 0.35 || !open(x, z, 1.7) || posts().some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2] + 1.7; }) || ![0.7, 1.4].every(function (r) { return round_(r, function (g) { return g > 0.25 && Math.abs(g - y) < 0.45; }); }) || !ample(x, z, tries < 700 ? 130 : 45)) continue;
+          S.push([x, z, who]); left--; if (!sea) { free = free.filter(function (q) { return q !== isle; }); tries = -1; }
+          for (i = 0; i < (B.crowd || 1); i++) add(who, i, B.crowd ? 0.95 : 0);
+        }
+      });
+      S.push([0, 0, "caller"]); add("caller", 0, 0);
+      W.flood = flood;
+    }
+    function set_(q, is) { q.is = is; q.at = 0; }
+    function heading(q, a, dt, rate) { q.turn += clamp(angle(a - q.turn), -rate * dt, rate * dt); }
+    function fence(x, z, gap, was) {
+      var at = bump(x, z, gap, was), y = groundAt(at.x, at.z);
+      return y < W.flood + 0.1 || y < groundAt(was.x, was.z) - FEET.step || safe(at.x, at.z, 0.5) ? was : at;
+    }
+    function pace(q, a, far, r) {
+      for (var i = 0, got = 0, b; i < 6 && got < far * 0.4; i++) { b = a + q.hand * [0, 0.5, -0.5, 1.1, -1.1, 1.7][i]; got = tread(q, q, Math.sin(b), -Math.cos(b), far, r, fence, far); }
+      return got;
+    }
+    function amble(q, v, dt, r) {
+      if (!q.to) { if ((q.wait -= dt) > 0) return 0; var b = fate() * 6.2832, k = 0.5 + 3.5 * fate(); q.to = [q.home[0] + k * Math.sin(b), q.home[1] + k * Math.cos(b)]; q.at = 0; }
+      var dx = q.to[0] - q.x, dz = q.to[1] - q.z, l = Math.hypot(dx, dz), a = Math.atan2(dx, -dz);
+      if (l < 0.3 || q.at > 5 + l / v * 1.5) { q.to = null; q.wait = 1.5 + 5 * fate(); return 0; }
+      heading(q, a, dt, 2.2);
+      return pace(q, a, Math.min(v * dt, l), r);
+    }
+    function swim(q, a, v, dt, turn) {
+      var was = q.turn, i, b, x, z;
+      heading(q, a, dt, turn);
+      for (i = 0; i < 9; i++) {
+        b = q.turn + q.hand * [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.3, -2.3][i]; x = q.x + Math.sin(b) * v * dt; z = q.z - Math.cos(b) * v * dt;
+        if (!roomy(x, z)) continue;
+        q.x = x; q.z = z; if (i) heading(q, b, dt, 5);
+        q.lean += (clamp(angle(q.turn - was) / (dt || 1) * 0.3, -0.8, 0.8) - q.lean) * Math.min(1, dt * 4);
+        return v * dt;
+      }
+      return 0;
+    }
+    function reaches(q, x, z, far) { var c = W.cam; return Math.hypot(c.x - x, c.z - z) < far && Math.abs(you.y - q.y) < 0.9 && !safe(c.x, c.z) && !between(q.x, q.z, c.x, c.z, 0); }
+    function hit(q) {
+      var c = W.cam, dx = c.x - q.x, dz = c.z - q.z, l = Math.hypot(dx, dz);
+      if (W.t < W.calm || !W.may) return false;
+      if (l < 0.05) { dx = Math.sin(q.turn); dz = -Math.cos(q.turn); l = 1; }
+      W.calm = W.struck = W.t; W.calm += LIFE.spare;
+      you.shove = { x: dx / l, z: dz / l, left: 3.4 }; you.path = null; you.pace = 0; you.hard = 0.13; you.down = 0;
+      if (smite(W.health)) felled();
+      return true;
+    }
+    function felled() {
+      var c = W.cam, at = clear(LAMP.x + 0.4, LAMP.z + 7, 1);
+      rouse(W.health);
+      Object.assign(you, { shove: null, path: null, pace: 0, flow: 0, v: 0, gait: 0, soft: 0, air: false, open: 0, near: 1, lift: 0, slip: [0, 0, 0], y: groundAt(at.x, at.z), at: [at.x, at.z], turn: Math.atan2(LAMP.x - at.x, -(LAMP.z - at.z)) });
+      Object.assign(c, { x: at.x, y: you.y + EYE, z: at.z, yaw: you.turn, pitch: 0.10 });
+      W.go = null; W.calm = W.t + 3; W.woke = true;
+      W.beasts.forEach(homed);
+    }
+    function homed(q) {
+      Object.assign(q, { x: q.home[0], z: q.home[1], to: null, vain: 0, round: 0, act: 0, aims: 0, lies: 0, go: 0, air: false, soft: 0, look: 0 }); set_(q, q.who === "caller" ? "away" : "idle"); q.wait = q.who === "caller" ? Math.max(q.wait, 60) : 2;
+      if (q.who === "caller") { q.gone = true; q.tall = 0; q.rings = false; } else q.y = q.who === "shark" ? FLOOR + W.flood : groundAt(q.x, q.z);
+    }
+    function ambush(q) {
+      var c = W.cam, best = null, i, j, a, r, x, z, y, h_, last, wet, bad;
+      for (i = 0; i < 40; i++) {
+        a = fate() * 6.2832; r = 13 + 17 * fate(); x = c.x + Math.sin(a) * r; z = c.z - Math.cos(a) * r; y = groundAt(x, z);
+        if (y < W.flood + 0.2 || Math.abs(y - you.y) > 3 || !open(x, z, 0.8) || safe(x, z, 2) || Math.abs(groundAt(x + 0.6, z) - y) > 0.3 || Math.abs(groundAt(x, z + 0.6) - y) > 0.3) continue;
+        for (j = 1, bad = wet = 0, last = y; j < 8; j++) { h_ = groundAt(x + (c.x - x) * j / 8, z + (c.z - z) * j / 8); if (h_ < W.flood + 0.1) wet++; if (Math.abs(h_ - last) > 0.9) bad += 2; last = h_; }
+        if (wet > 1) continue;
+        bad += wet * 3 + (between(x, z, c.x, c.z, 0.4) ? 2 : Math.abs(angle(a - c.yaw)) < 0.7 ? 4 : 0) - r * 0.1;
+        if (!best || bad < best[2]) best = [x, z, bad];
+      }
+      if (best) { q.x = best[0]; q.z = best[1]; q.y = groundAt(q.x, q.z); }
+      return !!best;
+    }
+    function after(q) { return !q.gone && (/^(hunt|wind|ring)$/.test(q.is) || (q.is === "dash" && q.prey)); }
+    function act(q, dt) {
+      var c = W.cam, K = BEASTS[q.who], dx = c.x - q.x, dz = c.z - q.z, far = Math.hypot(dx, dz), to = Math.atan2(dx, -dz), got = 0, calm = W.t < W.calm, may = W.may, sea = q.who === "shark", want = 0, i, n, a, x, z;
+      if (sea) may = (may || W.rides) && deep(c.x, c.z, 3.5);
+      q.at += dt; q.far = far;
+      if (after(q) && q.who !== "caller" && q.is !== "dash" && (!may || far > K.leaves || q.vain > 5 || safe(c.x, c.z))) { q.lost = (q.lost || 0) + dt; if (!sea || q.lost > 1.5) { set_(q, "idle"); q.to = null; q.wait = 1; q.lost = 0; } } else q.lost = 0;
+      if (q.is === "idle" && may && !calm && far < K.sees && !safe(c.x, c.z) && Math.abs(you.y - q.y) < 5 && !between(q.x, q.z, c.x, c.z, 0)) { set_(q, "hunt"); q.since = W.t; q.vain = q.round = 0; }
+      var ready = may && !calm && W.t - q.since > 2, level = Math.abs(you.y - q.y) < 1.5;
+      if (sea) {
+        q.y = FLOOR + W.flood;
+        if (q.is === "hunt") {
+          a = Math.atan2(-dx, dz) + q.hand * 0.8; x = c.x + 6.4 * Math.sin(a); z = c.z - 6.4 * Math.cos(a);
+          got = swim(q, Math.atan2(x - q.x, -(z - q.z)), far > 11 ? 7 : K.v, dt, 3.4); want = K.v * dt; q.act = Math.max(0, q.act - dt);
+          if (far < 9.5) q.round += dt;
+          if (q.round > 3.2 && far < 9 && ready && W.t - q.since > 4) set_(q, "wind");
+        } else if (q.is === "wind") {
+          heading(q, to, dt, 5); q.act = Math.min(0.45, q.act + dt); swim(q, to, 0.6, dt, 5);
+          if (q.at > K.warns) { q.turn = Math.atan2(dx + you.way[0] * you.v * 0.15, -(dz + you.way[1] * you.v * 0.15)); q.left = far + 5; set_(q, "lunge"); }
+        } else if (q.is === "lunge") {
+          for (n = Math.ceil(10.5 * dt / 0.25), i = 0; i < n && q.is === "lunge"; i++) {
+            x = q.x + Math.sin(q.turn) * 10.5 * dt / n; z = q.z - Math.cos(q.turn) * 10.5 * dt / n; q.left -= 10.5 * dt / n;
+            if (!roomy(x, z) || q.left < 0) { set_(q, "rest"); break; }
+            q.x = x; q.z = z;
+            if (Math.hypot(c.x - x, c.z - z) < K.near + (W.rides ? 0.9 : 0)) { if (W.rides) { bumped(q); set_(q, "rest"); } else if (reaches(q, x, z, K.near) && hit(q) && q.is === "lunge") set_(q, "rest"); }
+          }
+          q.act = Math.min(1, q.act + dt * 6);
+        } else if (q.is === "rest") { swim(q, q.turn, 4, dt, 1); q.act = Math.max(0, q.act - dt * 1.5); if (q.at > 2.4) { q.round = 1; set_(q, may ? "hunt" : "idle"); } }
+        else { a = Math.atan2(q.x - q.home[0], -(q.z - q.home[1])) + q.hand * 0.5; x = q.home[0] + 5 * Math.sin(a); z = q.home[1] - 5 * Math.cos(a); swim(q, Math.atan2(x - q.x, -(z - q.z)), Math.hypot(q.x - q.home[0], q.z - q.home[1]) > 12 ? 3 : K.stroll, dt, 1.6); q.act = Math.max(0, q.act - dt); }
+      } else if (q.who === "quant") {
+        if (q.is === "idle") { if ((q.wait -= dt) <= 0) { a = fate() * 6.2832; q.prey = false; q.aim = [q.home[0] + 3 * Math.sin(a), q.home[1] + 3 * Math.cos(a)]; q.wait = 2 + 4 * fate(); set_(q, "wind"); } }
+        else if (q.is === "hunt") {
+          if (q.at > 0.35 && ready) { n = K.warns + Math.min(far, 4.4) / K.v; q.aim = [c.x + you.way[0] * you.v * n, c.z + you.way[1] * you.v * n]; q.prey = true; q.vain += 1; set_(q, "wind"); }
+          else heading(q, to, dt, 3);
+        }
+        if (q.is === "wind") {
+          if (q.at <= dt) { dx = q.aim[0] - q.x; dz = q.aim[1] - q.z; far = Math.hypot(dx, dz); a = Math.atan2(dx, -dz); if (far > 5 && q.prey) a = Math.round(a / 0.7854) * 0.7854; if (q.prey && q.held) a += q.hand * (0.8 + 0.45 * (q.held % 3)); q.left = Math.min(far + (q.prey ? 0.4 : 0), q.held ? 3 : 4.4); q.way = a; q.aim = [q.x + Math.sin(a) * q.left, q.z - Math.cos(a) * q.left]; q.hand = -q.hand; }
+          heading(q, q.way, dt, 9); q.aims = Math.min(1, q.aims + dt * 5);
+          if (q.at > K.warns * (q.prey ? 1 : 1.4)) set_(q, "dash");
+        } else if (q.is === "dash") {
+          for (n = Math.max(1, Math.ceil(K.v * dt / 0.2)), i = 0; i < n && q.is === "dash"; i++) {
+            x = Math.min(K.v * dt / n, q.left); a = tread(q, q, Math.sin(q.way), -Math.cos(q.way), x, K.r, fence, x); weigh(q, q, 0.0001); q.left -= x;
+            if (a > 0) q.vain = Math.max(0, q.vain - a * 0.6);
+            if (q.prey && reaches(q, q.x, q.z, K.near) && hit(q)) { if (q.is === "dash") set_(q, "rest"); } else if (q.left < 0.01 || a < x * 0.2) { q.held = q.left > 0.8 ? (q.held || 0) + 1 : 0; set_(q, q.prey ? "hunt" : "idle"); }
+          }
+          q.act = 1;
+        } else if (q.is === "rest" && q.at > 2.6) set_(q, may ? "hunt" : "idle");
+        if (q.is !== "dash") q.act = Math.max(0, q.act - dt * 7);
+        if (q.is !== "wind") q.aims = Math.max(0, q.aims - dt * 4);
+      } else if (q.who === "seller") {
+        if (q.is === "hunt") { heading(q, to, dt, 1.3); if (far > 1.7) { got = pace(q, to, K.v * dt, K.r); want = K.v * dt; } if (far < K.near && may && !calm && W.t - q.since > 1.2 && Math.abs(you.y - q.y) < 2.5 && !between(q.x, q.z, c.x, c.z, 0)) W.eaten = q; }
+        else got = amble(q, K.stroll, dt, K.r);
+      } else if (q.who === "zombie") {
+        if (q.is === "hunt") {
+          a = to + (q.i - 1) * 0.9 * clamp((far - 2) / 6, 0, 1); heading(q, a, dt, 2.2);
+          if (far > 0.9) { got = pace(q, a, K.v * (0.86 + 0.14 * q.i) * dt, K.r); want = K.v * dt; }
+          W.beasts.forEach(function (o) { var l = o !== q && o.who === "zombie" ? Math.hypot(o.x - q.x, o.z - q.z) : 9; if (l < 0.9 && l > 0.01) tread(q, q, (q.x - o.x) / l, (q.z - o.z) / l, 0.5 * dt, K.r, fence, 0.5 * dt); });
+          if (far < 1.75 && ready && level) set_(q, "wind");
+        } else if (q.is === "wind") { if (q.at < K.warns * 0.6) heading(q, to, dt, 3); q.act = Math.min(1, q.act + dt * 3); if (q.at > K.warns) set_(q, "lunge"); }
+        else if (q.is === "lunge") {
+          pace(q, q.turn, 1.6 * dt, K.r); q.lies = ease(q.at / 0.36);
+          if (q.at > 0.36) { q.lies = 1; for (i = 0; i < 4; i++) if (reaches(q, q.x + Math.sin(q.turn) * 0.45 * i, q.z - Math.cos(q.turn) * 0.45 * i, 0.62)) { hit(q); break; } if (q.is === "lunge") set_(q, "flat"); }
+        } else if (q.is === "flat") { q.act = Math.max(0.2, q.act - dt); if (q.at > 2.5) set_(q, "rise"); }
+        else if (q.is === "rise") { q.lies = 1 - ease(q.at / 1.6) + 0.10 * Math.sin(q.at * 4) * (q.at < 1.4 ? 1 : 0); if (q.at > 1.6) { q.lies = 0; set_(q, may ? "hunt" : "idle"); } }
+        else { got = amble(q, K.stroll, dt, K.r); q.act = Math.max(0, q.act - dt); q.lies = 0; }
+      } else {
+        if (q.is === "away") { if (may && !calm && poor() && !safe(c.x, c.z, 4) && (q.wait -= dt) <= 0) { if (ambush(q)) { set_(q, "ring"); q.gone = false; q.tall = 0; q.act = 0; q.vain = 0; q.turn = Math.atan2(c.x - q.x, -(c.z - q.z)); } else q.wait = 6; } return; }
+        n = q.is !== "hang" && (W.t % 2.6) < 1.5; if (n && !q.rings && W.ring) W.ring(far); q.rings = n; heading(q, to, dt, 4); q.tall = clamp(q.tall + dt * (q.is === "hang" ? -1.2 : 1.6), 0, 1);
+        if (q.is === "ring") { if (q.at > 3.4) { set_(q, "hunt"); q.since = W.t - 1; } }
+        else if (q.is === "hunt") { if (far > 1.1) { got = pace(q, to, K.v * dt, K.r); want = K.v * dt; } if (far < 1.5 && ready && level) set_(q, "wind"); }
+        else if (q.is === "wind") { q.act = Math.min(1, q.act + dt * 2.2); if (q.at > K.warns) { n = reaches(q, q.x, q.z, K.near) && hit(q); if (!q.gone) set_(q, n ? "hang" : "rest"); } }
+        else if (q.is === "rest") { q.act = Math.max(0, q.act - dt * 2); if (q.at > 1.4) set_(q, "hunt"); }
+        else if (q.at > 1) { q.gone = true; q.rings = false; set_(q, "away"); q.wait = 100 + 80 * fate(); return; }
+        q.lost = may && !safe(c.x, c.z) ? 0 : (q.lost || 0) + dt; q.rung = q.is === "ring" ? 0 : (q.rung || 0) + dt;
+        if (q.is !== "hang" && (q.lost > 1.5 || q.rung > 24 || q.vain > 4 || far > K.leaves)) set_(q, "hang");
+      }
+      if (want) q.vain = got > want * 0.3 ? 0 : q.vain + dt;
+      if (sea) { q.go = 1; q.step = (q.step + dt * (q.is === "lunge" ? 2.4 : 0.7)) % 1; return; }
+      if (him.sewn && W.d.him && !q.lies && (n = Math.hypot(q.x - him.x, q.z - him.z)) < 1.4 && n > 0.01) pace(q, Math.atan2(q.x - him.x, -(q.z - him.z)), 2.2 * dt, K.r);
+      weigh(q, q, dt);
+      if (!q.air && q.who !== "quant") { q.step = (q.step + got / (q.who === "caller" ? 1.7 : 0.8)) % 1; }
+      q.go += ((dt && got / dt > 0.15 ? 1 : 0) - q.go) * Math.min(1, dt * 7);
+      q.look += (clamp(far < K.sees && !W.fly ? angle(to - q.turn) : 0.5 * Math.sin(W.t * 0.5 + q.home[0]), -0.9, 0.9) - q.look) * Math.min(1, dt * 3);
+    }
+    function bumped(q) { car.v *= 0.5; if (isNum(car.roll)) car.roll += 0.20 * q.hand; if (isNum(car.tip)) car.tip += 0.08; W.calm = W.t + LIFE.spare; }
+    function shoved(dt) {
+      var p = you.shove, c = W.cam, far = Math.min(p.left, 12 * dt), n = Math.max(1, Math.ceil(far / 0.2)), i;
+      for (i = 0; i < n; i++) tread(you, c, p.x, p.z, far / n, 0.5, bump, far / n);
+      weigh(you, c, 0); you.at = [c.x, c.z]; p.left -= far;
+      if (p.left < 0.01 || !onfoot()) you.shove = null;
+    }
+    function prowl(dt, moving) {
+      var c = W.cam, n = Math.max(1, Math.ceil(dt * 30 - 1e-6)), H = W.health, landed;
+      if (!W.wild) { if (W.game) tell(); return; }
+      if (!W.beasts || W.denOf !== W.shape.key) den();
+      if (!moving) { if (!W.stood) W.beasts.forEach(homed); W.stood = true; W.may = false; you.shove = null; tell(); return; }
+      W.stood = false;
+      landed = W.aloft && !W.fly && !W.go; W.aloft = W.fly || !!(W.go && W.go.far > 3);
+      W.may = playing(); W.rides = !W.fly && car.on && W.rise > 0.98; W.eaten = null;
+      if (!W.may && !W.rides) W.calm = Math.max(W.calm, W.t + 2.5);
+      if (you.shove) shoved(dt);
+      W.beasts.forEach(function (q) {
+        var far = Math.hypot(q.x - c.x, q.z - c.z), dry = q.who === "shark" ? deep(q.x, q.z, 3) : q.who === "caller" || groundAt(q.home[0], q.home[1]) > W.flood + 0.1;
+        if (q.who !== "caller") { if (!dry || (far > 80 && (q.is !== "idle" || Math.hypot(q.x - q.home[0], q.z - q.home[1]) > 9))) homed(q); q.gone = !dry; }
+        q.far = far;
+        if (q.gone && q.who !== "caller") return;
+        if (far > 80 && q.who !== "caller") return;
+        if (landed && far < 14 && q.who !== "caller" && Math.hypot(q.home[0] - c.x, q.home[1] - c.z) > 16) homed(q);
+        for (var i = 0; i < n; i++) act(q, dt / n);
+        eased(q, dt, true);
+      });
+      if (trickle(H, dt, !!W.eaten)) { if (smite(H)) felled(); }
+      tell();
+    }
+    function tell() {
+      var H = W.health, c = W.cam, q = null, low = Infinity, d, side = "", say;
+      if (W.wild && W.beasts && W.may) W.beasts.forEach(function (o) { var l = o.far - (o.is === "wind" ? 30 : 0) - (o === W.eaten ? 40 : 0) - (o.is === "ring" ? 20 : 0); if (after(o) && l < low) { low = l; q = o; } });
+      if (q) { d = angle(Math.atan2(q.x - c.x, -(q.z - c.z)) - c.yaw); side = Math.abs(d) < 0.55 ? "ahead" : Math.abs(d) > 2.4 ? "behind" : d > 0 ? "right" : "left"; }
+      say = [H.now, H.most, Math.round(H.sand * 12), q ? q.who : "", side, W.fly, W.wild, !!W.game, !!W.woke].join();
+      if (say === W.lifeSaid) return;
+      W.lifeSaid = say;
+      if (W.onlife) W.onlife({ now: H.now, most: H.most, sand: H.sand, who: q ? q.who : null, hint: q ? BEASTS[q.who].hint : null, side: side, show: !W.fly && (W.wild || !!W.game), woke: !!W.woke, ring: !!(q && q.who === "caller") });
+      W.woke = false;
+    }
+    function omen() {
+      var m = W.omens || (W.omens = new Mesh(2048)), c = W.cam, ink = rgb("#2a2622"), white = rgb("#e9ece6"), i, a, b, k, x, y, z, w;
+      m.n = 0;
+      function quad(x, z, y, a, wide, long, col) { var s = Math.sin(a), o = Math.cos(a); m.face([[-wide, -long], [wide, -long], [wide, long], [-wide, long]].map(function (p) { return [x + o * p[0] - s * p[1], y, z + s * p[0] + o * p[1]]; }), col, { out: [x, -99, z], plain: true }); }
+      W.beasts.forEach(function (q) {
+        if (q.gone || q.far > 60) return;
+        if (q.who === "quant" && q.is === "wind") { for (k = 0.5; k < q.left; k += 0.55) { x = q.x + Math.sin(q.way) * k; z = q.z - Math.cos(q.way) * k; quad(x, z, groundAt(x, z) + 0.07, q.way, 0.07, 0.17, ink); } for (i = 0; i < 2; i++) quad(q.aim[0], q.aim[1], groundAt(q.aim[0], q.aim[1]) + 0.08, q.way + 0.785 + i * 1.571, 0.07, 0.40, ink); }
+        if (q.who === "seller" && (q.is === "hunt" || q === W.eaten)) for (i = 0; i < 24; i++) { a = i * 0.2618; b = i % 2 === 0; if (q === W.eaten && i / 24 < W.health.sand) continue; x = q.x + Math.sin(a) * 5; z = q.z - Math.cos(a) * 5; k = groundAt(x, z); if (Math.abs(k - q.y) < 1.2) quad(x, z, Math.max(k, W.flood) + 0.07, a, b ? 0.10 : 0.05, b ? 0.42 : 0.18, ink); }
+        if (q.who === "shark" && q.is !== "idle") { b = q.is === "lunge" ? 2 : 1; [-1, 1].forEach(function (s) { for (i = 0; i < 3; i++) { a = q.turn - s * 0.42; k = 0.5 + i * 0.75 * b; quad(q.x - Math.sin(a) * k, q.z + Math.cos(a) * k, W.flood + 0.05, a, 0.07 * b - 0.015 * i, 0.26 * b, white); } }); if (q.is === "wind") for (i = 0; i < 3; i++) quad(q.x + Math.sin(q.turn) * (2.6 + i * 0.9), q.z - Math.cos(q.turn) * (2.6 + i * 0.9), W.flood + 0.05, q.turn, 0.06, 0.24, white); }
+      });
+      if (isNum(W.struck) && W.t - W.struck < LIFE.spare && W.t >= W.struck) {
+        k = W.t - W.struck; for (i = 0; i < 10; i++) { a = i * 0.6283 + W.t * 1.6; quad(c.x + 0.72 * Math.cos(a), c.z + 0.72 * Math.sin(a), Math.max(you.y, W.flood) + 0.07, a, 0.10, 0.05, white); }
+        if (k < 0.8) for (i = 0; i < 12; i++) { a = i * 0.5236 + dice(i, 1, 9); b = 0.4 + k * (1.6 + 1.4 * dice(i, 2, 9)); x = c.x + b * Math.cos(a); z = c.z + b * Math.sin(a); y = you.y + 1.1 + k * 3.2 * (0.5 + dice(i, 3, 9)) - 5 * k * k; w = 0.09 * (1 - k) + 0.03; m.face([[x - w, y, z], [x + w, y + w * Math.sin(k * 20 + i), z + w], [x, y + w * 1.4, z - w]], white, { plain: true }); }
+      }
+      return m;
+    }
+    function drawWild(bind) {
+      var gl = W.gl, u = W.prog.main.u.u_m, V = W.view, fx = Math.sin(V.yaw), fz = -Math.cos(V.yaw), most = W.phone ? 70 : 130, m;
+      if (!W.wild || !W.beasts) return;
+      if (!W.buf.beasts) { m = new Mesh(8192); W.beastPart = menagerie(m, W.phone); upload("beasts", m); }
+      bind("beasts");
+      W.beasts.forEach(function (q) {
+        var dx = q.x - V.x, dz = q.z - V.z, l = Math.hypot(dx, dz);
+        if (q.gone || l > most || (Math.abs(V.pitch) < 0.9 && l > 4 && dx * fx + dz * fz < -2)) return;
+        q.t = W.t;
+        beastPose(kit, W.beastPart, q).forEach(function (p) { gl.uniformMatrix4fv(u, false, p[1]); gl.drawArrays(gl.TRIANGLES, p[0].first, p[0].n); });
+      });
+      if (!moves()) return;
+      m = omen();
+      if (m.n) { upload("omens", m); bind("omens"); gl.uniformMatrix4fv(u, false, kit.mPut(0, 0, 0, 1)); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+    }
+    function beastAt(o, d, reach) {
+      return !W.wild || !W.beasts ? null : W.beasts.reduce(function (best, q) { var s = q.gone ? Infinity : hitCyl(o, d, { x: q.x, z: q.z, r: W.fly ? 1.6 : q.who === "shark" ? 1.3 : 0.7, y0: q.y - 0.3, y1: q.y + { shark: 2.0, quant: 2.5, seller: 3.8, zombie: 1.8, caller: 2.5 }[q.who] }); return s < reach && (!best || s < best.s) ? { s: s, t: { kind: "creature", who: q.who, name: BEASTS[q.who].name, trick: BEASTS[q.who].trick } } : best; }, null);
     }
 
     function fail(why) {
@@ -3270,7 +4233,7 @@
         gl.getExtension("OES_standard_derivatives");
         var four = ["a_pos", "a_nrm", "a_col", "a_misc"];
         W.prog = { main: program(VS, FS, four), sky: program(SKY_VS, SKY, ["a_pos"]), sea: program(SEA_VS, SEA_FS, ["a_pos"]), dots: program(DOT_VS, DOT_FS, ["a_pos", "a_way", "a_col"]),
-          rays: program(RAY_VS, RAY_FS, ["a_pos", "a_col"]), screen: program(SCREEN_VS, SCREEN_FS, ["a_pos", "a_uv"]), deep: program(DEEP_VS, DEEP_FS, four), stain: program(SKY_VS, STAIN_FS, ["a_pos"]), flow: program(FLOW_VS, FLOW_FS, ["a_pos", "a_way", "a_col"]) };
+          rays: program(RAY_VS, RAY_FS, ["a_pos", "a_col"]), screen: program(SCREEN_VS, SCREEN_FS, ["a_pos", "a_uv"]), deep: program(DEEP_VS, DEEP_FS, four), drops: program(DROP_VS, DROP_FS, ["a_drop"]), stain: program(SKY_VS, STAIN_FS, ["a_pos"]), flow: program(FLOW_VS, FLOW_FS, ["a_pos", "a_way", "a_col"]) };
         if (!W.phone && !W.soft) { W.prog.trace = program(TRACE_VS, TRACE_FS, four); W.prog.nib = program(SKY_VS, NIB_FS, ["a_pos"]); }
         W.easel = W.sheet = null;
         fill("tri", new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3);
@@ -3333,12 +4296,273 @@
       var mk = W.d.market || {}, he = mk.health ? mk.health.score : 50, gloom = clamp((68 - he) / 48, 0, 1), n = W.night, s = gloom, up = 0.07 + 0.55 * clamp((he - 15) / 60, 0, 1), a = 0.62;
       var fall = (mk.fall || {}).QQQ || {}, v = mk.vix ? mk.vix.value : 18, slope = function (x) { return isNum(x) ? Math.tan(clamp(-x, 0, 0.45) / 0.20 * BEAR) : 0; };
       var warm = mix([3.0, 2.72, 2.2], [2.3, 0.92, 0.42], clamp((50 - he) / 25, 0, 1));
-      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [slope(fall.now), slope(fall.low), -0.78], chop: 0.16 + 0.62 * clamp((v - 12) / 24, 0, 1), rain: clamp((v - 26) / 14, 0, 1),
+      return { sun: vnorm([Math.sin(a) * Math.cos(up), Math.sin(up), -Math.cos(a) * Math.cos(up)]), gloom: gloom, wave: [slope(fall.now), slope(fall.low), -0.78], chop: 0.16 + 0.62 * clamp((v - 12) / 24, 0, 1), air: airOf(mk.weather, gloom, v),
         sunC: mix(mix(warm, warm.map(function (x) { return x * 0.42; }), s), mix([0.34, 0.42, 0.62], [0.30, 0.17, 0.15], s), n),
         skyC: mix(mix([0.74, 0.80, 0.86], [0.50, 0.53, 0.56], s), mix([0.100, 0.125, 0.190], [0.090, 0.098, 0.125], s), n),
         gndC: mix(mix([0.42, 0.38, 0.32], [0.25, 0.245, 0.24], s), [0.050, 0.050, 0.064], n),
         low: mix(mix([0.93, 0.80, 0.60], [0.50, 0.44, 0.37], s), mix([0.065, 0.090, 0.150], [0.060, 0.050, 0.055], s), n),
         high: mix(mix([0.33, 0.50, 0.58], [0.135, 0.155, 0.175], s), mix([0.010, 0.016, 0.038], [0.010, 0.012, 0.018], s), n) };
+    }
+    function airs(L, dt, moving) {
+      var a = W.skies, to = L.air, key = to.join();
+      if (!a || !moving || W.rise < 1) return W.skies = { from: to, to: to, key: key, k: 1, now: to };
+      if (a.key !== key) { a.from = a.now; a.to = to; a.key = key; a.k = 0; }
+      a.k = Math.min(1, a.k + dt / TURNS);
+      a.now = a.k < 1 ? mix(a.from, a.to, ease(a.k)) : a.to;
+      return a;
+    }
+    W.happens = happens; W.airs = airs;
+    function happens(dt, moving, now) {
+      var ms = now || Date.now(), e = W.ev, q;
+      if (e && e.held) return e;
+      if (!e || (ms / 1000 / SLOT | 0) !== e.lot.n) { q = lot(ms); if (!e || e.k <= 0) e = W.ev = { lot: q, kind: null, k: 0, t: 0, to: 0 }; }
+      if (!moving || W.quiet || W.rise < 1) { e.k = 0; return e; }
+      q = { ms: ms, night: W.night > 0.5, weather: (W.d.market || {}).weather, banner: (W.d.marks || []).some(function (m) { return m.kind === "out"; }) };
+      if (!e.kind && ms >= e.lot.from) {
+        e.kind = e.lot.order.filter(function (k) { return canBe(k, q); })[0] || "none";
+        if (HAPPENS[e.kind]) { e.to = e.lot.from + 1000 * (HAPPENS[e.kind][0] + e.lot.long * (HAPPENS[e.kind][1] - HAPPENS[e.kind][0])); e.t = (ms - e.lot.from) / 1000; }
+      }
+      var on = HAPPENS[e.kind] && ms < e.to && canBe(e.kind, q);
+      if (e.k > 0 || on) e.t += dt;
+      e.k = clamp(e.k + (on ? dt : -dt) / (e.kind === "leaves" ? 5 : 22), 0, 1);
+      return e;
+    }
+    function shooting(e) {
+      var STAR = 5, n = Math.floor(e.t / STAR), q = (e.t - n * STAR - 2.4 * dice(n, e.lot.seed % 977, 74)) / 1.5, a, y, w, l;
+      if (q < 0 || q > 1) return null;
+      a = 6.28318 * dice(n, e.lot.seed % 977, 75); y = 0.34 + 0.34 * dice(n, e.lot.seed % 977, 76); w = dice(n, e.lot.seed % 977, 77) < 0.5 ? 1 : -1; l = 0.30 + 0.16 * dice(n, e.lot.seed % 977, 78);
+      var at = function (k) { return [a + w * l * k, y - 0.62 * l * k]; }, h_ = at(ease(q) * 0.75 + 0.25 * q), t = at(Math.max(0, ease(q) * 0.75 + 0.25 * q - 0.42));
+      return [h_[0], h_[1], t[0], t[1], Math.sin(Math.PI * q)];
+    }
+    function sown_() {
+      var rnd = seeded(611), many = W.phone ? 1100 : 2300, few = W.phone ? 60 : 110, F = [], i;
+      function put(k, n) { var x = rnd(), y = rnd(), z = rnd(), own = (n + 0.5) / k.of * 0.8; k.c.forEach(function (c) { F.push(x, y, z, c + own); }); }
+      for (i = 0; i < many; i++) put({ of: many, c: [0, 1, 2] }, i);
+      W.n.strokes = many * 3;
+      for (i = 0; i < few; i++) put({ of: few, c: [3, 4, 5, 3, 4, 6] }, i);
+      fill("drops", new Float32Array(F), F.length / 4);
+    }
+    function falls(common, only, L) {
+      var gl = W.gl, P = W.prog.drops, a = W.skies.now, e = W.ev, blown = e && e.kind === "leaves" ? ease(e.k) : 0;
+      if (a[4] < 0.01 && blown < 0.01) return;
+      if (!W.buf.drops) sown_();
+      common(P);
+      gl.uniform3f(P.u.u_wet, a[4], a[5], blown);
+      gl.bindBuffer(gl.ARRAY_BUFFER, W.buf.drops);
+      only(1);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+      if (a[4] >= 0.01) gl.drawArrays(gl.TRIANGLES, 0, W.n.strokes);
+      if (blown >= 0.01) gl.drawArrays(gl.TRIANGLES, W.n.strokes, W.n.drops - W.n.strokes);
+    }
+    var SHY = { deer: 6.5, run: 19, look: 17, bird: 6.5, flush: 16 }, TROT = { walk: 0.75, run: 8.4, turn: 7 }, HERDS = 3, FLOCKS = [["gull", 4, true], ["gull", 4], ["crow", 6], ["crow", 5], ["wren", 7], ["wren", 6]], zoo = { groups: [], land: null, parts: null };
+    W.zoo = zoo; W.graze = graze;
+    function dry(x, z) { var y = groundAt(x, z); return y > W.flood + 0.3 && y < W.flood + 17 ? y : null; }
+    function ours(x, z, gap) {
+      return W.d.districts.some(function (q) { return Math.hypot(x - q.x, z - q.z) < q.r + gap; }) || Object.keys(LANDS).some(function (k) { return k !== "road" && Math.hypot(x - LANDS[k][0], z - LANDS[k][1]) < (KEEP[k] || 12) + gap; }) || (Math.abs(z - LANDS.road[1]) < 14 + gap && Math.abs(x - LANDS.road[0] - 60) < 80);
+    }
+    function treads(x, z, y0) { var y = dry(x, z); return y === null || (y0 !== undefined && Math.abs(y - y0) > 0.42) || ours(x, z, 1.5) || !open(x, z, 1) ? null : y; }
+    function meadow(x, z, most, room_) {
+      for (var r = 0; r <= most; r += 1.1) for (var i = 0, n = Math.max(1, Math.round(r * 3)); i < n; i++) {
+        var a = 6.2832 * i / n, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, y = treads(px, pz);
+        if (y !== null && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function (q) { var v = treads(px + q[0] * room_, pz + q[1] * room_); return v !== null && Math.abs(v - y) < room_ * 0.55; })) return { x: px, y: y, z: pz };
+      }
+      return null;
+    }
+    function round_(rnd, x, z, r0, r1) { var a = rnd() * 6.2832, r = r0 + (r1 - r0) * Math.sqrt(rnd()); return [x + Math.cos(a) * r, z + Math.sin(a) * r]; }
+    function tree(x, z) {
+      var best = null;
+      W.land.pines.forEach(function (p) { var l = Math.hypot(p[0] - x, p[2] - z); if (!shut(p[0], p[2]) && !ours(p[0], p[2], 0) && (!best || l < best.l)) best = { l: l, p: p }; });
+      if (!best) return null;
+      var p = best.p, key = p[0] + "," + p[2], had = (W.land.tops || (W.land.tops = {}))[key], m, a, b, i;
+      if (!had) {
+        m = new Mesh(1024); snag(m, p, W.phone || Math.hypot(p[0], p[2]) > BAY - 4);
+        for (i = 0; i < m.n; i++) { var v = [m.f[i * 7], m.f[i * 7 + 1], m.f[i * 7 + 2]]; if (!a || v[1] > a[1]) a = v; }
+        for (i = 0; i < m.n; i++) { v = [m.f[i * 7], m.f[i * 7 + 1], m.f[i * 7 + 2]]; if (Math.hypot(v[0] - a[0], v[2] - a[2]) > 0.7 && (!b || v[1] > b[1])) b = v; }
+        had = W.land.tops[key] = { x: p[0], y: p[1], z: p[2], tops: b ? [a, b] : [a] };
+      }
+      return had;
+    }
+    function lots(n, i) { var r = seeded((n * 48271 + i * 7919 + 101) % 2147483629), k; for (k = 0; k < 6; k++) r(); return r; }
+    function group(i, n) {
+      var q, p_, rnd = lots(n, i), g = { i: i, hour: n, x: 0, z: 0, list: [], wait: 20 + 60 * rnd(), rnd: rnd }, hills = (W.d.land || {}).hills || [], at, k, many, a;
+      if (i < HERDS) {
+        g.kind = "deer"; a = rnd();
+        if (i === 1) { a = (a < 0.72 ? 18 + a / 0.72 * 150 : -178 + (a - 0.72) / 0.28 * 50) * Math.PI / 180; at = meadow(Math.sin(a) * 220, -Math.cos(a) * 220, 26, 2.2); }
+        else if (i === 0) for (k = 0; k < 7 && !at; k++) at = meadow(LANDS.farm[0] + 44 * Math.sin(a * 6.2832 + k * 0.9), LANDS.farm[1] + 14 + 28 * Math.cos(a * 6.2832 + k * 0.9), 16, 2.2);
+        else for (k = 0; k < hills.length && !at; k++) { q = hills[(Math.floor(a * hills.length) + k) % hills.length]; at = meadow(q[0], q[1], 14, 1.6); }
+        if (!at) return g;
+        g.x = at.x; g.z = at.z; g.tree = tree(at.x, at.z); many = 3 + Math.floor(rnd() * 3);
+        for (k = 0; k < many + 5 && g.list.length < many; k++) {
+          p_ = round_(rnd, at.x, at.z, 2, 8); q = k ? meadow(p_[0], p_[1], 5, 0.8) : at;
+          if (!q || g.list.some(function (o) { return Math.hypot(o.x - q.x, o.z - q.z) < 1.8; })) continue;
+          var h_ = g.list.length, kind = !h_ && i !== 1 ? "stag" : h_ === 3 ? "fawn" : "doe";
+          g.list.push({ kind: kind, k: DEER.scale[kind] * (0.95 + 0.1 * rnd()), stag: kind === "stag", x: q.x, y: q.y, z: q.z, turn: rnd() * 6.2832, way: 0, v: 0, step: rnd() * 6, up: h_ % 3 === 1 ? 1 : 0, to: h_ % 3 === 1 ? 1 : 0, aside: 0, lie: 0, goal: null, wait: 2 + 9 * rnd(), own: rnd() - 0.5, watch: h_ % 3 === 1 });
+        }
+        return g;
+      }
+      var F = FLOCKS[i - HERDS]; g.kind = F[0]; g.soar = !!F[2]; many = F[1];
+      if (g.soar) {
+        for (k = 0; k < 40 && !g.list.length; k++) {
+          a = rnd() * 6.2832; var r = 60 + 90 * rnd(), x = Math.cos(a) * r, z = Math.sin(a) * r, R = 12 + 7 * rnd(), Y = 11 + 5 * rnd(), ok = groundAt(x, z) < W.flood;
+          for (var j = 0; ok && j < 40; j++) ok = airy(x + Math.cos(j * 0.157) * R, Y, z + Math.sin(j * 0.157) * R, 4);
+          if (ok) { g.x = x; g.z = z; g.r = R; g.y = Y; for (j = 0; j < many; j++) g.list.push({ a: j / many * 6.2832 + rnd(), r: R + 5 * (rnd() - 0.5), h: 3 * rnd(), s: 0.8 + 0.3 * rnd(), own: rnd() }); }
+        }
+        return g;
+      }
+      g.roost = roost(g, rnd, null);
+      if (g.roost) { g.x = g.roost.x; g.z = g.roost.z; for (k = 0; k < Math.min(many, g.roost.seats.length); k++) g.list.push({ own: rnd(), turn: rnd() * 6.2832, x: g.roost.seats[k][0], y: g.roost.seats[k][1], z: g.roost.seats[k][2] }); }
+      return g;
+    }
+    var LOFTY = { balloon: [9, 120], farm: [23, 16], desk: [9, 9], views: [21, 9], mine: [26, 14], canary: [5, 10] };
+    function airy(x, y, z, gap) {
+      return !W.towers.concat(W.solid).some(function (b) { return Math.abs(x - b.x) < b.a + gap && Math.abs(z - b.z) < b.c + gap && y < b.y1 + gap; }) && y > groundAt(x, z) + 0.4 && !Object.keys(LOFTY).some(function (k) { return y < LOFTY[k][1] + gap && Math.hypot(x - LANDS[k][0], z - LANDS[k][1]) < LOFTY[k][0] + gap; })
+        && !(W.fleet || []).some(function (f) { return y < 18 + gap && Math.hypot(x - f.x, z - f.z) < 8 + gap; }) && !(Math.abs(z - LANDS.road[1]) < 8 + gap && Math.abs(x - LANDS.road[0] - 60) < 76);
+    }
+    function roost(g, rnd, from) {
+      var hills = (W.d.land || {}).hills || [], n = FLOCKS[g.i - HERDS][1], k, i, at, T, seats, a, y;
+      for (k = 0; k < 14; k++) {
+        a = rnd(); at = rnd() < 0.7 && hills.length ? hills[Math.floor(a * hills.length)] : [Math.sin(0.35 + a * 2.6) * 218, -Math.cos(0.35 + a * 2.6) * 218]; T = null; seats = [];
+        if (zoo.groups.some(function (o) { return o && o !== g && o.roost && o.i !== g.i && Math.hypot(o.x - at[0], o.z - at[1]) < 22; })) continue;
+        if (from && (Math.hypot(at[0] - g.x, at[1] - g.z) > 150 || Math.hypot(at[0] - from.x, at[1] - from.z) < 34)) continue;
+        if (g.kind !== "gull") { T = tree(at[0] + 16 * (rnd() - 0.5), at[1] + 16 * (rnd() - 0.5)); if (!T || (from && Math.hypot(T.x - from.x, T.z - from.z) < 30)) continue; seats = T.tops.map(function (p) { return [p[0], p[1] - 0.02, p[2]]; }); at = [T.x, T.z]; }
+        for (i = 0; i < 60 && seats.length < n; i++) {
+          a = rnd() * 6.2832; var r = (T ? 1.2 : 4) + (T ? 3.8 : 16) * rnd(), x = at[0] + Math.cos(a) * r, z = at[1] + Math.sin(a) * r;
+          y = dry(x, z);
+          if (y === null || (!T && y > W.flood + 2.2) || ours(x, z, 1) || !open(x, z, 0.6) || seats.some(function (q) { return Math.hypot(q[0] - x, q[2] - z) < 0.55; })) continue;
+          if (!T && !seats.length) at = [x, z];
+          if (!T && Math.hypot(x - at[0], z - at[1]) > 5) continue;
+          seats.push([x, y, z]);
+        }
+        if (seats.length > 2) return { x: at[0], z: at[1], seats: seats };
+      }
+      return null;
+    }
+    function aloft(b, s) { var u = Math.sin(Math.PI * s), k = b.fly; return [k.a[0] + (k.b[0] - k.a[0]) * ease(s) + k.side[0] * u * u, k.a[1] + (k.b[1] - k.a[1]) * ease(s) + k.high * Math.pow(u, 0.8), k.a[2] + (k.b[2] - k.a[2]) * ease(s) + k.side[1] * u * u]; }
+    function goUp(g, from) {
+      for (var k = 0; k < 6; k++) {
+        var R = roost(g, g.rnd, from || { x: g.x, z: g.z }), ok = !!R, far;
+        if (!R) continue;
+        far = Math.hypot(R.x - g.x, R.z - g.z);
+        g.list.forEach(function (b, i) {
+          var e = R.seats[i % R.seats.length], l = Math.hypot(e[0] - b.x, e[2] - b.z) || 1, bow = (g.rnd() - 0.5) * 0.35 * l;
+          b.next = { a: [b.x, b.y, b.z], b: e, high: clamp(far * 0.20, 6, 20) * (0.9 + 0.2 * b.own), side: [-(e[2] - b.z) / l * bow, (e[0] - b.x) / l * bow], late: 0.12 * i + 0.4 * b.own, secs: l / (g.kind === "wren" ? 8 : 9.5) + 1.2 };
+          b.fly = b.next;
+          for (var s = 0.05; ok && s < 0.96; s += 0.03) { var p = aloft(b, s); ok = airy(p[0], p[1], p[2], 1); }
+        });
+        if (ok) { g.up = 0; g.roost = R; g.x = R.x; g.z = R.z; return true; }
+        g.list.forEach(function (b) { b.fly = null; });
+      }
+      g.wait = 6;
+      return false;
+    }
+    function hooves(q, want, dt, v) {
+      var left = v * dt, y = q.y, tries = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, 2.7, -2.7], moved = 0;
+      while (left > 1e-4) {
+        var step = Math.min(left, 0.25), got = false;
+        for (var i = 0; i < tries.length && !got; i++) {
+          var a = want + tries[i] * (q.own < 0 ? -1 : 1), nx = q.x + Math.sin(a) * step, nz = q.z - Math.cos(a) * step, ny = treads(nx, nz, y);
+          if (ny === null || treads(q.x + Math.sin(a) * 0.7, q.z - Math.cos(a) * 0.7, y) === null) continue;
+          q.x = nx; q.z = nz; q.y = y = ny; q.way = a; got = true; moved += step;
+        }
+        if (!got) break;
+        left -= step;
+      }
+      q.step += moved;
+      q.turn += clamp(angle(q.way - q.turn), -TROT.turn * dt, TROT.turn * dt);
+      return moved;
+    }
+    function people() {
+      var out = [];
+      if (!W.fly && W.cam) out.push({ x: W.cam.x, z: W.cam.z, v: car.on ? Math.abs(car.v) : you.pace, me: true });
+      if (him.sewn && W.d.him) out.push({ x: him.x, z: him.z, v: 0 });
+      return out;
+    }
+    function herd(g, dt, who, wet, dark) {
+      var near = 1e9, from = null, afraid;
+      who.forEach(function (w) { g.list.forEach(function (q) { var l = Math.hypot(q.x - w.x, q.z - w.z); if (l < near) { near = l; from = w; } }); });
+      if (from && near < (from.me ? from.v > 3.4 ? SHY.run : SHY.deer : 3)) g.flee = 2.2; else if (g.flee > 0) g.flee -= dt;
+      afraid = g.flee > 0 && from;
+      if (afraid && g.list.length) { g.x = g.z = 0; g.list.forEach(function (q) { g.x += q.x / g.list.length; g.z += q.z / g.list.length; }); }
+      g.list.forEach(function (q, i) {
+        var v = 0, want = q.turn, seen = from && from.me && near < SHY.look, l;
+        q.lie = clamp(q.lie + (dark && !wet && !afraid && !seen && !q.watch && !q.goal ? dt * 0.4 : -dt * 2.5), 0, 1);
+        if (afraid) { if (q.lie < 0.4) { v = TROT.run; want = Math.atan2(q.x - from.x, -(q.z - from.z)) + 0.7 * q.own; } q.goal = null; q.to = 1; q.wait = 1 + 3 * (q.own + 0.5); }
+        else if (seen) { q.goal = null; q.to = 1; q.aside = clamp(angle(Math.atan2(from.x - q.x, -(from.z - q.z)) - q.turn), -1.2, 1.2); q.wait = 1.5 + 2 * (q.own + 0.5); }
+        else {
+          q.aside *= Math.max(0, 1 - dt * 2);
+          q.wait -= dt;
+          if (q.goal) { l = Math.hypot(q.goal.x - q.x, q.goal.z - q.z); if (l < 0.4 || q.wait < -25) { q.goal = null; q.wait = 4 + 12 * g.rnd(); } else { v = TROT.walk * (wet ? 1.8 : 1); want = Math.atan2(q.goal.x - q.x, -(q.goal.z - q.z)); } }
+          else if (q.wait < 0 && q.lie === 0) {
+            var c = wet && g.tree ? g.tree : g, r = wet && g.tree ? 4 : 8, d = g.rnd();
+            if (wet && g.tree && Math.hypot(q.x - c.x, q.z - c.z) < 4.5) { q.to = d < 0.7 ? 1 : 0; q.wait = 5 + 9 * g.rnd(); }
+            else if (dark && !q.watch) q.wait = 5;
+            else if (d < 0.45) { d = round_(g.rnd, c.x, c.z, 1.2, r); q.goal = meadow(d[0], d[1], 3, 0.6); q.to = 0.35; q.wait = 0; } else { q.to = d < 0.62 ? 1 : 0; q.wait = 3 + 10 * g.rnd(); if (q.to) q.aside = (g.rnd() - 0.5) * 1.6; }
+          }
+        }
+        q.v += (v - q.v) * Math.min(1, dt * (v > q.v ? 5 : 4)); if (!v && q.v < 0.05) q.v = 0;
+        if (q.v > 0.05 && hooves(q, v ? want : q.way, dt, q.v) < q.v * dt * 0.5) { q.v *= 0.5; if (q.goal) { q.goal = null; q.wait = 3; } }
+        q.up += clamp((q.goal || afraid ? Math.max(q.to, 0.35) : q.to) - q.up, -dt * 1.1, dt * 2.4);
+      });
+    }
+    function flock(g, dt, who, wet, dark) {
+      if (g.soar) { g.list.forEach(function (b) { b.a += b.s * 7.2 / b.r * dt; }); return; }
+      if (g.up !== undefined && g.up !== null) {
+        g.up += dt; var all = true;
+        g.list.forEach(function (b) {
+          var k = b.fly, s_ = k ? clamp((g.up - k.late) / k.secs, 0, 1) : 1, p;
+          if (!k) return;
+          if (s_ >= 1) { b.x = k.b[0]; b.y = k.b[1]; b.z = k.b[2]; b.fly = null; b.air = false; return; }
+          all = false; if (s_ <= 0) return;
+          p = aloft(b, s_); if (Math.hypot(p[0] - b.x, p[2] - b.z) > 1e-3) b.turn = Math.atan2(p[0] - b.x, -(p[2] - b.z));
+          b.climb = clamp((p[1] - b.y) / (dt * 9 || 1), -0.5, 0.7); b.x = p[0]; b.y = p[1]; b.z = p[2]; b.air = true; b.s = s_;
+        });
+        if (all) { g.up = null; g.wait = 50 + 130 * g.rnd(); }
+        return;
+      }
+      var from = null;
+      who.forEach(function (w) { g.list.forEach(function (b) { if (Math.hypot(b.x - w.x, b.z - w.z) < (w.me ? w.v > 3.4 ? SHY.flush : SHY.bird : 2.5)) from = w; }); });
+      if (!wet && !dark) g.wait -= dt;
+      g.hush = Math.max(0, (g.hush || 0) - dt);
+      if ((from || g.wait < 0) && !g.hush && g.list.length) { if (!goUp(g, from)) g.hush = 4; }
+    }
+    function graze(dt, moving, now) {
+      var n = Math.floor((now || Date.now()) / 36e5), c = W.view || W.cam, i, a = (W.skies || {}).now, wet = !!a && a[4] > 0.2, dark = W.night > 0.5, who = people();
+      if (zoo.land !== W.land) { zoo.land = W.land; zoo.groups = []; }
+      for (i = 0; i < HERDS + FLOCKS.length; i++) {
+        var g = zoo.groups[i];
+        if (!g || (g.hour !== n && (!g.list.length || !moving || Math.hypot(g.x - c.x, g.z - c.z) > 150 || (g.x - c.x) * Math.sin(c.yaw) - (g.z - c.z) * Math.cos(c.yaw) < -30))) g = zoo.groups[i] = group(i, n);
+        if (dt && moving) (g.kind === "deer" ? herd : flock)(g, dt, who, wet, dark);
+      }
+      return zoo.groups;
+    }
+    function passing(e, i) {
+      var a = (dice(e.lot.n, 1, 81) < 0.5 ? 1 : -1) * Math.PI / 2 + (dice(e.lot.n, 2, 82) - 0.5) * 0.7, far = -330 + 9.5 * e.t + 9 * (dice(i, e.lot.n, 83) - 0.5), off = 24 + 44 * dice(e.lot.n, 3, 84) + 15 * (dice(i, e.lot.n, 85) - 0.5) + 6 * Math.sin(far * 0.02);
+      return { kind: FLOCKS[2][0], air: true, x: Math.sin(a) * far, y: 32 + 5 * dice(i, e.lot.n, 86) + Math.max(0, Math.abs(far) - 165) * 0.36, z: off - Math.cos(a) * far, turn: a };
+    }
+    function whaling(e) {
+      var az = (dice(e.lot.n, 4, 87) < 0.6 ? -30 + 15 * dice(e.lot.n, 5, 88) : -84 + 9 * dice(e.lot.n, 5, 88)) * Math.PI / 180;
+      return { x: Math.sin(az) * 225, y: W.flood, z: -Math.cos(az) * 225, turn: az + 1.9, t: e.t, k: ease(e.k) };
+    }
+    W.passing = passing; W.whaling = whaling;
+    function roam(bind, dt, moving) {
+      if (W.quiet || !W.land || W.rise < 0.98 || !kit.mMul) return;
+      var gl = W.gl, u = W.prog.main.u.u_m, c = W.view, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), t = W.t, on = false, dark = W.night > 0.5, wide = Math.hypot(W.lens[0], 1);
+      if (dt || !zoo.groups.length || !moving) graze(dt, moving);
+      function seen(x, y, z, far) { var dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz, y - c.y), deep = dx * sn - dz * cs; return l < far && (Math.abs(c.pitch) > 0.9 || (deep > -3 && Math.abs(dx * cs + dz * sn) - Math.max(deep, 0) * W.lens[0] < 3 * wide)); }
+      function put(L) { if (!on) { bind("zoo"); on = true; } L.forEach(function (q) { gl.uniformMatrix4fv(u, false, q[1]); gl.drawArrays(gl.TRIANGLES, q[0].first, q[0].n); }); }
+      var e = W.ev;
+      if (e && e.k > 0 && e.kind === "crows") for (var j = 0; j < (W.phone ? 11 : 17); j++) { var q = passing(e, j); if (seen(q.x, q.y, q.z, 210)) { q.flap = 0.10 + 0.7 * Math.sin(t * 8.5 + j * 2.3); put(birdOf(kit, zoo.parts, q)); } }
+      if (e && e.k > 0 && e.kind === "whale") { q = whaling(e); if (seen(q.x, 0, q.z, 460)) put(whaleAt(kit, zoo.parts, q)); }
+      zoo.groups.forEach(function (g) {
+        if (W.flood > 0.5 && !g.soar) return;
+        g.list.forEach(function (b, i) {
+          if (g.kind === "deer") { if (seen(b.x, b.y, b.z, W.phone ? 140 : 190)) { b.afar = Math.hypot(b.x - c.x, b.z - c.z) > 60; put(deerPose(kit, zoo.parts, b)); } return; }
+          if (g.soar) { if (dark) return; var x = g.x + Math.cos(b.a) * b.r, z = g.z + Math.sin(b.a) * b.r, y = g.y + b.h + 0.8 * Math.sin(t * 0.3 + b.own * 6); if (seen(x, y, z, 150)) put(birdOf(kit, zoo.parts, { kind: g.kind, x: x, y: y, z: z, turn: b.a + Math.PI, air: true, bank: -0.30, flap: 0.12 + (Math.sin(t * 0.5 + b.own * 9) > 0.55 ? 0.5 * Math.sin(t * 6.5 + b.own * 9) : 0.05 * Math.sin(t * 2 + i)) })); return; }
+          if (!seen(b.x, b.y, b.z, (g.kind === "wren" ? 60 : 120) * (W.phone ? 0.75 : 1))) return;
+          var peck = b.own > 0.75 ? 0 : Math.max(0, Math.sin(t * 0.9 + b.own * 40) - 0.72) * 2.6;
+          put(birdOf(kit, zoo.parts, b.air ? { kind: g.kind, x: b.x, y: b.y + 0.15, z: b.z, turn: b.turn, air: true, pitch: b.climb, flap: b.s > 0.86 ? 0.5 : 0.10 + 0.75 * Math.sin(t * (g.kind === "wren" ? 21 : 10) + b.own * 30) } : { kind: g.kind, x: b.x, y: b.y, z: b.z, turn: b.turn, bob: dark || !moving ? 0 : peck }));
+        });
+      });
     }
     function vnorm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
     function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
@@ -3399,6 +4623,7 @@
       else { W.t = 37.5; W.night = dark; W.rise = 1; }
       W.flood = flooded(moving, dt);
       steer(dt, moving);
+      prowl(dt, moving);
       look(dt);
       var c = W.view, b = basis(), ar = W.cw / W.ch, half = Math.tan((ar < 0.8 ? 34 : ar < 1.2 ? 28 : 24) * Math.PI / 180), eye = [c.x, c.y, c.z], L = light();
       W.lens = [half * ar, half];
@@ -3415,6 +4640,8 @@
         gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 16);
         gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 28, 20);
       }
+      var air = airs(L, dt, moving).now, ev = happens(dt, moving), fog = ev.kind === "fog" && ev.k > 0, star = ev.kind === "stars" && ev.k > 0 ? shooting(ev) : null, glow_ = air[5] > 0.5 && moving ? bolt(W.t) : [0, 0];
+      if (glow_[1] > 0 && kit.rumble && !W.rolled) { W.rolled = true; kit.rumble(glow_[2]); } else if (!glow_[1]) W.rolled = false;
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
@@ -3441,8 +4668,10 @@
         pics.forEach(function (x) { if (!u["u_" + x[0]] || !W.tex[x[0]]) return; gl.activeTexture(gl.TEXTURE0 + x[1]); gl.bindTexture(gl.TEXTURE_2D, W.tex[x[0]]); gl.uniform1i(u["u_" + x[0]], x[1]); });
         if (u.u_res) gl.uniform2f(u.u_res, W.cw, W.ch);
         [["u_eye", eye], ["u_sun", L.sun], ["u_wave", L.wave], ["u_page", page], ["u_bone", bone], ["u_pen", pen], ["u_front", b.f]].forEach(function (x) { if (u[x[0]]) gl.uniform3fv(u[x[0]], x[1]); });
-        [["u_time", W.t % 1800], ["u_night", W.night], ["u_gloom", L.gloom], ["u_lit", lit], ["u_shadows", W.size && W.rise > 0.98 ? 1 : 0], ["u_chop", L.chop], ["u_rise", W.rise], ["u_rain", L.rain], ["u_flood", W.flood], ["u_px", clamp(Math.min(W.cw, W.ch * 1.7) / 1350, W.phone ? 0.8 : 0.55, 2.4)], ["u_turn", Math.round(c.yaw / q90) * q90], ["u_went", ((W.went + 0.3 * W.t) % 1024 + 1024) % 1024]].forEach(function (x) { if (u[x[0]]) gl.uniform1f(u[x[0]], x[1]); });
+        [["u_time", W.t % 1800], ["u_night", W.night], ["u_gloom", L.gloom], ["u_lit", lit], ["u_shadows", W.size && W.rise > 0.98 ? 1 : 0], ["u_chop", L.chop], ["u_rise", W.rise], ["u_flood", W.flood], ["u_px", clamp(Math.min(W.cw, W.ch * 1.7) / 1350, W.phone ? 0.8 : 0.55, 2.4)], ["u_turn", Math.round(c.yaw / q90) * q90], ["u_went", ((W.went + 0.3 * W.t) % 1024 + 1024) % 1024]].forEach(function (x) { if (u[x[0]]) gl.uniform1f(u[x[0]], x[1]); });
         if (u.u_lamps) gl.uniform4fv(u.u_lamps, W.lamps);
+        if (u.u_sky) gl.uniform4f(u.u_sky, air[0], air[1], air[2], air[3]);
+        if (u.u_fog) gl.uniform2f(u.u_fog, fog ? 0.95 * ease(ev.k) : 0, fog ? -230 + 520 * ease(ev.t / 75) : 0);
         if (u.u_fold) gl.uniform2f(u.u_fold, twice ? 1.0 : 1.15, twice ? 0.62 : 0.86);
         if (u.u_sm) gl.uniformMatrix4fv(u.u_sm, false, sm);
         if (u.u_vp) gl.uniformMatrix4fv(u.u_vp, false, W.vp);
@@ -3499,12 +4728,15 @@
       if (W.extra) W.extra({ gl: gl, prog: P.main, bind: bind, t: W.t, dt: step, moving: moving });
       W.self({ bind: bind, dt: step, moving: moving });
       if (W.n.ships) ride(bind, L.chop);
+      roam(bind, step, moving);
       hover(bind, step, moving);
+      drawWild(bind);
       if (!again) onAir(common, only, now);
       step = 0;
       }
       common(P.sky);
       gl.uniform3fv(P.sky.u.u_right, b.r); gl.uniform3fv(P.sky.u.u_up, b.u); gl.uniform3fv(P.sky.u.u_fwd, b.f); gl.uniform2fv(P.sky.u.u_lens, W.lens);
+      gl.uniform1f(P.sky.u.u_puff, air[6]); gl.uniform2f(P.sky.u.u_bolt, glow_[0], 0.42 * glow_[1] * (air[5] - 0.5) * 2); gl.uniform3f(P.sky.u.u_ev, ev.kind === "bow" ? 0.85 * ease(ev.k) : 0, ev.kind === "lights" ? ease(ev.k) * (W.night > 0.5 ? 1 : 0) : 0, star ? star[4] * ease(ev.k) : 0); gl.uniform4f(P.sky.u.u_met, star ? star[0] : 0, star ? star[1] : 0, star ? star[2] : 0, star ? star[3] : 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, W.buf.tri);
       only(1);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
@@ -3533,6 +4765,7 @@
         gl.drawArrays(gl.TRIANGLES, 0, W.n.rays);
       }
       shine(common, only);
+      pools(common, only);
       guarded(common, only);
       if (W.n.dots) {
         common(P.dots);
@@ -3544,6 +4777,7 @@
         gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 32, 28);
         gl.drawArrays(gl.POINTS, 0, W.n.dots);
       }
+      falls(common, only, L);
       gl.depthMask(true);
       gl.activeTexture(gl.TEXTURE0);
       tags(now);
@@ -3575,7 +4809,7 @@
         c.x = g.a.x + (g.b.x - g.a.x) * q; c.z = g.a.z + (g.b.z - g.a.z) * q; c.y = g.a.y + (g.b.y - g.a.y) * q + arc;
         c.yaw = g.a.yaw + g.turn * q; c.pitch = g.a.pitch + (g.b.pitch - g.a.pitch) * q;
         c.y = Math.max(c.y, groundAt(c.x, c.z) + 1.2);
-        if (!W.fly && g.far > 3) { you.y = c.y - EYE; you.air = false; you.pace = you.flow = you.gait = you.soft = 0; you.turn = c.yaw; if (car.on) { car.x = c.x; car.z = c.z; car.turn = c.yaw; car.open = 0; } }
+        if (!W.fly && g.far > 3) { you.y = c.y - EYE; you.air = false; you.pace = you.flow = you.gait = you.soft = 0; you.turn = c.yaw; if (car.on) { car.x = c.x; car.z = c.z; car.turn = car.way = c.yaw; car.open = 0; } }
         else if (!W.fly && !car.on) { weigh(you, c, moving ? dt : 0); if (!moving) { you.y = groundAt(c.x, c.z); you.air = false; } eased(you, dt, moving); you.gait *= moving ? Math.max(0, 1 - dt * 12) : 0; }
         if (g.t >= 1) { W.go = null; c.yaw = g.b.yaw; W.dirty = true; if (g.done) g.done(); }
         return;
@@ -3756,6 +4990,7 @@
       });
       if (him.sewn && W.d.him) { var hq = hitCyl(o, d, { x: him.x, z: him.z, r: W.fly ? 2.2 : 0.95, y0: him.y - 0.3, y1: him.y + 2.7 }); if (hq < reach && (!best || hq < best.s)) best = { s: hq, t: { kind: "him", x: him.x, z: him.z, r: 1, y0: 0, y1: 2.6 } }; }
       if (!car.on && car.open > 0.5) { var bq = hitCyl(o, d, { x: car.x, z: car.z, r: W.fly ? 2.4 : 1.7, y0: car.y, y1: car.y + 2 }); if (bq < reach && (!best || bq < best.s)) best = { s: bq, t: { kind: "car", x: car.x, z: car.z, r: 1.6, y0: car.y, y1: car.y + 2 } }; }
+      best = beastAt(o, d, best ? best.s : reach) || best;
       var land_ = meetsLand(o, d, Math.min(reach, s + 3, best ? best.s : 1e9));
       var on_ = land_ < Infinity && [o[0] + d[0] * land_, o[2] + d[2] * land_], isle_ = on_ && isleAt(on_[0], on_[1]) !== null && W.things.filter(function (t) { return t.kind === "island" && Math.hypot(on_[0] - t.x, on_[1] - t.z) < t.r; })[0];
       if (isle_) { var by_ = press && beneath(px, py); return by_ && by_.s < land_ ? by_ : { s: land_, t: isle_ }; }
@@ -3897,7 +5132,7 @@
       W.tagged = now;
       if (!moves() || now - (W.taken ? W.taken.at : -1e9) > 400) {
         var o = W.stage.getBoundingClientRect();
-        W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
+        W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .vz-who:not(.hidden), .vz-life:not(.hidden), .vz-wildbox, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
         W.taken.at = now;
       }
       var used = W.taken.slice(), mid = W.solid.length && project(LAMP.x, (LAMP.deck + LAMP.top) / 2, LAMP.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (LAMP.top - LAMP.deck) / 2;
@@ -3973,7 +5208,7 @@
         e.preventDefault();
         if (e.code === "KeyQ") board(!car.on); else eyes(!W.eyes);
       });
-      function spaced(e) { return here() && !W.fly && e.code === "Space" && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest(".tr-box, dialog, [role=dialog]")); }
+      function spaced(e) { return here() && !W.fly && e.code === "Space" && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest(".tr-box, .vz-wear, dialog, [role=dialog]")); }
       window.addEventListener("keydown", function (e) { if (!spaced(e)) return; e.preventDefault(); kit.hideTip(); if (!e.repeat) jump(); });
       window.addEventListener("keyup", function (e) { if (spaced(e)) e.preventDefault(); });
       window.addEventListener("keyup", function (e) { if (KEYS[e.code]) { W.keys[KEYS[e.code]] = false; W.dirty = true; } });
@@ -4106,8 +5341,12 @@
       resize: resize, wake: wake, overview: overview, mode: mode, go: go, reveal: reveal, zoom: zoom,
       find: function (kind, key) { return W.things.filter(function (t) { return t.kind === kind && (kind === "name" ? t.t === key : kind === "island" ? t.d.key === key : kind === "point" ? t.p.id === key : kind === "side" ? t.who === key : kind === "ship" && key ? t.s.key === key : kind === "farm" && key ? !!t.d && t.d.key === key : true); })[0]; },
       stick: function (v) { W.stick = v; if (v) { you.path = null; W.go = null; } wake(); },
+      dress: dress, wardrobe: wardrobe, likeness: likeness,
       ride: board, beside: beside_, eyes: eyes, jump: jump,
       bare: function (on) { W.bare = on; W.close = null; W.taken = null; kit.hideTip(); [].forEach.call(W.tagBox ? W.tagBox.querySelectorAll(".vz-l-near") : [], function (e) { e.remove(); }); wake(); }, moves: moves,
+      events: function (on) { W.quiet = !on; wake(); },
+      wild: function (on) { on = !!on; if (on !== W.wild) { W.wild = on; W.beasts = null; you.shove = null; W.stood = false; } W.lifeSaid = null; tell(); wake(); },
+      purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); }, mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; },
       group: function (id) { if (W.group === id) return; W.group = id; if (W.gl && !W.lost && W.d) build(); wake(); },
       call: function (on, cover) { him.called = on; him.came = false; him.cover = cover || 0; if (on) him.wait = 16; wake(); },
       thinks: function (on) { if (on !== him.thinks) { him.thinks = on; wake(); } },
@@ -4147,7 +5386,10 @@
     }
   };
   window.SystemViz.aviary = aviary;
+  window.SystemViz.packet = packet;
   window.SystemViz.labels = { stoodBefore: stoodBefore, gapTo: gapTo, NAMED: NAMED, LEFT: LEFT };
+  window.SystemViz.air = { AIRS: AIRS, airOf: airOf, TURNS: TURNS, BOLT: BOLT, bolt: bolt, HAPPENS: HAPPENS, SLOT: SLOT, lot: lot, canBe: canBe };
   window.SystemViz.land = { relief: relief, landform: landform, rimOf: rimOf, TERRACE: TERRACE, BLUFF: BLUFF, CRAGS: CRAGS, SKIRT: SKIRT, RANGE: RANGE, BAY: BAY, EYES: EYES, KEEP: KEEP, LANDS: LANDS };
-  window.SystemViz.built = { etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, amphibian: amphibian, WHEEL: WHEEL, DRAFT: DRAFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
+  window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
+  Object.assign(window.SystemViz.built, { LIFE: LIFE, BEASTS: BEASTS, vital: vital, purse: purse, mend: mend, smite: smite, rouse: rouse, trickle: trickle, menagerie: menagerie, beastPose: beastPose });
 })();
