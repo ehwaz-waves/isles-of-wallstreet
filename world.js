@@ -1751,7 +1751,7 @@
     return H.sand >= 1;
   }
   var BEASTS = {
-    shark: { n: 4, sees: 26, leaves: 42, v: 5.6, stroll: 1.3, near: 1.2, warns: 0.85, r: 0.8, name: "A Wall Street shark", hint: "Shark: jump as it comes, or get to the shallows", trick: "It keeps to deep water: circles you, then darts straight at where you are. Jump over it, step aside, or wade to where it's shallow. It can bump what you ride, and no more." },
+    shark: { n: 4, sees: 26, leaves: 42, v: 5.6, stroll: 1.3, near: 1.2, warns: 0.85, r: 0.8, name: "A Wall Street shark", hint: "Shark: jump as it comes, or get to the shallows", ridden: "Shark: speed up, or steer for the shallows", trick: "It keeps to deep water: circles you, then darts straight at where you are. Jump over it, step aside, or wade to where it's shallow. It bites on the hover bike too: speed away from it." },
     quant: { n: 3, sees: 19, leaves: 30, v: 13, stroll: 5, near: 0.85, warns: 0.75, r: 0.35, name: "A quant", hint: "Quant: it goes where you're heading, so turn", trick: "From a hedge fund. It works out where you'll be and gets there in one quick straight step, along the dots you see on the ground. Change direction." },
     seller: { n: 2, sees: 17, leaves: 25, v: 0.85, stroll: 0.45, near: 5, warns: 0, r: 0.55, name: "An option seller", hint: "Option seller: time runs out near it, so walk off", trick: "From an institution. Slow, and patient: inside the clock on the ground around it your health runs out by the second, as time eats an option. You walk faster than it does." },
     zombie: { n: 6, crowd: 3, sees: 15, leaves: 24, v: 1.15, stroll: 0.5, near: 0.85, warns: 0.75, r: 0.35, name: "A zombie fund", hint: "Zombie funds: they fall as they grab, so go round", trick: "It should have closed years ago. Slow, never alone, and it falls flat as it grabs at you. Walk round it while it's down: it always gets up again." },
@@ -4013,9 +4013,10 @@
     function safe(x, z, gap) { return HAVEN.some(function (q) { return Math.hypot(x - q[0], z - q[1]) < q[2] + (gap || 0); }); }
     function deep(x, z, r) { for (var i = 0; i < 9; i++) if (high(i ? x + r * Math.cos(i * 0.7854) : x, i ? z + r * Math.sin(i * 0.7854) : z) > W.flood + 0.02) return false; return true; }
     function roomy(x, z) { return Math.max(Math.abs(x), Math.abs(z)) < 320 && deep(x, z, SHALLOWS) && open(x, z, 1.6) && !safe(x, z, 2) && W.fleet.every(function (f) { return Math.hypot(f.x - x, f.z - z) > 10; }) && !(him.sewn && W.d.him && Math.hypot(him.x - x, him.z - z) < 2.6); }
+    function riding() { return !W.fly && car.on && !(W.go && W.go.far > 3); }
     function playing() {
       var r = W.reading ? W.reading() : "";
-      return onfoot() && W.rise > 0.98 && !W.calmed && !W.pitch && !him.called && !(r && (r !== "looks" || you.v < 0.3)) && (you.v > 0.1 || performance.now() - W.touched < 20000);
+      return (onfoot() || riding()) && W.rise > 0.98 && !W.calmed && !W.pitch && !him.called && !(r && (r !== "looks" || you.v < 0.3)) && ((car.on ? Math.abs(car.v) > 1 : you.v > 0.1) || performance.now() - W.touched < 20000);
     }
     function poor() { return W.health.now <= Math.max(1, Math.floor(W.health.most / 3)); }
     function den() {
@@ -4104,12 +4105,14 @@
       return clear(LAMP.x + 0.4, LAMP.z + 7, 1);
     }
     function felled() {
-      var c = W.cam, at = wakeAt(c.x, c.z);
+      var c = W.cam, at = wakeAt(c.x, c.z), rode = car.on;
+      car.on = false; car.v = car.pull = 0; W.rides = false;
       rouse(W.health);
       Object.assign(you, { shove: null, path: null, pace: 0, flow: 0, v: 0, gait: 0, soft: 0, air: false, open: 0, near: 1, lift: 0, slip: [0, 0, 0], y: groundAt(at.x, at.z), at: [at.x, at.z], turn: Math.atan2(LAMP.x - at.x, -(LAMP.z - at.z)) });
       Object.assign(c, { x: at.x, y: you.y + EYE, z: at.z, yaw: you.turn, pitch: 0.10 });
       W.go = null; W.calm = W.t + 3; W.woke = true;
       W.beasts.forEach(homed);
+      if (rode) feet();
       if (W.onfell) W.onfell();
     }
     function homed(q) {
@@ -4152,7 +4155,7 @@
             x = q.x + Math.sin(q.turn) * 10.5 * dt / n; z = q.z - Math.cos(q.turn) * 10.5 * dt / n; q.left -= 10.5 * dt / n;
             if (!roomy(x, z) || q.left < 0) { set_(q, "rest"); break; }
             q.x = x; q.z = z;
-            if (Math.hypot(c.x - x, c.z - z) < K.near + (W.rides ? 0.9 : 0)) { if (W.rides) { bumped(q); set_(q, "rest"); } else if (reaches(q, x, z, K.near) && hit(q) && q.is === "lunge") set_(q, "rest"); }
+            if (Math.hypot(c.x - x, c.z - z) < K.near + (W.rides ? 0.9 : 0)) { if (W.rides) { if (bitten(q) && q.is === "lunge") set_(q, "rest"); } else if (reaches(q, x, z, K.near) && hit(q) && q.is === "lunge") set_(q, "rest"); }
           }
           q.act = Math.min(1, q.act + dt * 6);
         } else if (q.is === "rest") { swim(q, q.turn, 4, dt, 1); q.act = Math.max(0, q.act - dt * 1.5); if (q.at > 2.4) { q.round = 1; set_(q, may ? "hunt" : "idle"); } }
@@ -4212,7 +4215,13 @@
       q.go += ((dt && got / dt > 0.15 ? 1 : 0) - q.go) * Math.min(1, dt * 7);
       q.look += (clamp(far < K.sees && !W.fly ? angle(to - q.turn) : 0.5 * Math.sin(W.t * 0.5 + q.home[0]), -0.9, 0.9) - q.look) * Math.min(1, dt * 3);
     }
-    function bumped(q) { car.v *= 0.5; if (isNum(car.roll)) car.roll += 0.20 * q.hand; if (isNum(car.tip)) car.tip += 0.08; W.calm = W.t + LIFE.spare; }
+    function bitten(q) {
+      if (W.t < W.calm || !W.rides) return false;
+      car.v *= 0.5; if (isNum(car.roll)) car.roll += 0.20 * q.hand; if (isNum(car.tip)) car.tip += 0.08;
+      W.calm = W.struck = W.t; W.calm += LIFE.spare;
+      if (smite(W.health)) felled();
+      return true;
+    }
     function shoved(dt) {
       var p = you.shove, c = W.cam, far = Math.min(p.left, 12 * dt), n = Math.max(1, Math.ceil(far / 0.2)), i;
       for (i = 0; i < n; i++) tread(you, c, p.x, p.z, far / n, 0.5, bump, far / n);
@@ -4226,7 +4235,7 @@
       if (!moving) { if (!W.stood) W.beasts.forEach(homed); W.stood = true; W.may = false; you.shove = null; tell(); return; }
       W.stood = false;
       landed = W.aloft && !W.fly && !W.go; W.aloft = W.fly || !!(W.go && W.go.far > 3);
-      W.may = playing(); W.rides = !W.fly && car.on && W.rise > 0.98; W.eaten = null;
+      W.rides = riding() && playing(); W.may = !W.rides && playing(); W.eaten = null;
       if (!W.may && !W.rides) W.calm = Math.max(W.calm, W.t + 2.5);
       if (you.shove) shoved(dt);
       W.beasts.forEach(function (q) {
@@ -4244,12 +4253,12 @@
     }
     function tell() {
       var H = W.health, c = W.cam, q = null, low = Infinity, d, side = "", say;
-      if (W.wild && W.beasts && W.may) W.beasts.forEach(function (o) { var l = o.far - (o.is === "wind" ? 30 : 0) - (o === W.eaten ? 40 : 0) - (o.is === "ring" ? 20 : 0); if (after(o) && l < low) { low = l; q = o; } });
+      if (W.wild && W.beasts && (W.may || W.rides)) W.beasts.forEach(function (o) { if (W.rides && o.who !== "shark") return; var l = o.far - (o.is === "wind" ? 30 : 0) - (o === W.eaten ? 40 : 0) - (o.is === "ring" ? 20 : 0); if (after(o) && l < low) { low = l; q = o; } });
       if (q) { d = angle(Math.atan2(q.x - c.x, -(q.z - c.z)) - c.yaw); side = Math.abs(d) < 0.55 ? "ahead" : Math.abs(d) > 2.4 ? "behind" : d > 0 ? "right" : "left"; }
-      say = [H.now, H.most, Math.round(H.sand * 12), q ? q.who : "", side, W.fly, W.wild, !!W.game, !!W.woke].join();
+      say = [H.now, H.most, Math.round(H.sand * 12), q ? q.who : "", side, W.fly, W.wild, !!W.game, !!W.woke, !!W.rides].join();
       if (say === W.lifeSaid) return;
       W.lifeSaid = say;
-      if (W.onlife) W.onlife({ now: H.now, most: H.most, sand: H.sand, who: q ? q.who : null, hint: q ? BEASTS[q.who].hint : null, side: side, show: !W.fly && (W.wild || !!W.game), woke: !!W.woke, ring: !!(q && q.who === "caller") });
+      if (W.onlife) W.onlife({ now: H.now, most: H.most, sand: H.sand, who: q ? q.who : null, hint: q ? W.rides && BEASTS[q.who].ridden || BEASTS[q.who].hint : null, side: side, show: !W.fly && (W.wild || !!W.game), woke: !!W.woke, ring: !!(q && q.who === "caller") });
       W.woke = false;
     }
     function omen() {
