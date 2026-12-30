@@ -52,7 +52,7 @@
   function cash(m) { var a = Math.abs(m); return "$" + (a >= 1e6 ? (a / 1e6).toFixed(2) + " trillion" : a >= 1e5 ? Math.round(a / 1000) + " billion" : a >= 1000 ? (a / 1000).toFixed(1) + " billion" : a + " million"); }
   function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
   function usd(v) { var p = Math.abs(v).toFixed(2).replace(/\.00$/, "").split("."); p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, ","); return (v < 0 ? "\u2212$" : "$") + p.join("."); }
-  function price(v) { return "$" + v.toFixed(2); }
+  function price(v) { return "$" + v.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ","); }
   function sv(tag, props) {
     var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.keys(props || {}).forEach(function (k) { if (props[k] !== null && props[k] !== undefined && props[k] !== false) el.setAttribute(k, props[k]); });
