@@ -130,6 +130,98 @@
       var now = Math.sqrt((FORGET * v + (1 - FORGET) * move * move) * 252) * 100, was = Math.sqrt(v * 252) * 100;
       return { value: now, prev: move < 0 ? was : now, was: was, day: q.of, move: q.price / before - 1, live: q.live, old: q.old };
     }
+    var LONG_W = [["trend", 0.23], ["volatility", 0.1]], SHORT_W = [["trigger", 0.35], ["break", 0.2], ["squeeze", 0.15], ["rally", 0.1], ["rotation", 0.1], ["longtrend", 0.2]], LOOK = 10, LEVEL = 0.005, SC = {};
+    function clip(x) { return x < -1 ? -1 : x > 1 ? 1 : x; }
+    function part(key, cat, w, score) { return { key: key, cat: cat, w: w, score: score === null ? null : Math.round(clip(score) * 1000) / 1000 }; }
+    function avgOf(v, n, off) { off = off || 0; if (v.length < n + off) return null; for (var s = 0, j = v.length - n - off; j < v.length - off; j++) s += v[j]; return s / n; }
+    function avgs(v, n) { for (var out = [], s = 0, j = 0; j < v.length; j++) { s += v[j]; if (j >= n) s -= v[j - n]; out.push(j >= n - 1 ? s / n : null); } return out; }
+    function change(v, n) { return v.length <= n || !v[v.length - 1 - n] ? null : v[v.length - 1] / v[v.length - 1 - n] - 1; }
+    function sigma(v, n, least) {
+      var w = v.slice(-(n + 1)), r = [], m = 0, s = 0, j;
+      for (j = 1; j < w.length; j++) if (w[j] > 0 && w[j - 1] > 0) r.push(Math.log(w[j] / w[j - 1]));
+      if (r.length < least) return null;
+      for (j = 0; j < r.length; j++) m += r[j];
+      m /= r.length;
+      for (j = 0; j < r.length; j++) s += (r[j] - m) * (r[j] - m);
+      return Math.sqrt(s / (r.length - 1));
+    }
+    function rsi(v) {
+      var n = 14, up = 0, dn = 0, d, j;
+      if (v.length < n + 1) return null;
+      for (j = 1; j <= n; j++) { up += Math.max(v[j] - v[j - 1], 0); dn += Math.max(v[j - 1] - v[j], 0); }
+      up /= n; dn /= n;
+      for (j = n + 1; j < v.length; j++) { d = v[j] - v[j - 1]; up = (up * (n - 1) + Math.max(d, 0)) / n; dn = (dn * (n - 1) + Math.max(-d, 0)) / n; }
+      return dn === 0 ? (up > 0 ? 100 : 50) : 100 - 100 / (1 + up / dn);
+    }
+    function momentum(idx, v, q) {
+      var tries = [[12, 252], [6, 126]], t, a, b, b0, b1;
+      for (t = 0; t < tries.length; t++) {
+        if (v.length <= tries[t][1]) continue;
+        a = v.length - 1 - tries[t][1]; b = v.length - 1 - 21; b0 = q(idx[a]); b1 = q(idx[b]);
+        if (!(v[a] && v[b] && b0 && b1)) return null;
+        return { months: tries[t][0], own: v[b] / v[a] - 1, bench: b1 / b0 - 1, rel: v[b] / v[a] - 1 - (b1 / b0 - 1) };
+      }
+      return null;
+    }
+    function trendOf(idx, v, q) {
+      var p = v[v.length - 1], ma2 = avgOf(v, 200), ma1 = avgOf(v, 100), n = ma2 ? 200 : 100, ma = ma2 || ma1, was = avgOf(v, n, 20), out = [], read = {}, sl, mo, m50, m50was;
+      if (ma) {
+        sl = was ? ma / was - 1 : null; read.lt = { n: n, dist: p / ma - 1, slope: sl };
+        out.push(part("lt_trend", "trend", 1, 0.6 * clip((p / ma - 1) / 0.05) + 0.4 * (sl !== null ? clip(sl / 0.03) : 0)));
+      } else out.push(part("lt_trend", "trend", 1, null));
+      mo = momentum(idx, v, q); read.mom = mo;
+      out.push(part("momentum", "trend", 0.75, mo ? mo.rel / 0.4 : null));
+      m50 = avgOf(v, 50); m50was = avgOf(v, 50, 10);
+      if (m50 && m50was) { read.mid = { dist: p / m50 - 1, slope: m50 / m50was - 1 }; out.push(part("mt_trend", "trend", 0.5, 0.6 * clip((p / m50 - 1) / 0.05) + 0.4 * clip((m50 / m50was - 1) / 0.03))); }
+      return { parts: out, read: read };
+    }
+    function shortState(v) {
+      var n = v.length, ma = avgs(v, 50), last = v[n - 1], below = 0, prior = v.slice(-253, -5), j, s;
+      for (j = n - LOOK; j < n; j++) if (ma[j] !== null && v[j] < ma[j]) below++;
+      s = { close: last, ma50: ma[n - 1], slope: ma[n - 1 - LOOK] ? ma[n - 1] / ma[n - 1 - LOOK] - 1 : null, dist50: last / ma[n - 1] - 1, below: below, low20: Math.min.apply(null, v.slice(-21, -1)), low63: n >= 64 ? Math.min.apply(null, v.slice(-64, -1)) : null, ma200: avgOf(v, 200), rsi: rsi(v) };
+      s.dist200 = s.ma200 ? last / s.ma200 - 1 : null;
+      s.newHigh = prior.length > 0 && Math.max.apply(null, v.slice(-5)) >= Math.max.apply(null, prior);
+      s.nearHigh = prior.length > 0 && last >= 0.97 * Math.max.apply(null, v.slice(-253));
+      return s;
+    }
+    function trigger(s) {
+      var d = s.dist50, sl = s.slope, depth;
+      if (d >= 0) return -(0.2 + 0.8 * Math.min(1, d / 0.1));
+      depth = 0.4 + 0.6 * Math.min(1, -d / 0.02);
+      if (sl !== null && sl < -LEVEL) return (0.6 + 0.4 * s.below / LOOK) * depth;
+      if (sl !== null && sl <= LEVEL) return (0.25 + 0.25 * s.below / LOOK) * depth;
+      return (0.1 + 0.1 * s.below / LOOK) * depth;
+    }
+    function combine(parts, weights) {
+      var total = 0, tw = 0, cats = {};
+      weights.forEach(function (c) {
+        var w = 0, sum = 0;
+        parts.forEach(function (x) { if (x.cat === c[0] && x.score !== null && x.w) { w += x.w; sum += x.w * x.score; } });
+        cats[c[0]] = w ? sum / w : null; total += c[1] * (w ? sum / w : 0); tw += c[1];
+      });
+      return { score: Math.round((50 + 50 * (total / tw)) * 10) / 10, cats: cats };
+    }
+    function score(key, ms) {
+      if (!known(key) || !F.close.QQQ) return null;
+      var st = stepAt(ms), i = fi(st.day), idx = [], v = [], Q = F.close.QQQ, qv = [], c = F.close[key], j, k, hi = 0;
+      i = i < 0 ? F.days.length - 1 : st.k >= steps(st.day) ? i : i - 1;
+      if (SC[key + ":" + i] !== undefined) return SC[key + ":" + i];
+      for (j = 0; j <= i; j++) { if (c[j]) { idx.push(j); v.push(c[j] / 100); } if (Q[j]) qv.push(Q[j] / 100); }
+      if (v.length < 60) return SC[key + ":" + i] = null;
+      var q = function (n) { for (var m = n; m >= 0; m--) if (Q[m]) return Q[m] / 100; return null; };
+      var T = trendOf(idx, v, q), sg = sigma(v, 63, 20), s = shortState(v), r20 = change(v, 20), q20 = change(qv, 20), rel = r20 !== null && q20 !== null ? r20 - q20 : null, used, w = 0, sum = 0, L, S, d2 = s.dist200, r = s.rsi;
+      var lp = T.parts.concat(sg ? [part("vol63", "volatility", 1, (0.35 - sg * Math.sqrt(252)) / 0.25)] : []);
+      used = T.parts.filter(function (x) { return x.score !== null && x.w; });
+      used.forEach(function (x) { w += x.w; sum += x.w * x.score; });
+      var sp = [part("s_trigger", "trigger", 1, trigger(s)), part("s_low", "break", 1, s.low63 && s.close < s.low63 ? 1 : s.close < s.low20 ? 0.6 : s.close <= s.low20 * 1.02 ? 0.2 : 0)]
+        .concat(d2 !== null ? [part("s_200", "break", 1, d2 < -0.015 ? 0.4 + 0.6 * Math.min(1, (-d2 - 0.015) / 0.05) : d2 > 0.015 ? -0.3 * Math.min(1, (d2 - 0.015) / 0.1) : 0)] : [], [part("s_rally", "rally", 1, 0)],
+          r !== null ? [part("s_rsi", "squeeze", 1, r >= 70 ? -1 : r >= 60 ? -(r - 60) / 10 : r >= 45 ? 0 : r >= 30 ? 0.3 : -0.3)] : [], [part("s_high", "squeeze", 1, s.newHigh ? -1 : s.nearHigh ? -0.5 : 0)],
+          rel !== null ? [part("s_rel", "rotation", 1, -rel / 0.1)] : [], [part("s_trend", "longtrend", 1, w ? -(sum / w) : null)]);
+      L = combine(lp, LONG_W); S = combine(sp, SHORT_W);
+      for (j = Math.max(0, v.length - 252), k = j; j < v.length; j++) if (v[j] > hi) { hi = v[j]; k = j; }
+      return SC[key + ":" + i] = { long: L.score, short: S.score, day: F.days[i], n: v.length, price: v[v.length - 1], high: hi, highDay: F.days[idx[k]], under: 1 - v[v.length - 1] / hi, swing: sg ? sg * Math.sqrt(252) : null, trend: T.read.lt || null, mid: T.read.mid || null,
+        mom: T.read.mom, rel: rel, cats: { long: L.cats, short: S.cats }, parts: { long: lp, short: sp }, s: { dist50: s.dist50, slope: s.slope, below: s.below, low20: s.low20, low63: s.low63, dist200: d2, rsi: r, newHigh: s.newHigh, nearHigh: s.nearHigh } };
+    }
     function next(ms) {
       var e = et(ms), day = e.day, k;
       if (trading(day) && e.min < closes(day)) k = e.min < BELL ? 0 : Math.floor((e.min - BELL) / STEP) + 1; else { day = nextDay(day); k = 0; }
@@ -184,7 +276,7 @@
       return out;
     }
     M = { spec: spec, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: stepAt, next: next, quote: quote, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll,
-      known: known, replays: replays, ground: ground, sacks: sacks, corn: corn, since: since, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
+      known: known, replays: replays, ground: ground, sacks: sacks, corn: corn, since: since, sea: sea, score: score, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by, qqq: !!F.close.QQQ } : null,
       splits: function () { return F ? (F.splits || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }) : []; }, newest: function () { return F ? F.days[F.days.length - 1] : null; } };
     return M;
   }
@@ -193,8 +285,11 @@
     var R = M.spec.rules, S = null, VERSION = 1;
     var C = R.corn, HOUR = 3600000;
     function fresh() { return { v: VERSION, given: R.start, packs: [], broke: 0, crops: [], corn: { sold: 0, made: 0, spoiled: 0, lost: 0, net: 0 } }; }
-    function load() { var raw = null; try { raw = store.get(); } catch (e) { raw = null; } try { S = raw ? JSON.parse(raw) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); if (!Array.isArray(S.crops) || !S.corn) { S.crops = []; S.corn = fresh().corn; } return S; }
-    function save() { if (!S.packs.length && !S.crops.length && !S.corn.sold && !S.corn.spoiled && !bags().length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } return; } try { store.set(JSON.stringify(S)); } catch (e) {  } }
+    var seen = null;
+    function raw() { try { return store.get(); } catch (e) { return seen; } }
+    function sync() { return raw() !== seen && !!load(); }
+    function load() { seen = raw(); try { S = seen ? JSON.parse(seen) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); if (!Array.isArray(S.crops) || !S.corn) { S.crops = []; S.corn = fresh().corn; } return S; }
+    function save() { if (!S.packs.length && !S.crops.length && !S.corn.sold && !S.corn.spoiled && !bags().length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } } else { try { store.set(JSON.stringify(S)); } catch (e) {  } } seen = raw(); }
     function live() { return S.packs.filter(function (p) { return !p.how; }); }
     function bank() { var b = S.given; S.packs.forEach(function (p) { if (p.over) return; b -= p.paid; if (p.how) b += p.got; }); S.crops.forEach(function (c) { b -= c.paid; }); return Math.round((b + S.corn.net) * 100) / 100; }
     function buyAt(p) { return p + Math.max(R.cent, R.cost * p); }
@@ -203,6 +298,7 @@
     function sells(name) { return M.known(name); }
     function invented(p) { return /^[a-z]+$/.test(p.name); }
     function retire(ms) {
+      sync();
       var old = S.packs.filter(function (p) { return !p.how && invented(p); });
       old.forEach(function (p) { p.how = "gone"; p.ended = ms; p.got = p.paid; });
       if (old.length) save();
@@ -266,7 +362,7 @@
       if (!h.open) return h.why;
       if (unpriced(name, ms)) return unpriced(name, ms);
       if (live().length >= R.belt) return "Your belt is full: " + R.belt + " bottles. Sell one first.";
-      if (bank() < R.pack) return "A pack costs $" + R.pack + ", and the bank has $" + bank().toFixed(2) + ".";
+      if (bank() < R.pack) return "A pack costs $" + R.pack + ", and the bank has $" + bank().toFixed(2) + "." + (live().length || !counts(ms) ? "" : " Your corn brings more once it's ripe and sold.");
       return null;
     }
     function noSale(p, ms) {
@@ -279,6 +375,7 @@
     }
     function none(side) { return "No " + ({ C: "call", P: "put" }[(sideOf(side) || {}).cps] || "contract") + " of a kind it sells is priced over " + R.cheapest + " a share now."; }
     function buy(ms, name, seed, side) {
+      sync();
       var why = noPack(ms, name);
       side = side === undefined ? "surprise" : side;
       if (!sideOf(side)) return { why: "Long, short or a surprise." };
@@ -292,6 +389,7 @@
       return { pack: p };
     }
     function sell(ms, id) {
+      sync();
       var p = S.packs.filter(function (q) { return q.id === id; })[0], why = p ? noSale(p, ms) : "No such bottle.";
       if (why) return { why: why };
       p.sellAsked = ms; save();
@@ -307,7 +405,7 @@
       return did;
     }
     function tick(ms) {
-      var out = [], turned = false;
+      var out = sync() ? [["elsewhere", null]] : [], turned = false;
       S.packs.forEach(function (p) {
         if (p.how || !M.known(p.name)) return;
         var s;
@@ -332,8 +430,9 @@
         }
         if (ms >= M.at(p.expiry, M.closes(p.expiry))) { var w = M.settle(p.name, p.cp, p.strike, p.expiry); if (w === null) return; p.how = "expired"; p.ended = M.at(p.expiry, M.closes(p.expiry)); p.soldAt = r4(w); p.got = cents(p.bought.units * 100 * w); out.push(["expired", p]); }
       });
-      if (!live().length && bank() < R.pack && S.packs.length) { S.given += R.start - bank(); S.given = Math.round(S.given * 100) / 100; S.broke++; out.push(["broke", null]); }
-      if (out.length || turned) save();
+      var have = bank() + counts(ms);
+      if (!live().length && have < R.pack && S.packs.length) { S.given = Math.round((S.given + R.start - have) * 100) / 100; S.broke++; out.push(["broke", null]); }
+      if (turned || out.some(function (e) { return e[0] !== "elsewhere"; })) save();
       return out;
     }
     function bottle(p, ms) {
@@ -350,14 +449,16 @@
     }
     function stands(c, ms) { var age = (ms - c.at) / HOUR; return age < C.grows ? "growing" : age < C.grows + C.keeps ? "ripe" : "spoiled"; }
     function inPlot(n) { return S.crops.filter(function (c) { return c.plot === n; })[0] || null; }
+    function counts(ms) { return S.crops.reduce(function (a, c) { return a + (stands(c, ms) === "spoiled" ? 0 : c.paid); }, 0); }
     function noSeed(ms, n) {
       var c = inPlot(n), have = bank();
       if (n !== Math.floor(n) || n < 1 || n > C.plots) return "There's no such plot.";
       if (c && stands(c, ms) !== "spoiled") return "Corn stands there already.";
       if (have < C.seed) return "A seed costs $" + C.seed + ", and the bank has $" + have.toFixed(2) + ".";
-      return !live().length && have - C.seed < R.pack ? "That would leave less than a pack costs ($" + R.pack + "), and your belt is empty." : null;
+      return have - C.seed < R.pack ? "That would leave less than a pack costs ($" + R.pack + ")." : null;
     }
     function plant(ms, n) {
+      sync();
       var why = noSeed(ms, n), old = inPlot(n);
       if (why) return { why: why };
       if (old) { S.corn.spoiled++; S.corn.net -= old.paid; S.crops.splice(S.crops.indexOf(old), 1); }
@@ -365,6 +466,7 @@
       return { plot: n };
     }
     function harvest(ms) {
+      sync();
       var ripe = S.crops.filter(function (c) { return stands(c, ms) === "ripe"; }), q = M.corn(ms, C);
       if (!ripe.length) return { why: "Nothing of yours is ripe now." };
       ripe.forEach(function (c) { S.corn.sold++; S.corn.made += q.pays - c.paid; S.corn.net += q.pays - c.paid; });
@@ -378,7 +480,7 @@
         plots.push({ plot: n, state: st, share: c ? Math.min(1, (ms - c.at) / HOUR / C.grows) : 0, left: c ? Math.max(0, (st === "growing" ? C.grows : C.grows + C.keeps) - (ms - c.at) / HOUR) : 0, ripe_at: c ? c.at + C.grows * HOUR : null, spoils_at: c ? c.at + (C.grows + C.keeps) * HOUR : null, noSeed: noSeed(ms, n) });
       }
       var is = function (k) { return plots.filter(function (p) { return p.state === k; }).length; };
-      return { plots: plots, ripe: is("ripe"), counts: C.seed * (is("ripe") + is("growing")), price: M.corn(ms, C), sold: S.corn.sold, made: Math.round(S.corn.made * 100) / 100, spoiled: S.corn.spoiled + is("spoiled"), lost: S.corn.lost, rules: C };
+      return { plots: plots, ripe: is("ripe"), counts: counts(ms), price: M.corn(ms, C), sold: S.corn.sold, made: Math.round(S.corn.made * 100) / 100, spoiled: S.corn.spoiled + is("spoiled"), lost: S.corn.lost, rules: C };
     }
     function tally() {
       return R.chances.map(function (q) {
@@ -403,6 +505,7 @@
       return { name: name, open: hours(ms).open, can: !why, why: why, chances: chances(got), sides: R.sides.map(function (s) { var of = cut(got, s.key), any = Object.keys(of).length > 0; return { key: s.key, name: s.name, can: !why && any, says: why || (any ? null : none(s.key)), chances: chances(of) }; }) };
     }
     function fell(ms) {
+      sync();
       if (!S.packs.some(function (p) { return !p.over; }) && !S.crops.length && !S.corn.net) return false;
       S.crops.forEach(function (c) { S.corn[stands(c, ms) === "spoiled" ? "spoiled" : "lost"]++; });
       S.crops = []; S.corn.net = 0;
@@ -411,9 +514,9 @@
       return true;
     }
     function bags() { return (S.bags || []).slice(); }
-    function bag(t, day, who) { S.bags = bags().filter(function (b) { return b.who !== who && b.t !== t; }).concat([{ t: t, day: day, who: who }]).slice(-4); save(); }
-    function drop(t) { S.bags = bags().filter(function (b) { return b.t !== t; }); save(); }
-    function forget() { S = fresh(); try { store.del(); } catch (e) {  } }
+    function bag(t, day, who) { sync(); S.bags = bags().filter(function (b) { return b.who !== who && b.t !== t; }).concat([{ t: t, day: day, who: who }]).slice(-4); save(); }
+    function drop(t) { sync(); S.bags = bags().filter(function (b) { return b.t !== t; }); save(); }
+    function forget() { S = fresh(); try { store.del(); } catch (e) {  } seen = raw(); }
     load();
     return { rules: R, retire: retire, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, bags: bags, bag: bag, drop: drop, plant: plant, harvest: harvest, noSeed: noSeed, farm: farm, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, cut: cut, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
   }

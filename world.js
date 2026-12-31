@@ -3000,7 +3000,7 @@
       var key = q.lead + "|" + q.text.join("|");
       if (b.vzText !== key) { b.replaceChildren.apply(b, [h("p", null, h("b", null, q.lead))].concat(q.text.map(function (s) { return h("p", null, s); }))); b.vzText = key; b.classList.toggle("vz-w-site", q.who === "site"); b.classList.toggle("vz-w-him", q.who === "him"); }
       var wide = b.offsetWidth, tall = b.offsetHeight, top = W.phone ? 118 : 88;
-      b.style.transform = "translate(" + Math.round(clamp(p[0] - wide / 2, 6, Math.max(6, to - wide - 6))) + "px," + Math.round(clamp(p[1] - tall - 10, top, Math.max(top, W.hh - tall - 8))) + "px)";
+      tagPin(b, function () { var r = q.low && to ? p : project(q.x, q.y, q.z) || p; return [clamp(r[0] - wide / 2, 6, Math.max(6, to - wide - 6)), clamp(r[1] - tall - 10, top, Math.max(top, W.hh - tall - 8))]; }, [0, 0]);
     }
     var YARD = { porch: { at: [0.8, 3.0], r: 1.9, top: 3.3, read: [0.3, 0.4], near: 2.5 }, table: { at: [-5.4, 6.6], r: 1.9, top: 3.9, read: [-5.2, 3.7], near: 2.4 }, fields: { at: [-7.8, -4.1], r: 6.6, top: 2.9, read: [0.0, -4.1], near: 2.3, box: [-13.9, -1.7, -8.8, 0.6] },
       barn: { at: [10.6, 4.4], r: 3.4, top: 6.9, read: [9.9, -1.0], near: 2.8, box: [7.5, 13.7, 1.1, 7.7] }, well: { at: [8.2, -6.4], r: 1.4, top: 4.1, read: [5.6, -5.6], near: 2.4 }, gate: { at: [0, -12.4], r: 1.9, top: 4.6, read: [0.2, -9.7], near: 2.4 }, bench: { at: [-12.6, 7.0], r: 1.6, top: 2.6, read: [-10.4, 5.4], near: 2.3 } };
@@ -3125,7 +3125,7 @@
       m.column(u, k, y + 0.75, y + 1.78, 0.17, COAT, { n: 6, foot: 0.40, open: true, thin: 0.2 });
       [-1, 1].forEach(function (s) { mid.face([[u - 0.02, y + 1.76, k + s * 0.12], [u - 0.02, y + 1.72, k + s * 0.98], [u + 0.05, y + 1.18, k + s * 0.86], [u - 0.02, y + 1.40, k + s * 0.52], [u + 0.03, y + 1.02, k + s * 0.34]], COAT, { thin: 0.35 }); });
       m.column(u, k, y + 1.80, y + 2.12, 0.13, tint(PALE, 0.9), { n: 6, foot: 0.17 }); m.column(u, k, y + 2.10, y + 2.15, 0.36, COAT, { n: 7 }); m.column(u, k, y + 2.15, y + 2.50, 0.13, COAT, { n: 6, foot: 0.19, tilt: [0.04, 0.05] });
-      W.things.push({ kind: "field", x: x, z: z, r: 5.2, y0: 0, y1: y + 2.4, box: [x - a, x + a, 0, y + 2.0, z - c, z + c] });
+      W.things.push({ kind: "field", x: x, z: z, r: 5.2, y0: 0, y1: y + 2.4, box: [x - a, x + a, 0, y + 1.6, z - c, z + c] });
     }
     function maize(m, x, y, z, k, a, dead) {
       var tall = dead ? 1.15 + 0.3 * a : 0.12 + (1.55 + 0.3 * a) * k, n = k < 0.15 ? 2 : k < 0.5 ? 4 : 6, long = 0.14 + 0.46 * Math.min(1, k * 1.3), G = rgb(dead ? "#84694a" : k < 0.3 ? "#86a95c" : "#6f9b52"), lean = dead ? 0.35 : 0.06, i, t, h_, c, s;
@@ -3195,11 +3195,11 @@
     }
     function plotBy() {
       var c = W.cam, x = LANDS.farm[0] + FIELD.at[0], z = LANDS.farm[1] + FIELD.at[1], best = 0, i;
-      if (W.fly || W.go || Math.abs(c.x - x) > 7.4 || Math.abs(c.z - z) > 3.6) return 0;
+      if (W.fly || W.go || car.on || Math.abs(c.x - x) > 7.4 || Math.abs(c.z - z) > 3.6) return 0;
       for (i = 1; i < 5; i++) if (Math.abs(plotAt(i) - c.x) < Math.abs(plotAt(best) - c.x)) best = i;
       return best + 1;
     }
-    function inPit() { return !W.fly && !W.go && Math.hypot(LANDS.pit[0] - W.cam.x, LANDS.pit[1] - W.cam.z) < PIT.floor + 0.6; }
+    function inPit() { return !W.fly && !W.go && !car.on && Math.hypot(LANDS.pit[0] - W.cam.x, LANDS.pit[1] - W.cam.z) < PIT.floor + 0.6; }
     function stopped() {
       var c = W.cam, s = W.read || (W.read = { key: null, x: 0, z: 0, at: 0 }), t = clock(), key = null, low = Infinity;
       if (!W.onplace || !W.spots.length) return;
@@ -4026,7 +4026,7 @@
       });
       return L;
     }
-    var swag = { part: null, y: 0 };
+    var swag = { part: null, y: 0, at: null };
     function swagPose(t) {
       var up = [0, 1, 0], P = swag.part, k = 0.86 + 0.10 * W.swag, a = P.sack.at, size = kit.mPut(a[0] * (1 - k), 0, a[2] * (1 - k), k), ground;
       if (car.on) return [[P.sack, mMul(carBase(), mMul(kit.mPut(-0.20, 0.80, 0.02, 1), size))]];
@@ -4034,8 +4034,9 @@
       return [[P.sack, mMul(mMul(ground, kit.mPut(0, swag.y, 0, 1)), mMul(kit.mTurn([0, 0, 1], 0.05 * Math.sin(you.step * 6.28318) * you.gait, a), size))], [P.rope, mMul(ground, kit.mPut(0, swag.y * 0.5, 0, 1))]];
     }
     function tow(dt) {
-      var s = Math.sin(you.turn), c_ = Math.cos(you.turn), x = W.cam.x + 0.20 * c_ - 0.80 * s, z = W.cam.z + 0.20 * s + 0.80 * c_, to = you.air ? 0 : clamp(Math.max(groundAt(x, z), W.flood - 0.18) - you.y, -0.5, 0.5);
-      swag.y += (to - swag.y) * (dt ? Math.min(1, dt * 12) : 1);
+      var s = Math.sin(you.turn), c_ = Math.cos(you.turn), x = W.cam.x + 0.20 * c_ - 0.80 * s, z = W.cam.z + 0.20 * s + 0.80 * c_, own = you.air ? you.y : Math.max(groundAt(x, z), W.flood - 0.18);
+      swag.at = dt && swag.at !== null ? swag.at + (own - swag.at) * Math.min(1, dt * 12) : own;
+      swag.y = clamp(swag.at - you.y - you.soft, -0.5, 0.5);
     }
     W.swagPose = swagPose;
     W.self = function (g) {
@@ -4049,7 +4050,8 @@
       if (you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
       if (W.swag && you.open > 0.5 && you.out > 0.15) {
         if (!W.buf.swag) { var all = new Mesh(8192), Q = peddlers(all, W.phone), own = new Mesh(1024); swag.part = {}; ["sack", "rope"].forEach(function (k) { swag.part[k] = { first: own.n, n: Q[k].n, at: Q[k].at }; own.copy(all, Q[k].first, Q[k].n); }); upload("swag", own); }
-        tow(g.moving ? g.dt : 0); g.bind("swag"); draw_(swagPose(W.t));
+        if (g.dt || !g.moving) tow(g.moving ? g.dt : 0);
+        g.bind("swag"); draw_(swagPose(W.t));
       }
       if (W.d.canary && bird.part && Math.hypot(LANDS.canary[0] - W.view.x, LANDS.canary[1] - W.view.z) < 300) { g.bind("bird"); draw_(birdPose(W.t)); if (g.moving && kit.sing && W.d.canary.state === "clear") kit.sing(Math.hypot(LANDS.canary[0] - W.view.x, LANDS.canary[1] - W.view.z)); }
       if (W.n.corn && Math.hypot(LANDS.farm[0] + FIELD.at[0] - W.view.x, LANDS.farm[1] + FIELD.at[1] - W.view.z) < 170) { g.bind("corn"); gl.uniformMatrix4fv(u, false, kit.mPut(0, 0, 0, 1)); gl.drawArrays(gl.TRIANGLES, 0, W.n.corn); }
@@ -5113,11 +5115,21 @@
       top = q.y1 + (q.tilt[0] * dx + q.tilt[1] * dz) / Math.max(l, q.r);
       return R <= q.r ? q.y1 + (q.tilt[0] * dx + q.tilt[1] * dz) / q.r : q.y0 + (q.foot - R) / (q.foot - q.r) * (top - q.y0);
     }
+    var pads = { of: null, n: 0, cells: null }, PAD = 8;
+    function padsBy(x, z) {
+      if (pads.of !== W.grid || pads.n !== W.grid.length) {
+        pads.of = W.grid; pads.n = W.grid.length; pads.cells = {};
+        W.grid.forEach(function (g) {
+          for (var a = Math.floor((g[0] - g[3]) / PAD); a <= Math.floor((g[0] + g[3]) / PAD); a++) for (var b = Math.floor((g[1] - g[3]) / PAD); b <= Math.floor((g[1] + g[3]) / PAD); b++) (pads.cells[a * 4096 + b] = pads.cells[a * 4096 + b] || []).push(g);
+        });
+      }
+      return pads.cells[Math.floor(x / PAD) * 4096 + Math.floor(z / PAD)];
+    }
     function groundAt(x, z) {
       var y = FLOOR + W.flood;
       for (var r = 0; r < W.rocks.length; r++) { var R = W.rocks[r]; if (Math.abs(x - R.x) < R.foot && Math.abs(z - R.z) < R.foot) y = Math.max(y, rockAt(R, x, z)); }
       W.towers.forEach(function (b) { if (Math.abs(x - b.x) < b.a + LIP && Math.abs(z - b.z) < b.c + LIP) y = Math.max(y, b.y0); });
-      for (var i = 0; i < W.grid.length; i++) { var g = W.grid[i], dx = x - g[0], dz = z - g[1]; if (dx * dx + dz * dz < g[3] * g[3] && g[2] > y) y = g[2]; }
+      for (var near = padsBy(x, z), i = 0; near && i < near.length; i++) { var g = near[i], dx = x - g[0], dz = z - g[1]; if (dx * dx + dz * dz < g[3] * g[3] && g[2] > y) y = g[2]; }
       var up = landAt(x, z);
       return up !== null && up > y ? up : y;
     }
@@ -5366,21 +5378,23 @@
       if (t !== s.want) { s.want = t; s.since = now; }
       if (t !== s.t && !s.sent && now - s.since < 150) t = s.t;
       if (t && s.t && t !== s.t && nameOf(t)[0] === nameOf(s.t)[0]) s.t = t;
-      if (t !== s.t) { s.k -= dt / 0.25; if (s.k <= 0 || !s.t) { s.t = t; s.k = 0; } } else if (t) s.k = Math.min(1, s.k + dt / 0.35);
+      if (t !== s.t) { s.k -= dt / 0.25; if (s.k <= 0 || !s.t) { s.t = t; s.k = s.up = 0; } } else if (t) s.k = Math.min(1, s.k + dt / 0.35);
       if (!s.t) { if (el) el.className = "hidden"; return; }
       if (!el || !el.isConnected) el = s.el = W.tagBox.appendChild(h("span", null, h("b"), h("i")));
-      var n = nameOf(s.t), p = project(s.t.x, n[3], s.t.z) || [W.w / 2, 0], size = sized({ cls: "vz-l-near " + n[2], text: n[0], sub: n[1] }), wd = size[0] + 2, x = clamp(p[0], wd / 2 + 6, W.w - wd / 2 - 6), low = W.phone ? 146 : 112, y = clamp(p[1], low, W.hh - 12);
-      [0, 21, 42, -21, 63, 84].some(function (d) {
+      var n = nameOf(s.t), size = sized({ cls: "vz-l-near " + n[2], text: n[0], sub: n[1] }), wd = size[0] + 2, low = W.phone ? 146 : 112, near = s.t, up = 0;
+      function at() { var p = project(near.x, n[3], near.z) || [W.w / 2, 0]; return [clamp(p[0], wd / 2 + 6, W.w - wd / 2 - 6), clamp(p[1], low, W.hh - 12) + up]; }
+      var x = at()[0], y = at()[1];
+      [s.up || 0, 0, 21, 42, -21, 63, 84].some(function (d) {
         var b = [x - wd / 2, y + d - size[1], x + wd / 2, y + d];
         if (b[1] < low - size[1] - 2 || b[3] > W.hh - 4 || used.some(function (u) { return b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]; })) return false;
-        y += d;
+        up = s.up = d;
         return true;
       });
       el.className = "vz-l vz-l-near " + n[2];
       if (el.firstChild.textContent !== n[0]) el.firstChild.textContent = n[0];
       if (el.lastChild.textContent !== n[1]) el.lastChild.textContent = n[1];
       el.style.opacity = s.k.toFixed(2);
-      el.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px) translate(-50%,-100%)";
+      tagPin(el, at, [-50, -100]);
     }
     function wanted() {
       var out = [], c = W.cam, d = W.d, high = c.y > 22;
@@ -5397,7 +5411,7 @@
         else if (t.kind === "balloon" && t.r > 5) put(3.2, t.x, t.y1 + 1.5, t.z, t.b.name || "ANT's balloon", "vz-l-mark", t, t.b.say || "");
         else if (t.kind === "farm" && t.d) { if (far < 46) put(3.55 + far / 1000, t.x, t.y1 + 0.6, t.z, t.d.name, "vz-l-mark", t); }
         else if (t.kind === "farm" && t.r > 10) { if (far > 46) put(3.6, t.x, 9, t.z, "The farm", "vz-l-mark", t); }
-        else if (t.kind === "field") { if (far < 90 && far > 9) put(3.61, t.x, t.y1 + 0.8, t.z, "The corn field", "vz-l-mark", t); else if (far <= 9) (W.crops || []).forEach(function (q, i) { if (q.say) put(3.54 + Math.abs(plotAt(i) - c.x) / 1000, plotAt(i), FIELD.top + (q.state === "empty" ? 0.9 : 2.3), t.z, q.say, "vz-l-name", null, "", !W.fly && plotBy() === i + 1); }); }
+        else if (t.kind === "field") { if (far < 90 && far > 9) put(3.61, t.x, t.y1 + 0.8, t.z, "The corn field", "vz-l-mark", t); else if (far <= 9) (W.crops || []).forEach(function (q, i) { if (q.say) put(3.54 + Math.abs(plotAt(i) - c.x) / 1000, plotAt(i), FIELD.top + 0.9 + 1.4 * (q.state === "empty" ? 0 : q.state === "spoiled" ? 0.6 : q.share || 0), t.z, q.say, "vz-l-name", null, "", !W.fly && plotBy() === i + 1); }); }
         else if (t.kind === "pit") put(3.14, t.x, far < 26 && !high ? 4.6 : t.y1 + 0.7, t.z, "The Futures Market", "vz-l-mark", t, W.pays || "");
         else if (t.kind === "find" && t === W.firstFind) put(3.7, LANDS.river[0], 5, LANDS.river[1], "The riverbed", "vz-l-mark", t);
         else if (t.kind === "mine" && t.first) put(3.15, t.x, 14.5, t.z, "The mine", "vz-l-mark", t, t.d.n.today ? t.d.n.today + (t.d.n.today === 1 ? " find" : " finds") + " today" : "");
@@ -5413,7 +5427,7 @@
         else if (t.kind === "lamp") put(3.3, t.x, t.y1 + 2, t.z, "The lamp", "vz-l-mark", t, t.on ? "on " + t.on : "dark");
       });
       W.lines.forEach(function (q) { if (Math.hypot(q.at[0] - c.x, q.at[2] - c.z) < (q.far || 430)) put(3.9, q.at[0], q.at[1] + 6.5, q.at[2], q.name, "vz-l-name", null, q.says); });
-      if (him.sewn && d.him && !him.near && him.fade > 0.5) put(0.5, him.x, him.y + 2.75, him.z, "The paper trader", "vz-l-him", null, him.to ? "off to " + him.to.t : him.at ? (him.at === DEB || him.at === MINE ? "at " : "by ") + him.at : "");
+      if (him.sewn && d.him && !him.near && him.fade > 0.5) { put(0.5, him.x, him.y + 2.75, him.z, "The paper trader", "vz-l-him", null, him.to ? "off to " + him.to.t : him.at ? (him.at === DEB || him.at === MINE ? "at " : "by ") + him.at : ""); out[out.length - 1].walks = him; }
       W.looks.forEach(function (m, i) { put(0.4 + i / 100, m.x, m.y + 9, m.z, m.say, m.out ? "vz-l-look vz-l-out" : "vz-l-look", m.t, m.more ? "+" + m.more : "", m.out); });
       if (Math.hypot(LANDS.farm[0] - c.x, LANDS.farm[1] - c.z) < 42) W.plots.forEach(function (q) { put(3.58, q[0], q[1], q[2], q[3], "vz-l-name", null, q[4]); });
       if (him.point) put(0.3, him.point.x, him.point.y + 2.5, him.point.z, him.point.name, "vz-l-look", null, "he means this", true);
@@ -5436,13 +5450,15 @@
       if (p && (p[0] < 0 || p[0] > W.w || p[1] < 0 || p[1] > W.hh)) p = null;
       b.classList.toggle("hidden", !p);
       if (!p) return;
-      var off = 0.62 * W.hh / (2 * W.lens[1] * p[2]) + 16, wide = W.phone ? 190 : 250, left = p[0] + off + wide > (edge() || W.w) - 8;
+      function aside(p) { return 0.62 * W.hh / (2 * W.lens[1] * p[2]) + 16; }
+      var wide = W.phone ? 190 : 250, left = p[0] + aside(p) + wide > (edge() || W.w) - (b.vzLeft ? 28 : 8);
+      b.vzLeft = left;
       b.classList.toggle("vz-left", left);
       var text = mind || hisSay();
       b.classList.toggle("vz-mind", !!mind);
       if (b.vzText !== text) { b.firstChild.textContent = text; b.vzText = text; }
       b.lastChild.classList.toggle("hidden", him.called || !!mind);
-      b.style.transform = "translate(" + Math.round(left ? Math.max(4, p[0] - off - wide) : p[0] + off) + "px," + Math.round(clamp(p[1], W.phone ? 150 : 120, W.hh - 60)) + "px) translate(0,-50%)";
+      tagPin(b, function () { var q = project(him.x, him.y + 2.15, him.z) || p; return [left ? Math.max(4, q[0] - aside(q) - wide) : q[0] + aside(q), clamp(q[1], W.phone ? 150 : 120, W.hh - 60)]; }, [0, -50], true);
     }
     function sized(q) {
       var k = q.cls + "|" + q.text + "|" + (q.sub || ""), r = W.ruler;
@@ -5450,9 +5466,22 @@
       if (!W.sizes[k]) { r.className = "vz-l vz-ruler " + q.cls; r.firstChild.textContent = q.text; r.lastChild.textContent = q.sub || ""; W.sizes[k] = [r.offsetWidth, r.offsetHeight]; }
       return W.sizes[k];
     }
+    function tagPin(el, where, by, walks) {
+      function put() { var p = where(), k = W.rests && !(walks && him.v > 0) ? 1 : 100; el.style.transform = "translate(" + Math.round(p[0] * k) / k + "px," + Math.round(p[1] * k) / k + "px) translate(" + by[0] + "%," + by[1] + "%)"; }
+      W.pins.push(put); put();
+    }
+    function tagSpot(q) {
+      if (q.walks) { q.x = q.walks.x; q.y = q.walks.y + 2.75; q.z = q.walks.z; }
+      var by_ = sway(q.t && q.t.kind === "name" ? q.t.t : "", q.t && q.t.y1), p = project(q.x + by_[0], q.y, q.z + by_[1]);
+      if (p && !W.fly && p[1] < 112 && q.t && (q.t.kind === "name" || q.t.kind === "ship") && p[2] < 34) p[1] = q.rank < 1 ? 138 : 112;
+      return p;
+    }
+    var TAG_STAY = 420, TAG_SURE = 90;
     function tags(now) {
-      if (moves() && now - (W.tagged || 0) < 45 && !W.go) return;
-      W.tagged = now;
+      var was = W.seenFrom, from = W.seenFrom = [W.view.x, W.view.y, W.view.z, 9 * W.view.yaw, 9 * W.view.pitch];
+      W.rests = !moves() || !!was && was.every(function (v, i) { return Math.abs(v - from[i]) < 2e-4; });
+      if (moves() && now - (W.tagged || 0) < 45 && !W.go) { W.pins.forEach(function (put) { put(); }); return; }
+      W.tagged = now; W.pins = [];
       if (!moves() || now - (W.taken ? W.taken.at : -1e9) > 400) {
         var o = W.stage.getBoundingClientRect();
         W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .vz-who:not(.hidden), .vz-life:not(.hidden), .vz-wildbox, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
@@ -5460,33 +5489,48 @@
       }
       var used = W.taken.slice(), mid = W.solid.length && project(LAMP.x, (LAMP.deck + LAMP.top) / 2, LAMP.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (LAMP.top - LAMP.deck) / 2;
       if (mid && up_ > 5 && up_ < W.hh * 0.6) used.push([mid[0] - big * LAMP.wide, mid[1] - up_, mid[0] + big * LAMP.wide, mid[1] + up_]);
-      var shown = 0, most = W.phone ? 16 : 34;
-      (W.rise < 0.7 ? [] : wanted()).sort(function (a, b) { return a.rank - b.rank; }).forEach(function (q) {
-        if (shown >= most) return;
-        var by_ = sway(q.t && q.t.kind === "name" ? q.t.t : "", q.t && q.t.y1), p = project(q.x + by_[0], q.y, q.z + by_[1]);
-        if (!p) return;
-        if (!W.fly && p[1] < 112 && q.t && (q.t.kind === "name" || q.t.kind === "ship") && p[2] < 34) p[1] = q.rank < 1 ? 138 : 112;
-        if (p[0] < 4 || p[0] > W.w - 4 || p[1] < 24 || p[1] > W.hh - 6 || (!W.fly && hidden(q))) return;
-        var size = sized(q), wd = size[0] + 2, box = null;
-        if (p[0] - wd / 2 < 2 || p[0] + wd / 2 > W.w - 2) return;
-        (q.cls === "vz-l-held" || q.rank < 1 || (q.t && q.t.kind === "ship") ? [0, -19, -38, 19, -57] : [0]).some(function (up) {
-          var y = p[1] + up, b = [p[0] - wd / 2, y - size[1], p[0] + wd / 2, y];
-          if (y < 20 || used.some(function (u) { return b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]; })) return false;
-          p[1] = y; box = b;
+      var list = [], most = W.phone ? 16 : 34, calm = moves() && !W.go, kept = W.tagKept, next = W.tagKept = {};
+      (W.rise < 0.7 ? [] : wanted()).map(function (q) {
+        var key = (q.walks ? "" : Math.round(q.x) + " " + Math.round(q.z) + " ") + q.text;
+        while (next[key]) key += "'";
+        var z = q.z_ = next[key] = kept[key] || { on: false, at: -1e9, clear: null, was: null, up: 0 };
+        q.key = key; q.order = q.rank - (!z.on ? 0 : calm && now - z.at < TAG_STAY ? 100 : 0.006);
+        return q;
+      }).sort(function (a, b) { return a.order - b.order; }).forEach(function (q) {
+        var z = q.z_, p = tagSpot(q), size = p && p[0] > 4 && p[0] < W.w - 4 && p[1] >= 24 && p[1] <= W.hh - 6 && sized(q), wd = size && size[0] + 2, young = calm && now - z.at < TAG_STAY, box = null;
+        function inside(x, y) { return x - wd / 2 >= 2 && x + wd / 2 <= W.w - 2 && y >= 24 && y <= W.hh - 6; }
+        if (!size || !inside(p[0], p[1])) { if (z.on) { z.on = false; z.at = -1e9; } z.clear = z.was = null; return; }
+        var ago = z.was && now - z.was[2], goes = ago > 0 && ago < 400 && !inside(p[0] + (p[0] - z.was[0]) / ago * TAG_STAY, p[1] + (p[1] - z.was[1]) / ago * TAG_STAY);
+        z.was = [p[0], p[1], now];
+        if (list.length >= most) { if (z.on) { z.on = false; z.at = now; } return; }
+        if (!W.fly && hidden(q)) z.clear = null; else if (z.clear === null) z.clear = now;
+        if (calm && (z.on ? z.clear === null && !young : z.clear === null || young || goes || (z.at > -1e9 || W.named) && now - z.clear < TAG_SURE) || !calm && z.clear === null) { if (z.on) { z.on = false; z.at = now; } return; }
+        var near = z.on ? -4 : 3;
+        [z.on ? z.up : 0].concat(q.cls === "vz-l-held" || q.rank < 1 || (q.t && q.t.kind === "ship") ? [0, -19, -38, 19, -57] : []).some(function (up, i) {
+          var y = p[1] + up, b = [p[0] - wd / 2, y - size[1], p[0] + wd / 2, y], n = i ? 3 : near;
+          if (y < 20 || used.some(function (u) { return b[0] - n < u[2] && b[2] + n > u[0] && b[1] - n < u[3] && b[3] + n > u[1]; })) return false;
+          z.up = up; box = b;
           return true;
         });
-        if (!box) return;
-        used.push(box);
-        var el = W.labels[shown] || (W.labels[shown] = W.tagBox.appendChild(h("span", { class: "vz-l" }, h("b"), h("i"))));
-        if (el.vzText !== q.text + q.sub) { el.firstChild.textContent = q.text; el.lastChild.textContent = q.sub || ""; el.vzText = q.text + q.sub; }
-        el.className = "vz-l " + q.cls + (q.cls === "vz-l-held" ? " " + q.sub : "");
-        el.style.transform = "translate(" + Math.round(p[0]) + "px," + Math.round(p[1]) + "px) translate(-50%,-100%)";
-        shown++;
+        if (!box) { if (z.on) { z.on = false; z.at = now; } return; }
+        if (!z.on) { z.on = true; z.at = now; }
+        used.push(box); list.push(q);
       });
+      W.named = true;
+      var by = {}, free = W.labels.slice();
+      W.labels.forEach(function (el) { if (el.vzKey) by[el.vzKey] = el; });
+      list.forEach(function (q) { q.el = by[q.key]; if (q.el) { by[q.key] = null; free.splice(free.indexOf(q.el), 1); } });
+      list.forEach(function (q) {
+        var el = q.el || free.pop() || W.labels[W.labels.push(W.tagBox.appendChild(h("span", { class: "vz-l" }, h("b"), h("i")))) - 1], cls = "vz-l " + q.cls + (q.cls === "vz-l-held" ? " " + q.sub : ""), up = q.z_.up;
+        el.vzKey = q.key;
+        if (el.vzText !== q.text + q.sub) { el.firstChild.textContent = q.text; el.lastChild.textContent = q.sub || ""; el.vzText = q.text + q.sub; }
+        if (el.className !== cls) el.className = cls;
+        tagPin(el, function () { var p = tagSpot(q); return p ? [p[0], p[1] + up] : [-999, -999]; }, [-50, -100], q.walks);
+      });
+      free.forEach(function (el) { if (el.className !== "hidden") el.className = "hidden"; el.vzKey = el.vzText = null; });
       standing(now, used);
       bubble();
       words();
-      for (var i = shown; i < W.labels.length; i++) if (W.labels[i].className !== "hidden") { W.labels[i].className = "hidden"; W.labels[i].vzText = null; }
     }
 
     function frame(now) {
@@ -5642,7 +5686,7 @@
       mount: function (stage, d, o) {
         W.ruler = null;
         if (W.stage !== stage) { W.keys = {}; W.stick = W.drag = null; W.two = {}; }
-        W.stage = stage; W.say = o.say; W.onpick = o.pick; W.onmode = o.mode; W.onfail = o.fail; W.ontalk = o.talk; W.onwatch = o.watch; W.onfoot = o.foot; W.oneyes = o.eyes; W.onplace = o.place; W.read = null; you.told = ""; W.bubble = o.bubble; W.words = o.words; W.tagBox = o.tags; W.labels = [];
+        W.stage = stage; W.say = o.say; W.onpick = o.pick; W.onmode = o.mode; W.onfail = o.fail; W.ontalk = o.talk; W.onwatch = o.watch; W.onfoot = o.foot; W.oneyes = o.eyes; W.onplace = o.place; W.read = null; you.told = ""; W.bubble = o.bubble; W.words = o.words; W.tagBox = o.tags; W.labels = []; W.pins = []; W.tagKept = {}; W.named = false; W.seenFrom = null; W.tagged = 0;
         o.tags.replaceChildren();
         W.phone = Math.min(window.innerWidth, window.innerHeight) < 600;
         var first = !W.canvas;
@@ -5672,7 +5716,7 @@
       purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); },
       crops: function (list, pays) { W.crops = list; W.pays = pays || ""; corn_(); wake(); }, plot: plotBy, inPit: inPit,
       mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
-      carry: function (n) { n = clamp(n | 0, 0, 4); if (n === (W.swag || 0)) return; W.swag = n; wake(); },
+      carry: function (n) { n = clamp(n | 0, 0, 4); if (n === (W.swag || 0)) return; if (!W.swag) swag.at = null; W.swag = n; wake(); },
       group: function (id) { if (W.group === id) return; W.group = id; if (W.gl && !W.lost && W.d) build(); wake(); },
       call: function (on, cover) { him.called = on; him.came = false; him.cover = cover || 0; if (on) him.wait = 16; wake(); },
       thinks: function (on) { if (on !== him.thinks) { him.thinks = on; wake(); } },

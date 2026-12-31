@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The share prices of the Isles of Wall Street: the last finished sessions in steps of five minutes and some six months of closes, for every company in data.json and SPY, in one
+"""The share prices of the Isles of Wall Street: the last finished sessions in steps of five minutes and about a year of closes, for every company in data.json, SPY, QQQ and the corn fund, in one
 file, prices.json, beside the page. From Databento's US Equities Mini (EQUS.MINI), whose licence lets its prices be shown to anyone without a fee, with the credit "Data Provided by
 Databento". Its history comes the day after, so the page replays the last finished session at the same time of day, and says which day it is.
 
@@ -30,9 +30,9 @@ SET = "EQUS.MINI"
 HOST = "https://hist.databento.com/v0/"
 NY = ZoneInfo("America/New_York")
 BELL, CLOSE, HALF, STEP = 9 * 60 + 30, 16 * 60, 13 * 60, 5        # minutes of a New York day
-DAYS, PATHS, BEHIND = 130, 3, 5          # sessions of closes kept; sessions kept in steps of five minutes; the most sessions a file may be behind and be brought up to date
-EXTRA = ("SPY", "CORN")                   # the fund of the whole S&P 500, for the sea, and Teucrium's corn fund, for what a crop brings in the game (since Dec 30, 2026)
-NEWER = ("CORN",)                         # a file from before these came in is no longer carried on, but it's what the site keeps if a run fails
+DAYS, PATHS, BEHIND = 260, 3, 5          # sessions of closes kept (260 since Dec 30, 2026: a year and some, for the 200-day average and 12 months of momentum in the page's rough scores); sessions kept in steps of five minutes; the most sessions a file may be behind and be brought up to date
+EXTRA = ("SPY", "CORN", "QQQ")            # the fund of the whole S&P 500, for the sea; Teucrium's corn fund, for what a crop brings in the game; the Nasdaq 100's, for the rough scores' momentum against it (both since Dec 30, 2026)
+NEWER = ("CORN", "QQQ")                  # a file from before these came in is no longer carried on, but it's what the site keeps if a run fails
 # the usual splits, as how many new shares one old one becomes, each with how near the night's jump must come to it to be taken for one: three for two only very near, as a real
 # fall of a third overnight can happen (StoneX's of Jul 20, 2026 woke at 0.6668 of the night before's, and its fall of Nov 19 was no split)
 RATIOS = ((1.5, 0.01),) + tuple((n, 0.07) for n in (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100))
@@ -294,7 +294,7 @@ def load(where, names, say=print):
                 raw = r.read()
         f = json.loads(raw)
         return check(f, [t for t in names if t not in NEWER or t in f["close"]])
-    except (Failed, OSError, ValueError, urllib.error.URLError) as e:
+    except (Failed, OSError, ValueError, KeyError, TypeError, urllib.error.URLError) as e:      # also something else altogether at that address: {}, null, a word
         say(f"the old file can't be carried on ({str(e)[:160]}): everything is fetched")
         return None
 
@@ -306,6 +306,9 @@ def update(feed, names, old, most, say=print):
     last = newest(end)
     if old and sorted(old["close"]) != sorted(names):
         say("the old file is from before a name was added: everything is fetched")
+        old = None
+    if old and len(old["days"]) < DAYS:
+        say(f"the old file holds {len(old['days'])} sessions, fewer than the {DAYS} kept now: everything is fetched")
         old = None
     if old and old["days"][-1] == last.isoformat():
         say(f"up to date: the newest session, {last}, is in the file already. Nothing bought")

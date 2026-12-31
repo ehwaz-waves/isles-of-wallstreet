@@ -62,15 +62,15 @@
   }
 
   var D = null, BY = {}, ISLE = {}, HOME = "book";
-  function tall(c) { return isNum(c.growth) ? Math.max(5, Math.min(100, 20 + 100 * c.growth)) : null; }
-  var REDDEST = 78;
+  function scored(t, now) { return ui.market && ui.market.known(t) ? ui.market.score(t, now || Date.now()) : null; }
+  function height(t) { var s = scored(t); return s ? s.long : -1; }
   var FLAT = 0.05;
   function tower(long, short, build, home, x, z, d50) { return { long: long, short: short, d50: d50 === undefined ? FLAT : d50, build: build, home: home, x: x, z: z, held: null, sideboard: false, alerts: [], flow: null, walls: null, strikes: null }; }
   function groundOf(t, now) { return ui.market && ui.market.known(t) ? ui.market.ground(t, now) : FLAT; }
   function way() {
     var out = D.walk.map(function (s) { return s.at; }), on = function (t) { return D.companies[t].island; };
     D.finds.map(function (f) { return D.companies[f.at] ? f.at : null; }).concat(D.finds.filter(function (f) { return D.islands.some(function (x) { return x.key === f.at; }) && !D.walk.concat(D.finds).some(function (s) { return D.companies[s.at] && on(s.at) === f.at; }); }).map(function (f) {
-      return Object.keys(D.companies).filter(function (t) { return on(t) === f.at; }).sort(function (a, b) { return D.companies[b].growth - D.companies[a].growth; })[0];
+      return Object.keys(D.companies).filter(function (t) { return on(t) === f.at; }).sort(function (a, b) { return height(b) - height(a) || D.companies[b].growth - D.companies[a].growth; })[0];
     })).forEach(function (t) {
       if (!t || out.indexOf(t) >= 0) return;
       var last = out.map(on).lastIndexOf(on(t));
@@ -87,7 +87,8 @@
         truth: [["Close of " + day(x.day, true), price(x.price)], ["Highest close in six months", price(x.high)], ["Under that high", fall], ["Under its average of 50 sessions", x.under >= 0.005 ? part(x.under) : "less than 1%"]] };
     }) };
   }
-  function lit() { var L = D.lamp; return !L ? "unread" : Date.now() - Date.parse(L.day + "T00:00:00Z") > (L.old + 1) * 864e5 ? "old" : L.on ? "on" : L.most && L.most.length ? "most" : "none"; }
+  function lit() { var L = D.lamp, now = Date.now(); return !L ? "unread" : now - Date.parse(L.day + "T00:00:00Z") > (L.old + 1) * 864e5 ? "old" : L.on ? "on" : L.most.length && now < Date.parse(L.opening + "T00:00:00Z") ? "most" : "none"; }
+  function upTo(times) { return (Math.floor(times * 10 + 1e-6) / 10).toFixed(1); }
   function beam() { var now = lit(); return now === "on" ? { names: D.lamp.first.filter(function (e) { return e.times >= D.lamp.lit; }).map(function (e) { return { key: D.companies[e.at].name }; }) } : now === "most" ? { names: D.lamp.most.map(function (e) { return { key: D.companies[e.at].name }; }) } : null; }
   function made() {
     var names = {}, w = D.weather, b = D.balloon, k = D.dam.lake, now = Date.now();
@@ -95,7 +96,8 @@
     Object.keys(D.companies).forEach(function (t) {
       var c = D.companies[t];
       BY[c.name] = t;
-      names[c.name] = tower(tall(c), isNum(c.owes) ? REDDEST * c.owes : null, c.kind, c.island === "middle" ? HOME : c.island, c.x, c.z, groundOf(t, now));
+      var s = scored(t, now);
+      names[c.name] = tower(s ? s.long : null, s ? s.short : null, c.kind, c.island === "middle" ? HOME : c.island, c.x, c.z, groundOf(t, now));
     });
     return {
       today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: beam(), greed: null,
@@ -129,15 +131,33 @@
   function replayed(q) { return CREDIT + ": US Equities Mini, a day late. " + (q.old ? "The day's own prices haven't come yet, so this is the newest close there is." : "These are " + weekday(q.of) + "'s, " + day(q.of, true) + ", replayed at the same time of day."); }
   function splitOf(t) { var x = ui.market ? ui.market.splits().filter(function (q) { return q.t === t; }).pop() : null; return x ? (x.n >= 1 ? x.n + " for 1" : "1 for " + Math.round(1 / x.n)) + " on " + day(x.day, true) + ": the prices before it are divided to match" : null; }
 
+  var ROUGH = "Rough scores, from its share prices alone: the full version's price rules, a far cruder model than its whole score, which reads much more. Ungraded here, and no advice.";
+  function noScore() { var f = ui.market && ui.market.feed; return !f ? "none: this visit has no share prices" : !f.qqq ? "none yet: the file of prices has no QQQ to hold it against" : "none yet: it needs 60 closes"; }
+  function trendSays(sc) {
+    var T = sc.trend || (sc.mid ? { n: 50, dist: sc.mid.dist, slope: sc.mid.slope } : null), mo = sc.mom;
+    return [T ? pct(T.dist) + " against its average of " + T.n + " sessions, which " + (T.slope === null ? "is too new to say more" : T.slope > 0 ? "rises" : "falls") : null, mo ? pct(mo.rel) + " against QQQ over the " + mo.months + " months to a month ago" : null].filter(Boolean).join("; ");
+  }
+  function shortSays(sc) {
+    var s = sc.s;
+    return [s.dist50 >= 0 ? "over its average of 50 sessions" : s.slope !== null && s.slope < -0.005 ? "under its falling average of 50 sessions" : "under its average of 50 sessions", s.low63 && sc.price < s.low63 ? "under its low of 3 months" : sc.price < s.low20 ? "under its low of 20 sessions" : null,
+      isNum(s.dist200) && Math.abs(s.dist200) > 0.015 ? (s.dist200 < 0 ? "under" : "over") + " its average of 200 sessions" : null, s.newHigh ? "at a new high" : s.nearHigh ? "near its high" : null, isNum(s.rsi) && s.rsi >= 70 ? "overbought" : null,
+      isNum(sc.rel) ? (sc.rel < 0 ? "behind" : "ahead of") + " QQQ over 20 sessions" : null].filter(Boolean).join(", ");
+  }
+  function roughRows(sc) {
+    if (!sc) return [{ k: "Rough scores", v: noScore() }];
+    return [{ k: "Tall, for owning it", v: Math.round(sc.long) + " of 100" }, trendSays(sc) ? { k: "Its trend", v: trendSays(sc) } : null, isNum(sc.swing) ? { k: "Its swing, 3 months", v: Math.round(sc.swing * 100) + "% a year" } : null,
+      { k: "Red, for betting on a fall", v: Math.round(sc.short) + " of 100: " + shortSays(sc) }, { k: "Under its high of the year", v: (sc.under < 0.005 ? "at it: " : part(sc.under) + ": ") + price(sc.high) + " on " + day(sc.highDay, true) }];
+  }
+
   var KIND = {
     name: function (t) {
-      var tk = BY[t.t], c = D.companies[tk], k = D.kinds[c.kind], isle = ISLE[c.island], q = priced(tk), g = q ? ui.market.ground(tk, Date.now()) : null, sp = q ? splitOf(tk) : null;
+      var tk = BY[t.t], c = D.companies[tk], k = D.kinds[c.kind], isle = ISLE[c.island], q = priced(tk), g = q ? ui.market.ground(tk, Date.now()) : null, sp = q ? splitOf(tk) : null, sc = scored(tk);
       return { title: t.t + " (" + tk + ")", rows: [q ? { k: "Price, " + when(q), v: price(q.price) + (isNum(q.change) ? ", " + pct(q.change, 1) + " on the day before" : "") } : null,
-          q ? { k: "Its ground", v: g === null ? "at the waterline: too new for an average of 50 sessions" : pct(g, 0) + " against its average of 50 sessions" + (g < 0 ? ": its foot is in the sea" : ": dry") } : null, sp ? { k: "Split", v: sp } : null, { k: "Built as", v: k.name + ": " + k.says },
+          q ? { k: "Its ground", v: g === null ? "at the waterline: too new for an average of 50 sessions" : pct(g, 0) + " against its average of 50 sessions" + (g < 0 ? ": its foot is in the sea" : ": dry") } : null, sp ? { k: "Split", v: sp } : null].concat(roughRows(sc), [{ k: "Built as", v: k.name + ": " + k.says },
           isNum(c.sales) ? { k: (c.months ? "Sales, 12 months to " : "Sales, the year to ") + day(c.to, true), v: cash(c.sales) + (isNum(c.growth) ? ", " + pct(c.growth) + " on the year before" : "") } : null,
-          isNum(c.profit) ? { k: c.profit < 0 ? "Loss, the same months" : "Profit, the same months", v: cash(c.profit) } : null, isNum(c.owes) ? { k: "Owes, " + day(c.on, true), v: c.owes >= 1 ? "as much as it owns, or more" : part(c.owes) + " of what it owns" } : null],
+          isNum(c.profit) ? { k: c.profit < 0 ? "Loss, the same months" : "Profit, the same months", v: cash(c.profit) } : null, isNum(c.owes) ? { k: "Owes, " + day(c.on, true), v: c.owes >= 1 ? "as much as it owns, or more" : part(c.owes) + " of what it owns" } : null]),
         texts: [c.why, c.keeper && isNum(c.owes) ? "It holds other people's money, so it owes most of what it owns by nature." : null, c.yuan ? "It files in yuan, once a year: growth is in yuan, dollars are at its own filing's rate." : null, isNum(c.sales) ? "Worked out from its own reports to the SEC, the newest of " + day(c.filed, true) + "." : null,
-          q ? replayed(q) + " On foot, its building sells packs of options on it for pretend money, priced by a formula: the game of potions." : "There's no share price for it on this visit, so its building sells no packs."],
+          sc ? ROUGH + " By its closes to " + day(sc.day, true) + "." : null, q ? replayed(q) + " On foot, its building sells packs of options on it for pretend money, priced by a formula: the game of potions." : "There's no share price for it on this visit, so its building sells no packs."],
         links: [["Its filings at the SEC", c.url]].concat(q ? [["Databento", "https://databento.com"]] : []), also: [["Island: " + isle.name, "island", isle.key]].concat(q ? [["Potions", "potions"]] : []) };
     },
     island: function (t) { var x = ISLE[t.d.key === HOME ? "middle" : t.d.key]; return { title: x.name, rows: [{ k: "Companies", v: Object.keys(D.companies).filter(function (q) { return D.companies[q].island === x.key; }).map(function (q) { return D.companies[q].name; }).join(", ") }], texts: [x.story], links: x.reads.map(function (r) { return [r.name, r.url]; }) }; },
@@ -178,8 +198,8 @@
         texts: ["A spire with a small rat on its tip, 59 m up. In its opening weeks, until " + day(L.opening, true) + ", its beam is on the companies whose Wikipedia pages are read most, by count alone: nobody's is read " + L.lit + " times as much as usual yet. From then on it lights only for that.",
           "It's no sign for a share: people look up bad news as well as good, and big companies are always read more. Wikimedia, CC0."], links: [["Its reads, day by day", L.most[0].url]], also: [[D.companies[L.most[0].at].name, "name", D.companies[L.most[0].at].name]] };
       var top = L && L.first[0], name = top && D.companies[top.at].name, on = now === "on" ? name : null, to = L && day(L.day, true);
-      return { title: on ? "The lamp: on " + on : "The lamp", rows: L ? [{ k: on ? on + ", lit now" : "Furthest up: " + name, v: top.times.toFixed(1) + " times its usual week" }, { k: "Reads, 7 days to " + to, v: count(top.week) + ", usually " + count(top.usual) },
-          { k: "The next", v: L.first.slice(1).map(function (e) { return D.companies[e.at].name + " " + e.times.toFixed(1); }).join(", ") }] : [],
+      return { title: on ? "The lamp: on " + on : "The lamp", rows: L ? [{ k: on ? on + ", lit now" : "Furthest up: " + name, v: upTo(top.times) + " times its usual week" }, { k: "Reads, 7 days to " + to, v: count(top.week) + ", usually " + count(top.usual) },
+          { k: "The next", v: L.first.slice(1).map(function (e) { return D.companies[e.at].name + " " + upTo(e.times); }).join(", ") }] : [],
         texts: ["A spire with a small rat on its tip, 59 m up: more than twice as high as any company's building can be. " + { on: "Its beam is on the company whose Wikipedia page is read most against its own usual week.", none: "Its light is out: nobody's Wikipedia page is read " + (L && L.lit) + " times as much as usual.",
             old: "Its light is out: the counts end on " + to + ", and past " + (L && L.old) + " days they're too old to shine by.", unread: "Its light is out: nobody has counted yet who is looked up." }[now],
           L ? "The usual week is the middle one of the 8 before, for each of " + L.read + " companies. It's no sign for a share: people look up bad news as well as good. Wikimedia, CC0." : null],
@@ -256,16 +276,16 @@
   }
   var NOTICE = "A demo, not investment advice.";
   function hello() {
-    var spots = [["The road", "road"], ["A pirate ship", "ship", D.ships[0].key], ["The dam", "dam"], ["The paper trader", "him"], ["The tallest", "name", most("growth")], ["The balloon", "balloon"], ["The Futures Market", "pit"]];
+    var top = most(), spots = [["The road", "road"], ["A pirate ship", "ship", D.ships[0].key], ["The dam", "dam"], ["The paper trader", "him"], top ? ["The tallest", "name", top] : null, ["The balloon", "balloon"], ["The Futures Market", "pit"]].filter(Boolean);
     return h("div", null, h("h2", null, "What is this?"), h("p", { class: "lead" }, "A world drawn in pen on old paper, made of figures anyone can look up. Every building is a company, every island a story about AI and money."),
-      h("p", null, h("b", null, "Tall: "), "its sales grew. ", h("b", null, "Red: "), "it owes a lot. ", h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
+      h("p", null, ui.market && ui.market.feed ? [h("b", null, "Tall: "), "a rough score for owning it, from its share prices. ", h("b", null, "Red: "), "one for betting on a fall. "] : [h("b", null, "Tall and red: "), "rough scores from share prices, and this visit has none. "], h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
       h("p", null, "Drag to look round, scroll or pinch to go in and out. Press a thing for its card, twice to go there."),
       h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), po.gone ? h("p", null, poGone()) : null,
       h("div", { class: "chips" }, button("Walk around", function () { show("", null); ui.world.mode(false); ui.stage.focus({ preventScroll: true }); }, "first"), button("How to read it", function () { show("key", key()); })),
       h("p", { class: "small muted spots" }, "Or go straight to:"), h("div", { class: "chips spots" }, spots.map(function (s) { return button(s[0], function () { visit(s[1], s[2]); }); })),
       h("p", { class: "small muted" }, NOTICE + " Figures taken " + day(D.taken, true) + ", each with its source." + (ui.market && ui.market.feed ? " Share prices a day late: " + CREDIT + "." : "")));
   }
-  function most(k) { var best = null; Object.keys(D.companies).forEach(function (t) { var c = D.companies[t]; if (isNum(c[k]) && (!best || c[k] > best[k])) best = c; }); return best.name; }
+  function most() { var best = null, top = -1; Object.keys(D.companies).forEach(function (t) { if (height(t) > top) { top = height(t); best = D.companies[t].name; } }); return best; }
   function key() {
     return h("div", null, h("h2", null, "How to read it"), h("dl", { class: "vz-key" }, D.key.map(function (k) { return [h("dt", null, h("span", { class: "vz-k vz-k-" + k.mark, "aria-hidden": "true" }), k.name), h("dd", null, k.here, k.full ? h("i", null, "In the full version: " + k.full + ".") : null)]; })),
       h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries in Fly or on the bike and Space jumps. On foot, Q unfolds the hover bike and folds it up again, V looks through your own eyes, and beside the paper trader E shows where what he says is from. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is."),
@@ -321,11 +341,13 @@
   }
   function table(cols, rows) { return h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, cols.map(function (c) { return h("th", { class: c[2] ? "num" : null, scope: "col" }, c[0]); }))), h("tbody", null, rows.map(function (r) { return h("tr", null, cols.map(function (c) { return h("td", { class: c[2] ? "num" : null }, c[1](r)); })); })))); }
   function words() {
-    var names = Object.keys(D.companies).sort(function (a, b) { return (D.companies[b].growth === null ? -9 : D.companies[b].growth) - (D.companies[a].growth === null ? -9 : D.companies[a].growth); });
+    var names = Object.keys(D.companies).sort(function (a, b) { return height(b) - height(a) || (D.companies[b].growth === null ? -9 : D.companies[b].growth) - (D.companies[a].growth === null ? -9 : D.companies[a].growth); }), got = ui.market && ui.market.feed, sc = function (t) { return scored(t); };
     return h("div", null, h("h2", null, "Everything in it"), h("p", { class: "small" }, NOTICE + " Figures taken " + day(D.taken, true) + "."),
-      h("section", null, h("h2", null, "The companies"), h("p", { class: "small" }, "Growth is how tall it stands. What it owes, as a part of all that it owns, is how red it is."), table([["Company", function (t) { return D.companies[t].name; }], ["Growth", function (t) { var c = D.companies[t]; return isNum(c.growth) ? pct(c.growth) : "\u2013"; }, true],
+      h("section", null, h("h2", null, "The companies"), h("p", { class: "small" }, got ? "Tall and red are rough scores, 0 to 100, for owning a company and for betting on its fall: the full version's rules for share prices alone, a far cruder model than its whole score, which reads much more. Ungraded here, and no advice." : "Tall and red are rough scores from share prices, and this visit has none."),
+        table([["Company", function (t) { return D.companies[t].name; }]].concat(got ? [["Tall", function (t) { return sc(t) ? String(Math.round(sc(t).long)) : "\u2013"; }, true], ["Red", function (t) { return sc(t) ? String(Math.round(sc(t).short)) : "\u2013"; }, true],
+          ["Under its high", function (t) { return sc(t) ? part(sc(t).under) : "\u2013"; }, true]] : [], [["Growth", function (t) { var c = D.companies[t]; return isNum(c.growth) ? pct(c.growth) : "\u2013"; }, true],
         ["Owes", function (t) { var c = D.companies[t]; return isNum(c.owes) ? part(c.owes) : "\u2013"; }, true], ["Sales, a year", function (t) { var c = D.companies[t]; return isNum(c.sales) ? cash(c.sales) : "\u2013"; }, true], ["Built as", function (t) { return D.kinds[D.companies[t].kind].name; }],
-        ["Island", function (t) { return ISLE[D.companies[t].island].name; }], ["To", function (t) { var c = D.companies[t]; return c.to ? h("span", { class: "nowrap" }, day(c.to, true)) : "\u2013"; }], ["Source", function (t) { return out(D.companies[t].url, "SEC"); }]].concat(ui.market && ui.market.feed ? [
+        ["Island", function (t) { return ISLE[D.companies[t].island].name; }], ["To", function (t) { var c = D.companies[t]; return c.to ? h("span", { class: "nowrap" }, day(c.to, true)) : "\u2013"; }], ["Source", function (t) { return out(D.companies[t].url, "SEC"); }]]).concat(got ? [
           ["Price", function (t) { var q = priced(t); return q ? price(q.price) : "\u2013"; }, true], ["Against its average", function (t) { var g = priced(t) && ui.market.ground(t, Date.now()); return isNum(g) ? pct(g, 0) : "\u2013"; }, true]] : []), names),
         ui.market && ui.market.feed && priced(names[0]) ? h("p", { class: "small muted" }, "Prices: " + when(priced(names[0])) + ". " + replayed(priced(names[0]))) : null),
       h("section", null, h("h2", null, "The islands"), h("ul", { class: "list" }, D.islands.map(function (x) { return h("li", null, h("b", null, x.name + ". "), x.story + " ", x.reads.map(function (r, i) { return [i ? "; " : "", out(r.url, r.name)]; })); }))),
@@ -349,7 +371,7 @@
       ["The dam", D.dam.word.toLowerCase(), [D.dam.says + ".", many(D.dam.cracks, "crack") + " and " + many(D.dam.repairs, "repair") + " in " + D.dam.days + " days."]],
       ["Sales grew most", "over $1 billion a year"].concat([fast.map(function (c) { return c.name + "   " + pct(c.growth); })]),
       ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]]].concat(ui.market && ui.market.feed ? [
-      ["Share prices", "a day late, by Databento", ["Each day replays the session before.", "The ground: the price against its average.", "The sea: how much SPY swings."]]] : []).concat([
+      ["Share prices", "a day late, by Databento", ["Each day replays the session before.", "Tall and red: rough scores from them.", "The ground: the price against its average.", "The sea: how much SPY swings."]]] : []).concat([
       ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0." + (D.lamp ? " Wikimedia, CC0." : ""), "News reports, each with its link."]]]);
     var p = pages[moves() ? Math.floor(Date.now() / 9000) % pages.length : 0], i;
     ctx.fillStyle = "#12282b"; ctx.fillRect(0, 0, w, hh);
@@ -398,6 +420,10 @@
     if (!ui.stage.isConnected) { clearInterval(po.timer); po.timer = 0; return; }
     var now = Date.now(), name = poAt(), s = ui.market.last(now), step = s ? s.day + ":" + s.k : "", done = po.g.tick(now), moved = false;
     done.forEach(function (e) { if (e[0] === "gain" || e[0] === "loss") ui.world.mended(e[0]); if (e[0] === "broke") po.err = "Broke with an empty belt: a fresh start, counted."; });
+    if (done.some(function (e) { return e[0] === "elsewhere"; })) {
+      ui.world.carry(po.g.bags().length); foot(ui.footed || {});
+      if (ui.open === "bag") { show("", null); if (po.g.bags().length) show("bag", bagEl()); }
+    }
     if (step !== po.step) { po.step = step; poStep(now); moved = true; }
     if (name !== po.tower) { po.tower = name; moved = true; }
     var plot = ui.world.plot(), pit = ui.world.inPit();
@@ -408,7 +434,7 @@
   }
   function poStep(now) {
     if (!ui.d) return;
-    Object.keys(D.companies).forEach(function (t) { ui.d.names[D.companies[t].name].d50 = groundOf(t, now); });
+    Object.keys(D.companies).forEach(function (t) { var n = ui.d.names[D.companies[t].name], s = scored(t, now); n.d50 = groundOf(t, now); n.long = s ? s.long : null; n.short = s ? s.short : null; });
     ui.d.market.sea = ui.market.sea(now);
     ui.d.bags = hawkers();
     ui.world.update(ui.d);
@@ -421,12 +447,16 @@
   }
   function bagTake(b) { po.g.bag(b.ticker, b.day, b.key); ui.world.carry(po.g.bags().length); foot(ui.footed || {}); show("", null); show("bag", bagEl()); }
   function bagDrop(t) { po.g.drop(t); ui.world.carry(po.g.bags().length); foot(ui.footed || {}); show("", null); if (po.g.bags().length) show("bag", bagEl()); else ui.stage.focus({ preventScroll: true }); }
+  function bagSays(b, r) {
+    var says = D.bags.after[b.who], gap = r.ret - r.spy;
+    return !says || Math.min(Math.abs(r.ret), Math.abs(gap)) < 0.0005 || r.ret < 0 !== gap < 0 ? null : says[gap < 0 ? 0 : 1];
+  }
   function bagList() {
     return h("ul", { class: "vz-mybags" }, po.g.bags().map(function (b) {
       var c = D.companies[b.t], r = ui.market.since(b.t, b.day), who = D.bags.people.filter(function (p) { return p.key === b.who; })[0], gap = r ? r.ret - r.spy : null, name = c ? c.name : b.t;
       return h("li", null, h("b", null, name), h("div", { class: "small muted" }, "Taken off " + (who ? who.name : "a bagholder") + ", at the close of " + day(b.day, true) + (r ? ", " + price(r.then) : "")),
         r ? rowsOf([{ k: name + " since", v: pct(r.ret, 1) + ", now " + price(r.now) }, { k: "SPY since", v: pct(r.spy, 1) }, { k: "The bag", v: r.last === r.from ? "no close since you took it" : Math.abs(gap) < 0.0005 ? "level with SPY" : (Math.abs(gap) * 100).toFixed(1) + " points " + (gap < 0 ? "behind" : "ahead of") + " SPY, to " + day(r.last) }]) : h("p", { class: "small" }, ui.market.feed ? "The file of prices no longer goes back to the day you took it." : "This visit has no share prices, so it can't be told."),
-        r && who && Math.abs(gap) >= 0.0005 ? h("p", { class: "small" }, who.name + ": \u201c" + D.bags.after[b.who][gap < 0 ? 0 : 1] + "\u201d") : null, button("Put it down", function () { bagDrop(b.t); }));
+        r && who && bagSays(b, r) ? h("p", { class: "small" }, who.name + ": \u201c" + bagSays(b, r) + "\u201d") : null, button("Put it down", function () { bagDrop(b.t); }));
     }));
   }
   function bagEl() {
@@ -467,7 +497,7 @@
       po.pit ? h("button", { type: "button", class: n ? "first" : null, "data-po": "harvest", disabled: n ? null : "", on: { click: coSell } }, n ? "Sell " + n + " for " + usd(n * f.price.pays) : "Nothing ripe to sell") : h("p", { class: "small muted" }, (n ? many(n, "crop") + (n === 1 ? " is" : " are") + " ripe: walk to the Futures Market, west of the farm. " : "") + (po.plot ? "" : "Planting is done on foot, at a plot.")),
       f.sold || f.spoiled ? h("p", { class: "small muted" }, "Sold so far: " + f.sold + ", " + (f.made < 0 ? "" : "+") + usd(f.made) + " after seeds." + (f.spoiled ? " Spoiled: " + f.spoiled + "." : "")) : null);
   }
-  function coRule(R) { return "Corn: a seed costs " + usd(R.seed) + ", is ripe at the same time the next day, keeps a day after that, and then spoils. A ripe crop brings " + usd(R.pays) + " at the Futures Market, moved by how much " + R.fund_name + " (" + R.fund + ") rose or fell on its last day; without that price it's " + usd(R.pays) + ". " + R.plots + " plots. A seed that would leave less than a pack costs, with an empty belt, isn't sold. In the score a crop counts at what its seed cost until it's sold."; }
+  function coRule(R) { return "Corn: a seed costs " + usd(R.seed) + ", is ripe at the same time the next day, keeps a day after that, and then spoils. A ripe crop brings " + usd(R.pays) + " at the Futures Market, moved by how much " + R.fund_name + " (" + R.fund + ") rose or fell on its last day; without that price it's " + usd(R.pays) + ". " + R.plots + " plots. A seed that would leave less than a pack costs isn't sold. In the score, and when you're broke, a crop counts at what its seed cost until it's sold."; }
   function poShop() {
     var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(BY[t], now).can, corn = t ? null : coAct(v.farm), say = [v.belt.length, t, can, ui.open === "potions", corn && corn.text, corn && corn.no].join();
     if (ui.shop.getAttribute("data-say") === say) return;
@@ -649,7 +679,7 @@
     return h("ul", { class: "small po-rules" }, [R.apart, "The prices are Databento's, a day late: each day replays the session before, step by step at the same time of day, and closes at its close. The options are priced from them by one formula (Black and Scholes), with how much the company's own price has swung, so no market has these prices and none of it could be bought anywhere. A split turns a bottle into as many more, at a strike as much lower, worth what it was.",
       "A pack: you pick long (calls alone), short (puts alone) or a surprise, for the same price. Then its rarity is drawn by the chances on it, then a call or a put by a coin toss if you left that open, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a company, or the side you picked, doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
-      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted. A creature that takes your last point of health takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
+      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: back to " + usd(R.start) + ", what stands in the field included, and it's counted. A creature that takes your last point of health takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
       "Kept in this browser alone, under one key, from your first pack, seed or bag on; Forget this game wipes it. The prices are a day old and anyone can look them up, so it's a game against yourself: no leaderboard, no prize. " + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
