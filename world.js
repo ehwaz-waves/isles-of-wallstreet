@@ -887,7 +887,7 @@
     }
   }
 
-  var LAMP = { x: -2.6, z: 4.2, r: 2.95, deck: 33.2, wide: 3.35, light: 37.6, tip: 58.6, top: 60.7 };
+  var LAMP = { x: -2.6, z: 4.2, r: 2.95, deck: 33.2, wide: 3.35, light: 37.6, tip: 58.6, top: 60.7, turn: 58.6, foot: 0, lean: [0.18, 0.10], boxes: [[2.95, 0, 21], [1.6, 21, 31], [3.35, 31, 47], [1.3, 47, 58.6], [1.8, 58.6, 60.7]] };
   var GOLD = [[0, rgb("#474a38")], [25, rgb("#6a6440")], [50, rgb("#bd8f2c")], [75, rgb("#eda826")], [100, rgb("#ffbf3c")]];
   function goldOf(k) { k = isNum(k) ? clamp(k, 0, 100) : 50; for (var i = 1; i < GOLD.length; i++) if (k <= GOLD[i][0]) return mix(GOLD[i - 1][1], GOLD[i][1], (k - GOLD[i - 1][0]) / 25); }
   function burn(k) { return isNum(k) ? Math.pow(clamp((k - 40) / 60, 0, 1), 1.2) : 0.1; }
@@ -993,6 +993,13 @@
     m.column(X, Z, T - 3.0, T - 0.6, 0.15, tint(gold, 0.95), { n: 5, foot: 0.22, glow: shine, open: true });
     m.column(X, Z, T - 0.6, T - 0.3, 0.48, gold, { n: 6, foot: 0.17, glow: shine, open: true }); m.column(X, Z, T - 0.3, T, 0.36, tint(gold, 1.08), { n: 6, foot: 0.48, glow: shine });
   }
+  function tubed(pts) {
+    return pts.map(function (p, i) {
+      var a = pts[Math.max(0, i - 1)][0], b = pts[Math.min(pts.length - 1, i + 1)][0], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1, w = Math.abs(d[1]) > 0.85 * l ? [1, 0, 0] : [0, 1, 0];
+      var u = [d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]], ul = Math.hypot(u[0], u[1], u[2]); u = u.map(function (q) { return q / ul; });
+      return [p[0], p[1], p[1], u, [(d[1] * u[2] - d[2] * u[1]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (d[0] * u[1] - d[1] * u[0]) / l]];
+    });
+  }
   function rat(m, few) {
     var FUR = rgb("#6a6159"), PALE = rgb("#a99e8e"), PINK = rgb("#bd8d84"), DARK = rgb("#15120f"), N = few ? 5 : 7, X = [1, 0, 0], Y = [0, 1, 0], i;
     function loft(rings, n, col) {
@@ -1000,13 +1007,7 @@
       for (var g = 0; g < P.length - 1; g++) for (var t = 0; t < n; t++) { var w = (t + 1) % n; m.face([P[g][t], P[g][w], P[g + 1][w], P[g + 1][t]], tint(typeof col === "function" ? col(g, 6.28318 * (t + 1) / n) : col, (t + g) % 2 ? 0.94 : 1.04), { out: mix(rings[g][0], rings[g + 1][0], 0.5), thin: 0.15, shade: 0.92 }); }
       m.face(P[0], typeof col === "function" ? col(0, 1) : col, { out: rings[1][0] }); m.face(P[P.length - 1], typeof col === "function" ? col(P.length - 2, 1) : col, { out: rings[rings.length - 2][0] });
     }
-    function limb(pts, n, col) {
-      loft(pts.map(function (p, i) {
-        var a = pts[Math.max(0, i - 1)][0], b = pts[Math.min(pts.length - 1, i + 1)][0], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(d[0], d[1], d[2]) || 1, w = Math.abs(d[1]) > 0.85 * l ? X : Y;
-        var u = [d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]], ul = Math.hypot(u[0], u[1], u[2]); u = u.map(function (q) { return q / ul; });
-        return [p[0], p[1], p[1], u, [(d[1] * u[2] - d[2] * u[1]) / l, (d[2] * u[0] - d[0] * u[2]) / l, (d[0] * u[1] - d[1] * u[0]) / l]];
-      }), n, col);
-    }
+    function limb(pts, n, col) { loft(tubed(pts), n, col); }
     loft([[[0, 0.62, -1.12], 0.26, 0.30], [[0, 0.80, -0.90], 0.60, 0.66], [[0, 1.02, -0.38], 0.80, 0.94], [[0, 1.12, 0.20], 0.68, 0.86], [[0, 1.00, 0.72], 0.50, 0.58], [[0, 0.98, 1.00], 0.36, 0.40]], N, function (g, a) { return Math.sin(a) < -0.5 ? PALE : FUR; });
     loft([[[0, 1.08, 0.86], 0.34, 0.34], [[0, 1.12, 1.16], 0.45, 0.41], [[0, 0.98, 1.50], 0.34, 0.31], [[0, 0.80, 1.84], 0.19, 0.17], [[0, 0.73, 2.03], 0.09, 0.08]], few ? 5 : 6, function (g, a) { return g > 0 && Math.sin(a) < -0.1 ? PALE : FUR; });
     m.column(0, 2.06, 0.66, 0.82, 0.09, PINK, { n: 4 });
@@ -1020,6 +1021,91 @@
       for (i = 0; i < 2; i++) m.face([[x * 0.13, 0.76 - i * 0.05, 1.86], [x * 0.13, 0.72 - i * 0.05, 1.86], [x * 0.95, 0.86 - i * 0.30, 1.66]], PALE, { thin: 0.8 });
     });
     limb([[-92, 1.02, 0.56, 0.15], [-80, 1.26, 0.22, 0.15], [-52, 1.24, -0.12, 0.145], [-18, 1.02, -0.42, 0.14], [22, 0.76, -0.68, 0.13], [70, 0.56, -0.90, 0.125], [124, 0.48, -1.08, 0.115], [180, 0.48, -1.26, 0.105], [236, 0.52, -1.44, 0.095], [288, 0.66, -1.62, 0.085], [326, 0.94, -1.72, 0.07], [350, 1.26, -1.58, 0.055], [358, 1.42, -1.28, 0.03]].filter(function (q, i) { return !few || i % 2 === 0; }).map(function (q) { var a = q[0] * Math.PI / 180; return [[q[1] * Math.cos(a), q[2], q[1] * Math.sin(a)], q[3]]; }), few ? 3 : 4, PINK);
+  }
+
+  var HOUSE = { x: LAMP.x, z: LAMP.z, r: LAMP.r, deck: 33.75, wide: 9.4, light: 47, top: 54.8, turn: 45.3, foot: -11.55, lean: [0.22, 0.13], hand: [4.5, 1.7, 5.3], boxes: [[2.95, 0, 28], [5.7, 28, 35], [4.75, 35, 54.8]] };
+  function lighthouse(m, g, k, few) {
+    var x = HOUSE.x, z = HOUSE.z, T = Math.PI / 8, stone = rgb("#e6dcc6"), shade = rgb("#c4b89f"), dark = rgb("#74674f"), gold = goldOf(k), i, j, y, rnd = seeded(41);
+    function wide(v) { return 2.35 - 0.5 * clamp((v - 1) / 27, 0, 1); }
+    m.column(x, z, -3.2, 0.55, HOUSE.r, shade, { n: 8, turn: T, dark: 0.3, lid: stone });
+    m.column(x, z, 0.55, 1.0, 2.7, stone, { n: 8, turn: T, dark: 0.7 });
+    for (y = 1, i = 0; y < 28; y += 3, i++) m.column(x, z, y, Math.min(28, y + 3), wide(y + 3), i % 2 ? shade : stone, { n: 8, turn: T, foot: wide(y), dark: 0.8, open: true });
+    for (i = 0; i < 40; i++) {
+      var a0 = T + i * Math.PI / 4, a1 = a0 + Math.PI / 4, ya = 1 + i * 0.675, r0 = wide(ya) - 0.1, r1 = Math.min(HOUSE.r - 0.03, wide(ya) + 0.72), p = [[r0, a0], [r1, a0], [r1, a1], [r0, a1]].map(function (q) { return [x + q[0] * Math.cos(q[1]), z + q[0] * Math.sin(q[1])]; }), c = [x, ya, z];
+      m.face(p.map(function (q) { return [q[0], ya, q[1]]; }), stone, { out: [x, ya - 1, z] });
+      m.face(p.map(function (q) { return [q[0], ya - 0.4, q[1]]; }), dark, { shade: 0.6 });
+      m.face([[p[1][0], ya - 0.4, p[1][1]], [p[2][0], ya - 0.4, p[2][1]], [p[2][0], ya + 0.45, p[2][1]], [p[1][0], ya + 0.45, p[1][1]]], i % 2 ? stone : shade, { out: c });
+      g.face([[p[0][0], ya - 0.4, p[0][1]], [p[1][0], ya - 0.4, p[1][1]], [p[1][0], ya + 0.45, p[1][1]], [p[0][0], ya, p[0][1]]], dark, { shade: 0.8 });
+    }
+    for (y = 4; y < 28; y += 3) for (i = 0; i < 4; i++) {
+      var a = T + Math.PI / 8 + ((i * 2 + Math.floor(y / 3)) % 8) * Math.PI / 4, r = wide(y + 0.5) * Math.cos(Math.PI / 8) + 0.05, ox = Math.cos(a), oz = Math.sin(a);
+      m.face([[-0.2, 0], [0.2, 0], [0.2, 0.75], [0, 1.05], [-0.2, 0.75]].map(function (q) { return [x + ox * r - oz * q[0], y + 0.2 + q[1], z + oz * r + ox * q[0]]; }), rgb("#ffe0a0"), { glow: 0.9, out: [x, y, z] });
+    }
+    m.column(x, z, 28, 29.2, 2.2, shade, { n: 8, turn: T, foot: 1.85, dark: 0.7, open: true });
+    m.column(x, z, 29.2, 32.2, 5.3, dark, { n: 8, turn: T, foot: 2.2, dark: 0.5 });
+    for (i = 0; i < 8; i++) {
+      var b = T + i * Math.PI / 4, c0 = Math.cos(b), s0 = Math.sin(b), w = 0.22, q = [[1.85, 26.4], [5.45, 32.2], [1.9, 32.2]].map(function (v) { return [x + v[0] * c0, v[1], z + v[0] * s0]; });
+      [-w, w].forEach(function (e) { m.face(q.map(function (v) { return [v[0] - s0 * e, v[1], v[2] + c0 * e]; }), stone, { shade: [0.7, 1, 0.8] }); });
+      m.face([[q[0][0] - s0 * w, q[0][1], q[0][2] + c0 * w], [q[0][0] + s0 * w, q[0][1], q[0][2] - c0 * w], [q[1][0] + s0 * w, q[1][1], q[1][2] - c0 * w], [q[1][0] - s0 * w, q[1][1], q[1][2] + c0 * w]], stone, { shade: 0.85 });
+      g.column(x + 4.8 * c0, z + 4.8 * s0, 31.0, 31.7, 0.16, rgb("#ffd890"), { n: 4, glow: 1 });
+    }
+    m.column(x, z, 32.2, 33.0, 5.7, stone, { n: 8, turn: T, foot: 5.4, dark: 0.85 });
+    for (i = 0; i < 16; i++) { a = i * Math.PI / 8; m.column(x + 5.3 * Math.cos(a), z + 5.3 * Math.sin(a), 33.0, 33.95, 0.4, i % 2 ? shade : stone, { n: 4, turn: a + Math.PI / 4, dark: 0.8 }); }
+    m.column(x, z, 33.0, HOUSE.deck, 3.8, shade, { n: 12, foot: 4.2, dark: 0.7, lid: dark });
+    for (i = 0; i < 14; i++) {
+      var h0 = 1.5 + 0.55 * Math.sin(i * 1.9), h1 = 1.5 + 0.55 * Math.sin(((i + 1) % 14) * 1.9), a2 = i / 14 * 6.2832, a3 = (i + 1) / 14 * 6.2832;
+      m.face([[x + 2.93 * Math.cos(a2), 0.56, z + 2.93 * Math.sin(a2)], [x + 2.93 * Math.cos(a3), 0.56, z + 2.93 * Math.sin(a3)], [x + 2.05 * Math.cos(a3), 0.56 + h1, z + 2.05 * Math.sin(a3)], [x + 2.05 * Math.cos(a2), 0.56 + h0, z + 2.05 * Math.sin(a2)]], tint(gold, i % 2 ? 0.78 : 0.92), { out: [x, 0, z], shade: [0.7, 0.7, 1, 1], glow: 0.3 * burn(k) });
+      for (j = 0; j < (few ? 3 : 6); j++) {
+        var u = rnd(), v = 0.29 + rnd() * 0.65, b1 = a2 + (a3 - a2) * u, rr = 2.93 - 0.88 * v, hh = 0.6 + (h0 + (h1 - h0) * u) * v;
+        g.face(ring(x + rr * Math.cos(b1), hh + 0.06, z + rr * Math.sin(b1), 0.24, 6, rnd() * 3, [-0.34 * Math.cos(b1), -0.34 * Math.sin(b1)]), tint(gold, 0.95 + 0.3 * rnd()), { out: [x, 0, z], glow: 0.35 * burn(k) });
+      }
+    }
+  }
+  function tycoon(m, k, on, few) {
+    var gold = goldOf(k), shine = 0.36 * burn(k), rnd = seeded(97), worn = isNum(k) ? clamp((50 - k) / 50, 0, 1) : 0, green = rgb("#4f6a58"), N = few ? 7 : 10, i, j;
+    var FUR = rgb("#8f8478"), PALE = rgb("#d3c8b4"), PINK = rgb("#c4968b"), VEST = rgb("#5a3550"), VEST2 = rgb("#6b405f"), HAT = rgb("#1c1e24"), HAT2 = rgb("#2a2d35"), DARK = rgb("#15120f"), foot = HOUSE.foot, X = [1, 0, 0], Y = [0, 1, 0], hy = foot + 14.4;
+    function tone(v) { var c = tint(gold, v); return worn ? mix(c, green, worn * 0.55 * Math.pow(rnd(), 1.5)) : c; }
+    function loft(rings, n, col, o) {
+      o = o || {};
+      var P = rings.map(function (r) { var u = r[3] || X, v = r[4] || [0, 0, 1], out = []; for (var t = 0; t < n; t++) { var a = 6.28318 * (t + 0.5) / n, c = Math.cos(a) * r[1], q = Math.sin(a) * r[2]; out.push([0, 1, 2].map(function (i) { return r[0][i] + u[i] * c + v[i] * q; })); } return out; });
+      for (var g = 0; g < P.length - 1; g++) for (var t = 0; t < n; t++) {
+        var w = (t + 1) % n, A = P[g][t], B = P[g][w], C = P[g + 1][w], D = P[g + 1][t], c = mix(rings[g][0], rings[g + 1][0], 0.5), k_ = typeof col === "function" ? col(g, 6.28318 * (t + 1) / n) : col;
+        m.face([A, B, C, D], tint(k_, (t + g) % 2 ? 0.95 : 1.03), { out: c, thin: o.thin || 0.15, glow: o.glow, shade: 0.92 });
+      }
+      if (!o.open) { m.face(P[0], typeof col === "function" ? col(0, 0) : col, { out: rings[1][0], glow: o.glow }); m.face(P[P.length - 1], typeof col === "function" ? col(P.length - 2, 0) : col, { out: rings[rings.length - 2][0], glow: o.glow }); }
+    }
+    function limb(pts, n, col, o) { loft(tubed(pts), n, col, o); }
+    function front(a) { return Math.sin(a) > 0.30; }
+    loft([[[0, foot, -0.5], 4.0, 3.7], [[0, foot + 2.2, -0.5], 4.7, 4.5], [[0, foot + 5.4, -0.2], 4.3, 4.3], [[0, foot + 8.6, 0.1], 3.3, 3.3], [[0, foot + 11.0, 0.5], 2.5, 2.4], [[0, foot + 12.6, 0.9], 1.7, 1.7]], N, function (g, a) { return g === 4 ? front(a) ? PALE : FUR : g && front(a) ? (g % 2 ? VEST : VEST2) : FUR; });
+    [-1, 1].forEach(function (x) {
+      loft([[[x * 3.4, foot + 0.1, 0.6], 1.9, 2.7], [[x * 3.7, foot + 2.6, 0.8], 1.8, 2.5], [[x * 3.0, foot + 4.6, 0.6], 0.7, 1.2]], few ? 5 : 7, tint(FUR, 0.94));
+      loft([[[x * 2.6, foot + 0.35, 2.4], 0.9, 0.36, X, Y], [[x * 2.9, foot + 0.35, 4.4], 1.0, 0.34, X, Y], [[x * 3.0, foot + 0.2, 5.6], 0.55, 0.18, X, Y]], 5, PINK);
+    });
+    loft([[[0, hy + 0.3, -1.6], 1.1, 1.2, X, Y], [[0, hy + 0.4, 0.2], 2.35, 2.2, X, Y], [[0, hy, 2.4], 2.0, 1.85, X, Y], [[0, hy - 0.8, 4.6], 1.15, 1.05, X, Y], [[0, hy - 1.15, 6.3], 0.5, 0.45, X, Y]], few ? 6 : 8, function (g, a) { return g > 1 && Math.sin(a) < 0.1 ? PALE : FUR; });
+    m.column(0, 6.5, hy - 1.35, hy - 0.75, 0.42, PINK, { n: 5, foot: 0.5 });
+    [-1, 1].forEach(function (x) {
+      function disc(r, off, col) { var c = [x * 2.75, hy + 1.7, -0.3 + off], out = []; for (i = 0; i < 9; i++) { var a = 6.28318 * i / 9; out.push([c[0] + r * Math.cos(a) * 0.95, c[1] + r * Math.sin(a), c[2] - 0.45 * r * Math.cos(a)]); } m.face(out, col, { thin: 0.5 }); }
+      disc(1.75, 0, FUR); disc(1.25, 0.09, PINK); disc(1.75, -0.06, tint(FUR, 0.85));
+      loft([[[x * 1.55, hy + 0.75, 2.2], 0.20, 0.20, X, Y], [[x * 1.62, hy + 0.75, 2.62], 0.38, 0.42, X, Y], [[x * 1.62, hy + 0.72, 2.95], 0.16, 0.18, X, Y]], 5, DARK);
+      m.face([[x * 1.62 - 0.02, hy + 0.92, 2.98], [x * 1.62 + 0.14, hy + 0.92, 2.98], [x * 1.62 + 0.14, hy + 1.06, 2.92], [x * 1.62 - 0.02, hy + 1.06, 2.92]], rgb("#fff6dc"), { glow: 0.8 });
+      m.face([[x * 0.04, hy - 1.5, 5.75], [x * 0.38, hy - 1.5, 5.7], [x * 0.34, hy - 2.35, 5.85], [x * 0.06, hy - 2.35, 5.88]], rgb("#f6efdc"), { glow: 0.05 });
+      for (j = 0; j < (few ? 2 : 3); j++) m.face([[x * 0.75, hy - 0.95 - j * 0.12, 5.3], [x * 0.75, hy - 1.07 - j * 0.12, 5.3], [x * (3.5 - 0.2 * j), hy - 0.35 - j * 0.75, 4.9]], PALE, { thin: 0.8 });
+    });
+    function tilted(h, r) { return [[0.35 + 0.13 * h, hy + 2.05 + h, 0.05 - 0.04 * h], r, r]; }
+    loft([tilted(0, 3.5), tilted(0.32, 3.55)], few ? 8 : 12, HAT2);
+    loft([tilted(0.32, 2.2), tilted(2.4, 2.1), tilted(HOUSE.top - HOUSE.turn - hy - 2.05, 2.65)], few ? 8 : 12, function (g) { return g ? HAT : HAT2; });
+    loft([tilted(0.34, 2.32), tilted(1.55, 2.26)], few ? 8 : 12, tone(1.05), { open: true, glow: shine });
+    var L = HOUSE.hand, hand = [L[0], L[1] + 2.75, L[2]];
+    limb([[[2.3, foot + 10.4, 0.9], 1.0], [[4.7, foot + 10.2, 2.7], 0.8], [[hand[0], hand[1] - 0.1, hand[2] - 0.6], 0.55]], few ? 5 : 6, function (g) { return g ? FUR : tint(FUR, 0.95); });
+    limb([[[-2.3, foot + 10.4, 0.9], 1.0], [[-4.7, foot + 7.6, 2.2], 0.8], [[-2.5, foot + 6.6, 4.3], 0.5]], few ? 5 : 6, FUR);
+    [hand, [-2.2, foot + 6.6, 4.6]].forEach(function (h) { m.column(h[0], h[2], h[1] - 0.45, h[1] + 0.4, 0.5, PINK, { n: 5 }); });
+    for (i = 0; i < 9; i++) { var t = i / 8, cx = -2.0 + 4.1 * t, cy = foot + 5.5 + Math.pow(2 * t - 1, 2), cz = 4.95 - 0.13 * cx * cx, e = 0.36; m.face(i % 2 ? [[cx - e, cy, cz], [cx, cy - e * 0.7, cz], [cx + e, cy, cz], [cx, cy + e * 0.7, cz]] : [[cx - e * 0.5, cy - e, cz], [cx + e * 0.5, cy - e, cz], [cx + e * 0.5, cy + e, cz], [cx - e * 0.5, cy + e, cz]], tone(1.15), { glow: shine * 1.2, out: [cx, cy, 0] }); }
+    loft([[[2.35, foot + 5.2, 4.05], 0.78, 0.78, X, Y], [[2.42, foot + 5.2, 4.42], 0.82, 0.82, X, Y]], 8, tone(1.05), { glow: shine });
+    [[7.6, 0.264], [8.8, 0], [4.0, 1.0]].forEach(function (q) { loft([[[0, foot + q[0], 3.45 + q[1]], 0.32, 0.32, X, Y], [[0, foot + q[0], 3.75 + q[1]], 0.27, 0.27, X, Y]], 6, tone(1.2), { glow: shine }); });
+    m.column(L[0], L[2], L[1] - 1.35, L[1] - 1.05, 1.15, tone(0.9), { n: 6, glow: shine }); m.column(L[0], L[2], L[1] + 1.05, L[1] + 1.95, 0.22, tone(1.0), { n: 6, foot: 1.25, glow: shine }); m.column(L[0], L[2], L[1] + 1.95, L[1] + 2.75, 0.07, tone(0.8), { n: 4, glow: shine });
+    m.column(L[0], L[2], L[1] - 1.05, L[1] + 1.05, 0.80, on ? rgb("#ffe9b8") : tint(gold, 0.35), { n: 6, glow: on ? 1 : 0, open: true, dark: 0.95 });
+    for (i = 0; i < 6; i++) { var a = i * Math.PI / 3; m.column(L[0] + 0.98 * Math.cos(a), L[2] + 0.98 * Math.sin(a), L[1] - 1.05, L[1] + 1.05, 0.09, tone(0.95), { n: 3, open: true, glow: shine }); }
+    limb([[[0.5, foot + 0.8, -3.6], 0.72], [[2.2, foot + 0.55, -5.4], 0.6], [[4.4, foot + 0.35, -5.2], 0.52], [[6.4, foot - 0.4, -3.4], 0.45], [[7.1, foot - 2.6, -1.2], 0.36], [[6.9, foot - 5.0, 0.6], 0.28], [[6.3, foot - 6.6, 2.2], 0.2], [[6.9, foot - 6.9, 3.6], 0.08]], few ? 4 : 5, PINK);
   }
 
   var BAY = 204, SEABED = -2.2, SNOW = 21;
@@ -1396,8 +1482,8 @@
       } };
   }
   var FEET = { walk: 1.4, run: 4.5, gain: 9, lose: 13, step: 0.5, jump: 1.6, pull: 16, hold: 0.25, reach: 0.32 };
-  var LEGS = { you: { thigh: 0.39, shin: 0.45, toe: 0.10, heel: 0.06, more: 0.58, run: 1.9 }, him: { thigh: 0.4185, shin: 0.465, toe: 0.14, heel: 0.08, more: 0.52, run: 2.6 } };
-  function strideOf(v, L) { return 0.42 + L.more * v; }
+  var LEGS = { you: { thigh: 0.39, shin: 0.45, toe: 0.10, heel: 0.06, more: 0.58, run: 1.9, long: 5.2 }, him: { thigh: 0.4185, shin: 0.465, toe: 0.14, heel: 0.08, more: 0.52, run: 2.6 } };
+  function strideOf(v, L) { return 0.42 + L.more * Math.min(v, L.long || Infinity); }
   function gait(v, s, L) {
     var k = ease((v - L.run) / 0.9), down = 0.54 - 0.27 * k, far = strideOf(v, L), a = down * far / 2, leg = L.thigh + L.shin, lift = 0.05 + 0.03 * Math.min(v, 2) + 0.17 * k;
     return { hip: Math.min(leg - 0.003, Math.sqrt(leg * leg - a * a) + 0.032 * (1 - k) + (0.018 - 0.063 * k) * Math.cos(4 * Math.PI * (s - down / 2))), run: k,
@@ -1723,6 +1809,55 @@
     S.part("ripple", [0, 0, 0], function () { for (var i = 0; i < 14; i++) if (i % 4 !== 3) { var a = i / 14 * 6.2832, b = (i + 1) / 14 * 6.2832; m.face([[0.62 * Math.cos(a), 0, 0.62 * Math.sin(a)], [0.62 * Math.cos(b), 0, 0.62 * Math.sin(b)], [0.70 * Math.cos(b), 0, 0.70 * Math.sin(b)], [0.70 * Math.cos(a), 0, 0.70 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
     return S.parts;
   }
+  var WING = { span: 6.4, hang: [0, 2.0, -0.05], grip: [0.28, -0.48, 0.30], foot: [-0.50, -0.66], hub: [0, 0.22, 0.98], blade: 0.72, pack: [0, 0.40, 0.25], mid: 0.9, sit: 0.56, share: 0.33, low: 0.48, near: 11, far: 26, clear: 1.4, lead: 0.12 };
+  function glider(m) {
+    var S = sewer(m), bone = rgb(PAPER), low = rgb("#d8ccb2"), ink = rgb("#33393c"), rule = rgb("#7a7d79"), brass = rgb("#8f7a52"), hide = rgb("#5b4430"), wood = rgb(INKS.wood), sides = [1, -1], H = WING.hang, G = WING.grip, F = WING.foot, h = WING.hub;
+    var R = [[0, -1.90, 2.07, 0.75, 2.01], [0.8, -1.52, 2.11, 1.00, 2.05], [1.6, -1.10, 2.17, 0.90, 2.11], [2.4, -0.60, 2.25, 0.70, 2.19], [3.2, 0.12, 2.37, 0.42, 2.33]];
+    function at(q, f, k, up) { return [q[0] * k, q[2] + (q[4] - q[2]) * f + (up || 0), q[1] + (q[3] - q[1]) * f]; }
+    S.part("wing", [0, 0, 0], function () {
+      sides.forEach(function (k) {
+        for (var i = 0; i < R.length - 1; i++) {
+          var A = R[i], B = R[i + 1], cut = 0.24 * (1 - i * 0.2), mid = [(A[0] + B[0]) / 2 * k, (A[4] + B[4]) / 2 + 0.01, (A[3] + B[3]) / 2 - cut];
+          m.face([at(A, 0, k), at(B, 0, k), at(B, 1, k), mid, at(A, 1, k)], i % 2 ? low : bone, { out: [0, 0, 0], thin: 0.35 });
+          [0.24, 0.43, 0.62].forEach(function (f) { m.face([at(A, f - 0.012, k, 0.012), at(B, f - 0.012, k, 0.012), at(B, f + 0.012, k, 0.012), at(A, f + 0.012, k, 0.012)], rule, { out: [0, 0, 0], plain: true }); });
+          spar(m, at(A, 0, k), at(B, 0, k), 0.034, 0.030, brass);
+          var e0 = at(B, 0.02, k, 0.014), e1 = at(B, 1, k, 0.014);
+          m.face([[e0[0] - 0.022, e0[1], e0[2]], [e0[0] + 0.022, e0[1], e0[2]], [e1[0] + 0.008, e1[1], e1[2]], [e1[0] - 0.008, e1[1], e1[2]]], ink, { out: [0, 0, 0], plain: true });
+        }
+        var T = R[R.length - 1];
+        m.face([at(T, 0, k), at(T, 1, k), [(T[0] + 0.10) * k, T[2] + 0.32, (T[1] + T[3]) / 2 + 0.10]], low, { out: [0, 0, 0], thin: 0.5 });
+      });
+      spar(m, [0, R[0][2] + 0.01, R[0][1] - 0.02], [0, R[0][4], R[0][3]], 0.030, 0.026, ink);
+    });
+    S.part("frame", [0, 0, 0], function () {
+      spar(m, [0, F[0] - 0.02, F[1] - 0.04], [0, -0.42, 0.62], 0.032, 0.030, brass);
+      spar(m, [0, -0.42, 0.55], H, 0.036, 0.030, brass);
+      sides.forEach(function (k) {
+        spar(m, H, [0.50 * k, G[0], G[1]], 0.022, 0.020, ink);
+        spar(m, [0.06 * k, -0.42, 0.48], [0.16 * k, -0.13, 0.10], 0.018, 0.016, brass); spar(m, [0.05 * k, -0.45, -0.12], [0.16 * k, -0.13, -0.20], 0.016, 0.014, brass);
+      });
+      spar(m, [-0.52, G[0], G[1]], [0.52, G[0], G[1]], 0.020, 0.020, ink);
+      spar(m, [-0.30, F[0], F[1]], [0.30, F[0], F[1]], 0.020, 0.020, ink);
+      S.slab(-0.20, 0.20, -0.16, -0.08, -0.24, 0.14, hide);
+    });
+    S.part("motor", [0, 0, 0], function () {
+      var rows = [[0.44, 0.10], [0.50, 0.14], [0.64, 0.14], [0.70, 0.145], [0.80, 0.14], [0.90, 0.08]], n = 8, i, j;
+      function ring_(q) { var P = []; for (var j = 0; j < n; j++) { var t = (j + 0.5) / n * 6.2832; P.push([q[1] * Math.cos(t), h[1] + q[1] * Math.sin(t), q[0]]); } return P; }
+      var P = rows.map(ring_);
+      for (i = 0; i < P.length - 1; i++) for (j = 0; j < n; j++) m.face([P[i][j], P[i][(j + 1) % n], P[i + 1][(j + 1) % n], P[i + 1][j]], i === 2 ? ink : tint(brass, j % 2 ? 0.88 : 1.04), { out: [0, h[1], (rows[i][0] + rows[i + 1][0]) / 2] });
+      m.face(P[0], ink, { out: [0, h[1], 1] }); m.face(P[P.length - 1], tint(brass, 0.8), { out: [0, h[1], 0] });
+    });
+    S.part("prop", h, function () {
+      for (var i = 0; i < 3; i++) {
+        var t = i / 3 * 6.2832 + 0.3, c = Math.cos(t), s = Math.sin(t), L = WING.blade;
+        var p = function (r, w, tw) { return [h[0] + c * r - s * w, h[1] + s * r + c * w, h[2] + tw]; };
+        m.face([p(0.06, -0.03, 0.01), p(0.38, -0.075, 0.03), p(L - 0.10, -0.04, 0.008), p(L - 0.10, 0.045, -0.008), p(0.38, 0.065, -0.03), p(0.06, 0.03, -0.01)], wood, { thin: 0.6 });
+        m.face([p(L - 0.10, -0.04, 0.008), p(L, -0.022, 0), p(L, 0.022, 0), p(L - 0.10, 0.045, -0.008)], ink, { thin: 0.6 });
+      }
+      for (var j = 0; j < 6; j++) { var a = j / 6 * 6.2832, b = (j + 1) / 6 * 6.2832; m.face([[h[0] + 0.07 * Math.cos(a), h[1] + 0.07 * Math.sin(a), h[2] - 0.02], [h[0] + 0.07 * Math.cos(b), h[1] + 0.07 * Math.sin(b), h[2] - 0.02], [h[0], h[1], h[2] + 0.15]], j % 2 ? ink : tint(ink, 1.3), { out: [h[0], h[1], h[2]] }); }
+    });
+    return S.parts;
+  }
 
   var LIFE = { top: 40, belt: 5, sales: 10, sale: 2, twice: 4, spare: 2, drain: 6 };
   function doubled(p, paid) {
@@ -1730,7 +1865,7 @@
     (p.belt || []).forEach(function (q) { var w = isNum(q.worth) ? q.worth : paid && isNum(q.paid) ? q.paid : null; all = all === null || w === null ? null : all + w; });
     return all === null ? null : all > 0 ? Math.max(0, Math.floor(LIFE.twice * Math.log2(all / (p.start > 0 ? p.start : 1000)) + 1e-9)) : 0;
   }
-  function vital() { return { now: 1, most: 1, left: Infinity, sand: 0, up: null }; }
+  function vital() { return { now: 1, most: 1, left: Infinity, sand: 0, up: null, pinch: 0 }; }
   function purse(H, p) {
     if (!p) return Object.assign(H, vital());
     var up = doubled(p);
@@ -1895,6 +2030,107 @@
       A = on(H, "armR", X, 0.25 - 0.4 * w * g + 1.3 * a); put("armR", A); put("foreR", on(A, "foreR", X, 0.7 - 0.65 * a)); A = on(H, "armL", X, 0.15 + 0.4 * w * g); put("armL", A); put("foreL", on(A, "foreL", X, 0.5));
     }
     return L;
+  }
+
+  var HUNGER = { bites: 3, lasts: 1800, drain: 60, slow: 0.75, regrow: 1200, reach: 1.9, most: 2 };
+  function hunger() { return { fed: HUNGER.bites, sand: 0 }; }
+  function appetite(F, dt) { F.fed = Math.max(0, F.fed - dt * HUNGER.bites / HUNGER.lasts); if (F.fed < 1e-9) F.fed = 0; return F; }
+  function starve(F, H, dt) {
+    if (F.fed > 0 || H.now <= 1) { F.sand = 0; return false; }
+    F.sand += dt / HUNGER.drain;
+    if (F.sand < 1) return false;
+    F.sand = 0; H.left = H.now -= 1; H.pinch = (H.pinch || 0) + 1;
+    return true;
+  }
+  function relieve(H) {
+    var n = H.pinch || 0;
+    H.pinch = 0;
+    if (n) { H.left = H.now + n >= H.most ? Infinity : H.now + n; H.now = Math.min(H.left, H.most); }
+    return H;
+  }
+  function bite(F, H) { F.fed = Math.min(HUNGER.bites, F.fed + 1); F.sand = 0; relieve(H); return F; }
+  function sated(F) { return F.fed > HUNGER.bites - 0.02; }
+  var PLANTS = {
+    kelp: { name: "Kelp", low: 0.02, high: 0.32, coast: [0.4, 3.5], n: 2, size: 1.25, wide: 1.2, tall: 0.3, says: "Seaweed the tide threw up: long brown fronds on the sand. Kelp like it is dried and eaten, as kombu is." },
+    samphire: { name: "Samphire", low: 0.04, high: 0.45, coast: [0.4, 4], n: 2, size: 1.8, wide: 0.6, tall: 0.65, says: "Glasswort: jointed green stems where the tide reaches. Salty and crisp, raw or steamed." },
+    purslane: { name: "Sea purslane", low: 0.15, high: 1.1, coast: [1.5, 7], n: 2, size: 1.7, wide: 0.75, tall: 0.7, says: "A low silvery shrub of the salt marsh. Its thick leaves taste of the sea." },
+    kale: { name: "Sea kale", low: 0.2, high: 1.2, coast: [1.5, 8], n: 2, size: 1.45, wide: 0.75, tall: 0.85, says: "Wide grey-blue leaves on the shingle. Its young shoots are eaten like asparagus." },
+    buckthorn: { name: "Sea buckthorn", low: 0.35, high: 9, coast: [5, 99], n: 1, size: 1.15, wide: 0.9, tall: 1.8, bush: true, says: "A thorny bush of the dunes, with narrow silver leaves and sour orange berries." },
+    plum: { name: "Beach plum", low: 0.35, high: 9, coast: [5, 99], n: 1, size: 1.15, wide: 0.9, tall: 1.5, bush: true, says: "A low, wiry bush of the dunes. Its small dusky plums ripen at the end of summer." }
+  };
+  function herb(m, kind, x, y, z, k, a, few, ground) {
+    var P = PLANTS[kind], t = a * 6.2832, co = Math.cos(t), si = Math.sin(t), s = P.size * (P.bush ? 1 : 0.3 + 0.7 * k), rnd = seeded(Math.round(a * 1e6) + 5), down = [x, y - 1, z], i, j, q, r, h, g, p, w, n;
+    function at(dx, dy, dz) { return [x + (dx * co - dz * si) * s, y + dy * s, z + (dx * si + dz * co) * s]; }
+    function c_(hex, f) { return tint(rgb(hex), f || 1); }
+    function leaf(b, tip, wide, col) {
+      var dx = tip[0] - b[0], dz = tip[2] - b[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l * wide, nz = dx / l * wide, mid = mix(b, tip, 0.45);
+      m.face([b, [mid[0] + nx, mid[1] + wide * 0.25, mid[2] + nz], tip], col, { out: down, thin: 0.5 });
+      m.face([b, tip, [mid[0] - nx, mid[1] + wide * 0.25, mid[2] - nz]], tint(col, 0.86), { out: down, thin: 0.5 });
+    }
+    function gem(c, rr, col) { m.face([[c[0] - rr, c[1], c[2]], [c[0], c[1] - rr, c[2] + rr * 0.4], [c[0] + rr, c[1], c[2]], [c[0], c[1] + rr, c[2] - rr * 0.4]], col, { plain: true, thin: 0.2 }); }
+    if (kind === "kelp") {
+      if (k < 1) return;
+      var lay = function (px, pz) { return (ground ? Math.max(ground(px, pz), y - 0.3) : y) + 0.025; };
+      m.face(ring(x, lay(x, z) + 0.01, z, 0.09 * s, 5, t), c_("#453d26"), { out: down });
+      for (i = 0; i < (few ? 2 : 3); i++) {
+        var was = [x, 0, z], wn = [0, 0], len = (0.8 + 0.6 * rnd()) * s;
+        q = t + (i - 1) * 0.55 + 0.25 * (rnd() - 0.5); w = (0.07 + 0.03 * rnd()) * s; n = few ? 3 : 4;
+        for (j = 1; j <= n; j++) {
+          var f = j / n, d = q + 0.45 * Math.sin(f * 4.5 + i * 2.1), to = [was[0] + Math.cos(d) * len / n, 0, was[2] + Math.sin(d) * len / n], ww = w * (j === 1 ? 0.5 : 1.15 - 0.45 * f), nn = [-Math.sin(d) * ww, Math.cos(d) * ww];
+          m.face([[was[0] + wn[0], lay(was[0], was[2]), was[2] + wn[1]], [to[0] + nn[0], lay(to[0], to[2]), to[2] + nn[1]], [to[0] - nn[0], lay(to[0], to[2]), to[2] - nn[1]], [was[0] - wn[0], lay(was[0], was[2]), was[2] - wn[1]]], c_(j % 2 ? "#4f4629" : "#5f5531"), { out: down, thin: 0.4 });
+          if (j === 2 && !few) gem([to[0], lay(to[0], to[2]) + 0.04, to[2]], 0.045, c_("#6a5d35"));
+          was = to; wn = nn;
+        }
+      }
+      return;
+    }
+    if (kind === "samphire") {
+      n = few ? 5 : 8;
+      for (i = 0; i < n; i++) {
+        q = i / n * 6.2832 + 0.6 * rnd(); r = 0.02 + 0.08 * rnd(); h = 0.18 + 0.14 * rnd(); w = 0.03 + 0.05 * rnd();
+        var b0 = at(Math.cos(q) * r, 0, Math.sin(q) * r), b1 = at(Math.cos(q) * (r + w * 0.5), h * 0.55, Math.sin(q) * (r + w * 0.5)), b2 = at(Math.cos(q) * (r + w), h, Math.sin(q) * (r + w));
+        blade(m, b0, b1, 0.018 * s, 0.016 * s, c_("#5c8738", 0.94 + 0.12 * rnd()), rnd() * 2 - 1);
+        blade(m, b1, b2, 0.016 * s, 0.004, c_("#72993f"), rnd() * 2 - 1);
+        if (!few || i % 2) { g = q + (rnd() < 0.5 ? 1.3 : -1.3); blade(m, b1, at(Math.cos(q) * r + Math.cos(g) * 0.07, h * 0.8, Math.sin(q) * r + Math.sin(g) * 0.07), 0.013 * s, 0.004, c_("#72993f", 1.06), rnd() * 2 - 1); }
+      }
+      return;
+    }
+    if (kind === "kale") {
+      n = few ? 5 : 7;
+      for (i = 0; i < n; i++) {
+        q = i / n * 6.2832 + 0.4 * rnd(); r = 0.27 + 0.12 * rnd(); h = 0.08 + 0.13 * rnd(); w = 0.10 + 0.04 * rnd();
+        leaf(at(0, 0.04, 0), at(Math.cos(q) * r, h, Math.sin(q) * r), w * s, c_("#6c8d89", 0.94 + 0.12 * rnd()));
+        if (!few) leaf(at(Math.cos(q) * r * 0.55, h * 0.8 + 0.03, Math.sin(q) * r * 0.55), at(Math.cos(q + 0.3) * r * 1.05, h + 0.05, Math.sin(q + 0.3) * r * 1.05), w * 0.6 * s, c_("#84a29c"));
+      }
+      if (k >= 1) for (i = 0; i < (few ? 2 : 3); i++) {
+        g = i * 2.1 + rnd(); p = at(Math.cos(g) * 0.07, 0.38 + 0.12 * rnd(), Math.sin(g) * 0.07);
+        blade(m, at(0, 0.04, 0), p, 0.014 * s, 0.006, c_("#6e8b5a"), rnd() * 2 - 1);
+        m.face(ring(p[0], p[1], p[2], 0.06 * s, 5, rnd() * 6), c_("#f0e9d5"), { out: down, thin: 0.3 });
+      }
+      return;
+    }
+    if (kind === "purslane") {
+      for (i = 0; i < (few ? 8 : 14); i++) {
+        q = i * 2.4 + rnd(); r = 0.03 + 0.22 * Math.sqrt(rnd()); h = 0.08 + 0.24 * (1 - r / 0.26) * (0.7 + 0.3 * rnd()); p = at(Math.cos(q) * r, h, Math.sin(q) * r);
+        if (i % 3 === 0) blade(m, at(Math.cos(q) * r * 0.3, 0, Math.sin(q) * r * 0.3), p, 0.014 * s, 0.005, c_("#5f533f"), rnd() * 2 - 1);
+        leaf(p, at(Math.cos(q) * (r + 0.1), h + 0.04, Math.sin(q) * (r + 0.1)), 0.05 * s, c_("#6f8257", 0.92 + 0.16 * rnd()));
+      }
+      return;
+    }
+    var plum = kind === "plum", wood = c_(plum ? "#4c3d31" : "#5a4836"), fruit = c_(plum ? "#4a3558" : "#c27532"), green = plum ? "#4f683d" : "#86967f";
+    n = few ? 3 : 5;
+    for (i = 0; i < n; i++) {
+      q = i / n * 6.2832 + 0.7 * rnd(); h = (plum ? 0.75 : 0.95) + 0.4 * rnd(); w = 0.32 + 0.22 * rnd();
+      var mid = at(Math.cos(q) * w * 0.35, h * 0.45, Math.sin(q) * w * 0.35), top = at(Math.cos(q) * w, h, Math.sin(q) * w);
+      blade(m, at(0, -0.05, 0), mid, 0.04, 0.03, wood, rnd() * 2 - 1);
+      blade(m, mid, top, 0.03, 0.006, wood, rnd() * 2 - 1);
+      for (j = 0; j < (few ? 3 : 4); j++) {
+        p = mix(mid, top, 0.05 + 0.27 * j); g = q + (j % 2 ? 1 : -1) * (0.7 + 0.5 * rnd());
+        if (plum) leaf(p, [p[0] + Math.cos(g) * 0.2 * s, p[1] + 0.07, p[2] + Math.sin(g) * 0.2 * s], 0.065 * s, c_(green, 0.92 + 0.14 * rnd()));
+        else [0.35, -0.35].forEach(function (o) { m.face([p, [p[0] + Math.cos(g + o) * 0.26 * s, p[1] + 0.11, p[2] + Math.sin(g + o) * 0.26 * s], [p[0] + Math.cos(g + o + 0.3) * 0.06, p[1] + 0.03, p[2] + Math.sin(g + o + 0.3) * 0.06]], c_(green, 0.9 + 0.16 * rnd()), { out: down, thin: 0.5 }); });
+        if (k >= 1 && j % 2 === 1) [0, 1].forEach(function (e) { gem([p[0] + Math.cos(g + 2 + e) * 0.035, p[1] - 0.02 - 0.03 * e, p[2] + Math.sin(g + 2 + e) * 0.035], plum ? 0.045 : 0.032, fruit); });
+      }
+    }
   }
 
   var PITCH = { sees: 9, by: 2.4, room: 1.7, v: 1.3, stroll: 0.45, comes: 9, stays: 40, leaves: 7, rest: 25, r: 0.4 };
@@ -2143,6 +2379,167 @@
     A.high = high;
     return A;
   }
+  var TEMPO = 88;
+  var CHORDS = [[[38, 45, 53], [65, 69]], [[43, 50, 58], [67, 70]], [[45, 52, 55], [67, 73]], [[46, 53, 50], [65, 70]], [[40, 46, 55], [67, 70]], [[41, 48, 57], [69, 72]], [[48, 52, 58], [64, 70]], [[39, 46, 55], [67, 70]]];
+  var TUNE = [
+    [0, [[74, 2], [77, 1], [81, 1], [86, 2, 85]]], [0, [[85, 1], [86, 1], [88, 1], [89, 1], [88, 2]]], [1, [[86, 3], [82, 1], [79, 2]]], [2, [[81, 1], [79, 1], [77, 1], [76, 1], [73, 2]]],
+    [0, [[74, 2], [81, 2], [89, 2, 88]]], [3, [[88, 1], [86, 1], [82, 2], [77, 2]]], [4, [[79, 1], [82, 1], [88, 3], [86, 1]]], [2, [[85, 4], [81, 2]]],
+    [0, [[74, 2], [77, 1], [81, 1], [86, 2, 85]]], [0, [[85, 1], [86, 1], [89, 1], [93, 1], [91, 2]]], [1, [[89, 1], [88, 1], [86, 1], [82, 1], [79, 2]]], [2, [[76, 1], [79, 1], [85, 1], [88, 1], [91, 2]]],
+    [3, [[89, 3], [86, 1], [82, 2]]], [1, [[81, 1], [82, 1], [79, 2], [76, 2]]], [2, [[76, 1], [77, 1], [79, 1], [81, 1], [85, 2]]], [0, [[86, 4], [81, 1], [84, 1]]],
+    [5, [[89, 1, 88], [0, 1], [84, 1], [0, 1], [81, 2]]], [5, [[82, 1], [81, 1], [79, 1], [81, 1], [77, 2]]], [6, [[76, 1], [79, 1], [82, 1], [84, 1], [88, 2]]], [5, [[89, 2], [84, 2], [81, 2]]],
+    [3, [[86, 1], [84, 1], [82, 1], [81, 1], [82, 2]]], [7, [[79, 1], [82, 1], [87, 2], [86, 2]]], [2, [[85, 1], [88, 1], [91, 2], [89, 1], [88, 1]]], [2, [[85, 2], [81, 1], [82, 1], [81, 2]]],
+    [0, [[74, 2], [77, 1], [81, 1], [86, 2, 85]]], [0, [[85, 1], [86, 1], [88, 1], [89, 1], [88, 2]]], [1, [[86, 3], [82, 1], [79, 2]]], [2, [[81, 1], [79, 1], [77, 1], [76, 1], [73, 2]]],
+    [3, [[74, 1], [77, 1], [82, 1], [86, 1], [89, 2]]], [1, [[88, 1], [86, 1], [82, 1], [79, 1], [76, 2]]], [2, [[73, 1], [76, 1], [79, 1], [82, 1], [81, 2]]], [0, [[74, 4], [69, 2]]]
+  ];
+  var TOLL = { 0: 50, 8: 45, 16: 53, 24: 50 };
+  function noteHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function score() {
+    var beat = 60 / TEMPO, e8 = beat / 2, bar = 3 * beat, out = [];
+    TUNE.forEach(function (b, i) {
+      var t = i * bar, ch = CHORDS[b[0]], k = 0.84 + 0.16 * Math.sin(Math.PI * (i % 8 + 0.5) / 8), j = i + 1;
+      b[1].forEach(function (n) {
+        if (n[0]) { if (n[2]) out.push([t - 0.05, 0, n[2], 0.06, 0.26 * k]); out.push([t, 0, n[0], n[1] * e8, (n[1] > 1 ? 0.6 : 0.5) * k]); }
+        t += n[1] * e8;
+      });
+      ch[1].forEach(function (m) { out.push([i * bar + beat, 1, m, beat * 0.6, 0.12 * k], [i * bar + 2 * beat, 1, m, beat * 0.6, 0.10 * k]); });
+      if (!i || TUNE[i - 1][0] !== b[0]) { while (j < TUNE.length && TUNE[j][0] === b[0]) j++; ch[0].forEach(function (m, n) { out.push([i * bar, 2, m, (j - i) * bar, [0.26, 0.17, 0.12][n] * k]); }); }
+      if (TOLL[i]) out.push([i * bar, 3, TOLL[i], 6, 0.13]);
+    });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
+  }
+  function tine(c, out, at, f, long, loud) {
+    [[1, 1, 0.85], [2.003, 0.22, 0.24], [3.007, 0.06, 0.08]].forEach(function (p) {
+      var o = c.createOscillator(), g = c.createGain(), fall = p[2] * Math.min(1.3, 0.45 + long) * (f > 1100 ? 0.75 : 1);
+      o.type = "sine"; o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud * p[1], at + 0.004); g.gain.setTargetAtTime(0, at + 0.004, fall);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + 0.004 + fall * 7);
+    });
+  }
+  function bowed(c, out, at, f, long, loud) {
+    var g = c.createGain(), lp = c.createBiquadFilter(), hold = Math.max(at + 0.5, at + long - 0.15);
+    lp.type = "lowpass"; lp.frequency.value = Math.min(1500, 240 + 3.2 * f); lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.5); g.gain.setValueAtTime(loud, hold); g.gain.setTargetAtTime(0, hold, 0.4);
+    lp.connect(g); g.connect(out);
+    [0.996, 1.004].forEach(function (k) { var o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f * k; o.connect(lp); o.start(at); o.stop(hold + 2.6); });
+  }
+  function tolled(c, out, at, f, long, loud) {
+    [[1, 1, 1.9], [2.02, 0.45, 1.2], [2.76, 0.3, 0.8], [5.43, 0.1, 0.35]].forEach(function (p) {
+      var o = c.createOscillator(), g = c.createGain(), fall = p[2] * long / 6;
+      o.type = "sine"; o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud * p[1], at + 0.01); g.gain.setTargetAtTime(0, at + 0.01, fall);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + 0.01 + fall * 7);
+    });
+  }
+  var PLAYS = [tine, function (c, out, at, f, long, loud) { tine(c, out, at, f, 0.05, loud); }, bowed, tolled];
+  function swish(E, at, o) {
+    var c = E.c, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), up = o.up || 0.003, fall = o.fall || 0.05;
+    s.buffer = E.noise; b.type = o.pass || "bandpass"; b.Q.value = o.q || 1;
+    b.frequency.setValueAtTime(o.f, at); if (o.to) b.frequency.exponentialRampToValueAtTime(o.to, at + (o.slide || 0.2));
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(o.loud, at + up); g.gain.setTargetAtTime(0, at + up, fall);
+    s.connect(b); b.connect(g); g.connect(E.out);
+    s.start(at, (o.f * 0.0137 + at * 3.1) % 0.5); s.stop(at + up + fall * 7);
+  }
+  function tone(E, at, o) {
+    var c = E.c, x = c.createOscillator(), g = c.createGain(), up = o.up || 0.003, fall = o.fall || 0.05, b = null;
+    x.type = o.wave || "sine"; x.frequency.setValueAtTime(o.f, at); if (o.to) x.frequency.exponentialRampToValueAtTime(o.to, at + (o.slide || 0.1));
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(o.loud, at + up); g.gain.setTargetAtTime(0, at + up, fall);
+    if (o.band) { b = c.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = o.band; b.Q.value = 2.5; x.connect(b); b.connect(g); } else x.connect(g);
+    g.connect(E.out); x.start(at); x.stop(at + up + fall * 7);
+  }
+  var TREAD = {
+    grass: [[swish, { f: 900, q: 0.7, up: 0.006, fall: 0.045, loud: 0.20 }, 0], [swish, { f: 4200, pass: "highpass", fall: 0.03, loud: 0.05 }, 0.012]],
+    sand: [[swish, { f: 2300, q: 0.6, up: 0.018, fall: 0.06, loud: 0.17 }, 0], [swish, { f: 5200, pass: "highpass", fall: 0.012, loud: 0.06 }, 0.02], [swish, { f: 5600, pass: "highpass", fall: 0.012, loud: 0.05 }, 0.045]],
+    stone: [[swish, { f: 1900, q: 1.6, fall: 0.016, loud: 0.26 }, 0], [tone, { f: 160, to: 90, slide: 0.05, fall: 0.025, loud: 0.20 }, 0]],
+    wood: [[tone, { f: 230, to: 185, slide: 0.08, wave: "triangle", fall: 0.04, loud: 0.30 }, 0], [tone, { f: 460, to: 380, slide: 0.06, fall: 0.02, loud: 0.07 }, 0], [swish, { f: 850, q: 2.5, fall: 0.014, loud: 0.12 }, 0]],
+    water: [[swish, { f: 480, to: 1500, slide: 0.16, q: 1.3, up: 0.03, fall: 0.06, loud: 0.26 }, 0], [tone, { f: 900, to: 1700, slide: 0.035, fall: 0.012, loud: 0.06 }, 0.07]]
+  };
+  function stepOn(E, at, ground, k, v) {
+    (TREAD[ground] || TREAD.grass).forEach(function (q) { var o = Object.assign({}, q[1]); o.loud *= k; o.f *= v; if (o.to) o.to *= v; q[0](E, at + q[2], o); });
+  }
+  function splash(E, at, k, rnd) {
+    swish(E, at, { f: 1300, q: 0.8, fall: 0.03, loud: 0.30 * k });
+    swish(E, at, { f: 3200, to: 380, slide: 0.45, pass: "lowpass", q: 0.7, up: 0.008, fall: 0.14, loud: 0.42 * k });
+    for (var i = 0, n = k > 0.6 ? 6 : 2, f; i < n; i++) { f = 650 + 700 * rnd(); tone(E, at + 0.09 + 0.5 * rnd() * (i + 1) / n, { f: f, to: f * 1.9, slide: 0.03, fall: 0.012, loud: (0.05 + 0.05 * rnd()) * k }); }
+  }
+  var ATTACKS = {
+    shark: function (E, at, k) { swish(E, at, { f: 500, to: 2400, slide: 0.22, q: 0.9, up: 0.12, fall: 0.05, loud: 0.22 * k }); [0.24, 0.30].forEach(function (d) { swish(E, at + d, { f: 2600, q: 3, fall: 0.008, loud: 0.38 * k }); }); tone(E, at + 0.24, { f: 120, to: 55, slide: 0.08, fall: 0.03, loud: 0.30 * k }); },
+    quant: function (E, at, k) { for (var i = 0; i < 9; i++) swish(E, at + i * 0.028 + 0.004 * (i % 3), { f: 2800 + 2600 * ((i * 0.618) % 1), q: 5, fall: 0.005, loud: 0.20 * k }); tone(E, at + 0.26, { f: 1760, wave: "square", fall: 0.02, loud: 0.03 * k }); tone(E, at + 0.30, { f: 1320, wave: "square", fall: 0.02, loud: 0.03 * k }); },
+    zombie: function (E, at, k) { [118, 121.5].forEach(function (f) { tone(E, at, { f: f, to: f * 0.58, slide: 0.55, wave: "sawtooth", band: 520, up: 0.08, fall: 0.18, loud: 0.16 * k }); }); swish(E, at + 0.38, { f: 220, pass: "lowpass", q: 0.7, fall: 0.06, loud: 0.42 * k }); tone(E, at + 0.38, { f: 85, to: 45, slide: 0.1, fall: 0.05, loud: 0.30 * k }); },
+    caller: function (E, at, k) { [425, 446].forEach(function (f) { tone(E, at, { f: f, wave: "square", up: 0.01, fall: 0.09, loud: 0.05 * k }); }); swish(E, at + 0.32, { f: 700, pass: "lowpass", q: 0.8, fall: 0.03, loud: 0.45 * k }); tone(E, at + 0.32, { f: 140, to: 80, slide: 0.05, fall: 0.03, loud: 0.25 * k }); }
+  };
+  function ringing(E, at, loud) {
+    var c = E.c, g = c.createGain(), i;
+    g.connect(E.out); g.gain.setValueAtTime(0.0001, at);
+    for (i = 0; i < 26; i++) g.gain.linearRampToValueAtTime(i % 2 ? loud * 0.2 : loud, at + 0.02 + i * 0.045);
+    g.gain.linearRampToValueAtTime(0.0001, at + 1.35);
+    [1245, 1480].forEach(function (f) { var o = c.createOscillator(); o.type = "triangle"; o.frequency.value = f; o.connect(g); o.start(at); o.stop(at + 1.4); });
+  }
+  function chimes(E, at) {
+    [81, 88, 93, 97].forEach(function (m, i) { tine(E.c, E.out, at + i * 0.065, noteHz(m), i === 3 ? 0.9 : 0.25, i === 3 ? 0.30 : 0.22); });
+    for (var i = 0; i < 6; i++) tone(E, at + 0.2 + i * 0.045, { f: 2600 + 380 * i, fall: 0.03, loud: 0.025 });
+  }
+  function munch(E, at, rnd) {
+    for (var i = 0, t = at, f; i < 3; i++, t += 0.11 + 0.04 * rnd()) {
+      f = 2100 + 1400 * rnd();
+      swish(E, t, { f: f, q: 1.3, up: 0.002, fall: 0.022, loud: 0.21 - 0.04 * i });
+      swish(E, t + 0.011, { f: 5200, pass: "highpass", fall: 0.007, loud: 0.06 });
+      tone(E, t, { f: 150, to: 92, slide: 0.04, fall: 0.024, loud: 0.10 });
+    }
+  }
+  function hummer(E) {
+    var c = E.c, g = c.createGain(), lp = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator(), wob = c.createOscillator(), deep = c.createGain(), air = c.createBufferSource(), bp = c.createBiquadFilter(), ag = c.createGain(), now = c.currentTime;
+    a.type = "triangle"; b.type = "sawtooth"; a.frequency.value = 38; b.frequency.value = 57;
+    lp.type = "lowpass"; lp.frequency.value = 300; lp.Q.value = 0.8;
+    wob.frequency.value = 5.5; deep.gain.value = 1.5; wob.connect(deep); deep.connect(a.frequency); deep.connect(b.frequency);
+    g.gain.value = 0; a.connect(lp); b.connect(lp); lp.connect(g); g.connect(E.out);
+    air.buffer = E.noise; air.loop = true; bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = 0.6; ag.gain.value = 0; air.connect(bp); bp.connect(ag); ag.connect(E.out);
+    [a, b, wob, air].forEach(function (o) { o.start(now); });
+    return {
+      set: function (v, wet) {
+        var t = c.currentTime, s = Math.min(1, Math.abs(v) / 24), f = 58 + 5.4 * Math.min(Math.abs(v), 32);
+        a.frequency.setTargetAtTime(f, t, 0.12); b.frequency.setTargetAtTime(f * 1.498, t, 0.12); lp.frequency.setTargetAtTime(260 + 900 * s, t, 0.12);
+        g.gain.setTargetAtTime(0.07 + 0.08 * s, t, 0.15);
+        bp.frequency.setTargetAtTime(wet ? 2600 : 800 + 600 * s, t, 0.2); ag.gain.setTargetAtTime((wet ? 0.10 : 0.05) * s, t, 0.15);
+      },
+      off: function () { var t = c.currentTime; g.gain.setTargetAtTime(0, t, 0.12); ag.gain.setTargetAtTime(0, t, 0.08); a.frequency.setTargetAtTime(30, t, 0.25); b.frequency.setTargetAtTime(45, t, 0.25); [a, b, wob, air].forEach(function (o) { o.stop(t + 0.9); }); }
+    };
+  }
+  function buzzer(E) {
+    var c = E.c, g = c.createGain(), lp = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator(), beat = c.createOscillator(), deep = c.createGain(), now = c.currentTime;
+    a.type = "sawtooth"; b.type = "square"; a.frequency.value = 70; b.frequency.value = 35.2;
+    lp.type = "lowpass"; lp.frequency.value = 700; lp.Q.value = 1.2;
+    beat.frequency.value = 3.3; deep.gain.value = 0; beat.connect(deep); deep.connect(g.gain);
+    g.gain.value = 0; a.connect(lp); b.connect(lp); lp.connect(g); g.connect(E.out);
+    [a, b, beat].forEach(function (o) { o.start(now); });
+    return {
+      set: function (v, w) {
+        var t = c.currentTime, s = Math.min(1, v / 60), f = 70 + 2.1 * Math.min(v, 60);
+        a.frequency.setTargetAtTime(f, t, 0.15); b.frequency.setTargetAtTime(f * 0.503, t, 0.15); lp.frequency.setTargetAtTime(600 + 1400 * s, t, 0.15);
+        beat.frequency.setTargetAtTime(3 * w / (2 * Math.PI), t, 0.15);
+        g.gain.setTargetAtTime(0.035 + 0.04 * s, t, 0.2); deep.gain.setTargetAtTime(0.018 + 0.02 * s, t, 0.2);
+      },
+      off: function () { var t = c.currentTime; g.gain.setTargetAtTime(0, t, 0.15); deep.gain.setTargetAtTime(0, t, 0.1); a.frequency.setTargetAtTime(40, t, 0.3); [a, b, beat].forEach(function (o) { o.stop(t + 1.0); }); }
+    };
+  }
+  function hisser(E) {
+    var c = E.c, s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), depth = c.createGain(), now = c.currentTime;
+    s.buffer = E.noise; s.loop = true; hp.type = "highpass"; hp.frequency.value = 3800; hp.Q.value = 0.7; g.gain.value = 0;
+    lfo.frequency.value = 0.7; depth.gain.value = 0; lfo.connect(depth); depth.connect(g.gain);
+    s.connect(hp); hp.connect(g); g.connect(E.out); s.start(now); lfo.start(now);
+    return {
+      set: function (k) { var t = c.currentTime; g.gain.setTargetAtTime(0.10 * k, t, 0.25); depth.gain.setTargetAtTime(0.05 * k, t, 0.25); },
+      off: function () { var t = c.currentTime; g.gain.setTargetAtTime(0, t, 0.2); depth.gain.setTargetAtTime(0, t, 0.2); s.stop(t + 1.2); lfo.stop(t + 1.2); }
+    };
+  }
+  var THUMBS = { dead: 0.2, rim: 0.95, pull: 0.12, turn: 2.6, tilt: 1.7, every: 70, shows: 15000 };
+  var BUTTONS = [["Left stick", "walk", "Walk or steer, run at its rim. Pressed in: sprint until you let go"], ["Right stick", "look", "Look round, up and down"], ["A", "jump", "Jump. With a card open: press the button with the ring"], ["B", "close", "Close what's open"],
+    ["X", "open", "Open what you stand before, or what's in the middle of the view. Beside the paper trader: what he has to say. With Survival on: eat what's within reach"], ["Y", "bike", "The hover bike, on or off"], ["LB, RB", "fly or walk", "Fly or Walk"], ["LT, RT", "", "Down and up in Fly"],
+    ["View", "your eyes", "Your own eyes, or from behind"], ["Menu", "potions", "Your potions: at a building its pack, at the corn your plots"], ["D-pad", "pick a button", "From button to button, in what's open or over the world. A presses it"]];
+  function thumbed(x, y) {
+    var l = Math.hypot(x, y), k = clamp((l - THUMBS.dead) / (THUMBS.rim - THUMBS.dead), 0, 1);
+    return k > 0 ? [x / l * k, y / l * k] : null;
+  }
+
   window.SystemViz = function (kit) {
     var h = kit.h, mMul = kit.mMul;
     var W = { el: null, stage: null, canvas: null, gl: null, d: null, failed: "", soft: false, lost: false, gone: 0, blank: true, two: {}, raf: 0, last: 0, t: 0, rise: 0, dirty: true, w: 0, hh: 0, cw: 0, ch: 0, phone: false, prog: {}, tex: {}, buf: {}, n: {},
@@ -2272,7 +2669,7 @@
       for (i = 0; i < n; i++) for (j = 0; j < 3; j++) {
         var a = shore(i, j), b = shore(i + 1, j), c = shore(i + 1, j + 1), e = shore(i, j + 1), col = tint(j === 1 ? SAND : WET, 0.95 + 0.1 * dice(i, j, 73));
         m.face([a, b, c], col, { out: [a[0], -99, a[2]] }); m.face([a, c, e], tint(col, 0.97), { out: [a[0], -99, a[2]] });
-        if (j === 1) W.grid.push([(a[0] + c[0]) / 2, (a[2] + c[2]) / 2, 0.5, 2.6]);
+        if (j === 1) W.grid.push([(a[0] + c[0]) / 2, (a[2] + c[2]) / 2, 0.5, 2.6, "sand"]);
       }
       W.lines = [{ at: spot(R - BEACH, lane(1) - 1.62 * LANE, 0), name: "Landfall", says: "the beach" }];
       (d.buoys || []).forEach(function (q, near) {
@@ -2442,17 +2839,16 @@
       draw_("flame", I(q.x, y + 0.80, q.z, 0.7 + 0.8 * burn_, f, 0.7 + 0.8 * burn_));
     }
     function lamp(m, mid, fine, eyes, greed) {
-      var here = ((eyes && eyes.names) || []).filter(function (e) { return W.d.names[e.key]; }), to = eyes && (eyes.names || []).map(function (e) { return [e, W.d.names[e.key]]; }).filter(function (e) { return e[1]; })[0], k = greed ? greed.value : null, was = [mid.n, fine.n], C = new Mesh(2048);
-      spire(m, mid, fine, k, !!to, W.phone);
-      W.near.mid.push([LAMP.x, LAMP.z, was[0], mid.n - was[0]]); W.near.fine.push([LAMP.x, LAMP.z, was[1], fine.n - was[1]]);
-      rat(C, W.phone);
+      var here = ((eyes && eyes.names) || []).filter(function (e) { return W.d.names[e.key]; }), to = eyes && (eyes.names || []).map(function (e) { return [e, W.d.names[e.key]]; }).filter(function (e) { return e[1]; })[0], k = greed ? greed.value : null, was = [mid.n, fine.n], C = new Mesh(2048), L = W.lamp;
+      if (L === HOUSE) { lighthouse(m, mid, k, W.phone); tycoon(C, k, !!to, W.phone); } else { spire(m, mid, fine, k, !!to, W.phone); rat(C, W.phone); }
+      W.near.mid.push([L.x, L.z, was[0], mid.n - was[0]]); W.near.fine.push([L.x, L.z, was[1], fine.n - was[1]]);
       upload("rat", C);
-      var b = { x: LAMP.x, z: LAMP.z, a: LAMP.r, c: LAMP.r, wide: LAMP.wide + 0.5, y0: 0, y1: LAMP.top, boxes: [[LAMP.r, 0, 21], [1.6, 21, 31], [LAMP.wide, 31, 47], [1.3, 47, LAMP.tip], [1.8, LAMP.tip, LAMP.top]].map(function (q) { return [LAMP.x - q[0], LAMP.x + q[0], q[1], q[2], LAMP.z - q[0], LAMP.z + q[0]]; }) };
+      var b = { x: L.x, z: L.z, a: L.r, c: L.r, wide: L.wide + 0.5, y0: 0, y1: L.top, boxes: L.boxes.map(function (q) { return [L.x - q[0], L.x + q[0], q[1], q[2], L.z - q[0], L.z + q[0]]; }) };
       W.solid = [b];
-      W.things.push({ kind: "lamp", eyes: eyes, on: to ? to[0].key : null, greed: greed || null, x: LAMP.x, z: LAMP.z, r: LAMP.r, y0: 0, y1: b.y1, b: b });
-      if (burn(k) > 0.12) W.dots.push([LAMP.x, LAMP.light, LAMP.z, 4, 0.6, 1, 40 + 34 * burn(k), goldOf(k), 0.6 * burn(k)]);
+      W.things.push({ kind: "lamp", eyes: eyes, on: to ? to[0].key : null, greed: greed || null, x: L.x, z: L.z, r: L.r, y0: 0, y1: b.y1, b: b });
+      if (burn(k) > 0.12) W.dots.push([L.x, L.light, L.z, 4, 0.6, 1, 40 + 34 * burn(k), goldOf(k), 0.6 * burn(k)]);
       W.beam = to ? here.slice(0, 4).map(function (e) {
-        var n = W.d.names[e.key], dx = n.x - LAMP.x, dz = n.z - LAMP.z, y = Math.max(groundOf(n), 0) + heightOf(n) * 0.6;
+        var n = W.d.names[e.key], dx = n.x - L.x, dz = n.z - L.z, y = Math.max(groundOf(n), 0) + heightOf(n) * 0.6;
         return { t: e.key, yaw: Math.atan2(dx, dz), far: Math.hypot(dx, dz), x: n.x, y: y, z: n.z };
       }) : [];
       W.beam.slice(1).forEach(function (q) { q.on = ((q.yaw - W.beam[0].yaw) % 6.2832 + 6.2832) % 6.2832; });
@@ -2470,14 +2866,19 @@
         var out = Math.sin(Math.PI * clamp(e, 0, 1));
         far = from.far + (legs[i].far - from.far) * e + 70 * out; y = from.y + (legs[i].y - from.y) * e; sure = i === legs.length - 1 ? ease((k - 0.6) / 0.3) : 0;
       } else if (moves()) yaw += 0.006 * Math.sin(t * 2.1) * Math.sin(t * 0.7);
-      return { yaw: yaw, lean: clamp(Math.atan2(LAMP.tip - y, far) * 0.18, 0.02, 0.10), to: [LAMP.x + Math.sin(yaw) * far, y, LAMP.z + Math.cos(yaw) * far], sure: sure };
+      var L = W.lamp;
+      return { yaw: yaw, lean: clamp(Math.atan2(L.turn - y, far) * L.lean[0], 0.02, L.lean[1]), to: [L.x + Math.sin(yaw) * far, y, L.z + Math.cos(yaw) * far], sure: sure };
     }
-    function turned(a) { return mMul(kit.mPut(LAMP.x, LAMP.tip, LAMP.z, 1), mMul(kit.mTurn([0, 1, 0], a.yaw, [0, 0, 0]), kit.mTurn([1, 0, 0], a.lean, [0, 0, 0]))); }
+    function turned(a) { var L = W.lamp; return mMul(kit.mPut(L.x, L.turn, L.z, 1), mMul(kit.mTurn([0, 1, 0], a.yaw, [0, 0, 0]), kit.mTurn([1, 0, 0], a.lean, [0, L.foot, 0]))); }
+    function lightAt(a) {
+      var L = W.lamp, p = L.hand, m = p && turned(a);
+      return p ? [0, 1, 2].map(function (i) { return m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]; }) : [L.x, L.light, L.z];
+    }
     function shine(common, only) {
       var a = W.aim, c = W.view, gl = W.gl, P = [];
       if (!a || !a.to || W.rise < 0.98) return;
       function one(p, v, ink) { P.push([p, v, ink]); }
-      var s = [LAMP.x, LAMP.light, LAMP.z], d = vsub(a.to, s), side = vnorm(vcross(d, vsub([c.x, c.y, c.z], s))), day = 1 - W.night, f = basis(), i;
+      var s = lightAt(a), hung = !!W.lamp.hand, d = vsub(a.to, s), side = vnorm(vcross(d, vsub([c.x, c.y, c.z], s))), day = 1 - W.night, f = basis(), i;
       function out(k, w) { return s.map(function (v, i) { return v + d[i] * k + side[i] * w; }); }
       function stroke(p, q, wide, k) {
         var n = vnorm(vcross(vsub(q, p), vsub([c.x, c.y, c.z], p))), e = [p, q].map(function (o) { var w = wide * W.lens[1] / W.hh * Math.max(vdot(vsub(o, [c.x, c.y, c.z]), f.f), 1); return [-1, 1].map(function (z) { return o.map(function (v, i) { return v + n[i] * w * z; }); }); });
@@ -2497,7 +2898,8 @@
       }); });
       if (day > 0.02) {
         [1, -1].forEach(function (k) { for (i = 0; i < 9; i++) { var u = 0.05 + 0.95 * (i + 0.10 * dice(i, k, 5)) / 9, v = 0.05 + 0.95 * (i + 0.80 + 0.16 * dice(i, k, 6)) / 9; stroke(out(u, k * (2.1 + 2.5 * u)), out(v, k * (2.1 + 2.5 * v)), 1.1 + 0.6 * dice(i, k, 7), 1); } });
-        rays(s, 4.7, 7.2, 18, 1); rays(a.to, 6.2, 8.4, 15, a.sure, true);
+        if (hung) rays(s, 2.4, 4.4, 16, 1, true); else rays(s, 4.7, 7.2, 18, 1);
+        rays(a.to, 6.2, 8.4, 15, a.sure, true);
       }
       [[s, 5.5, 0.8], [a.to, 6.5, (0.5 - 0.36 * day) * a.sure]].forEach(function (q) {
         if (q[2] > 0.01) for (var i = 0; i < 14; i++) [null, i, i + 1].forEach(function (j) { var w = j / 14 * 6.2832; one(j === null ? q[0] : q[0].map(function (v, n) { return v + (f.r[n] * Math.cos(w) + f.u[n] * Math.sin(w)) * q[1]; }), j === null ? q[2] : 0); });
@@ -2558,7 +2960,7 @@
       W.dots.push([gx + 1.95, 7.25, gz + 0.5, 4, 0.2, 1, 3.4, rgb("#ffcf7a"), 0.6]);
       for (k = 0; k < 5; k++) beam(m, [gx - 1.35, 5.3, gz + 0.55 + k * 1.12], [gx + 1.35, 5.3, gz + 0.55 + k * 1.12], 1.02, 0.14, tint(PLANK, k % 2 ? 0.92 : 1));
       [[-1.2, 0.5], [1.2, 0.5], [-1.2, 5.2], [1.2, 5.2]].forEach(function (s) { m.column(gx + s[0], gz + s[1], -1.2, 5.3, 0.13, WOOD, { n: 4 }); });
-      [1.2, 3.2, 5.0].forEach(function (s) { W.grid.push([gx, gz + s, 5.44, 1.3]); });
+      [1.2, 3.2, 5.0].forEach(function (s) { W.grid.push([gx, gz + s, 5.44, 1.3, "wood"]); });
       [-0.36, 0.36].forEach(function (s) { beam(m, [gx + s, 5.44, gz + 0.1], [gx + s, 5.44, gz + 5.4], 0.07, 0.07, rgb("#4b4740")); });
       beam(m, [gx, 5.74, gz + 2.6], [gx, 5.74, gz + 4.3], 1.05, 0.78, rgb("#4f5a5e"));
       for (k = 0; k < 7; k++) m.column(gx - 0.32 + rnd() * 0.64, gz + 2.85 + k * 0.2, 6.3, 6.62 + rnd() * 0.16, 0.2, rgb(k % 2 ? "#8b8270" : "#6f6a60"), { n: 5, turn: k });
@@ -2591,10 +2993,10 @@
         a = ring(p[0] + 1.5, 0.05, p[2], s[0] + wide * 0.7, 14, n * 0.5); b = ring(p[0] + 1.5, 0.05, p[2], s[1] + wide * 0.7, 14, n * 0.5);
         for (i = 0; i < 14; i++) if ((i + n) % 4) m.face([a[i], a[(i + 1) % 14], b[(i + 1) % 14], b[i]], mix(WATER, FOAM, 0.9 - 0.3 * n), { out: [p[0], -1, p[2]] });
       });
-      for (k = -1; k < 18; k++) { p = at(0.965 - k * 0.0515, -0.74, -HALF - 0.95); beam(m, [p[0] - 0.62, p[1], p[2]], [p[0] + 0.62, p[1], p[2]], 1.25, 0.12, tint(PLANK, k % 2 ? 0.86 : 0.94)); W.grid.push([p[0], p[2], p[1] + 0.12, 0.95]); if (k % 3 === 0) m.column(p[0], p[2] - 0.55, -1.2, p[1], 0.1, WOOD, { n: 4 }); }
+      for (k = -1; k < 18; k++) { p = at(0.965 - k * 0.0515, -0.74, -HALF - 0.95); beam(m, [p[0] - 0.62, p[1], p[2]], [p[0] + 0.62, p[1], p[2]], 1.25, 0.12, tint(PLANK, k % 2 ? 0.86 : 0.94)); W.grid.push([p[0], p[2], p[1] + 0.12, 0.95, "wood"]); if (k % 3 === 0) m.column(p[0], p[2] - 0.55, -1.2, p[1], 0.1, WOOD, { n: 4 }); }
       for (k = 0; k < 5; k++) beam(m, [x0 + 14.6, 0.46, z0 + 0.1 + k * 1.2], [x0 + 25.2, 0.46, z0 + 0.1 + k * 1.2], 1.1, 0.14, tint(PLANK, k % 2 ? 0.9 : 1));
-      for (i = 0; i < 6; i++) for (j = 0; j < 3; j++) { W.grid.push([x0 + 15.4 + i * 1.85, z0 + 0.4 + j * 2.1, 0.6, 1.5]); if (i % 5 === 0 && j !== 1) m.column(x0 + 15.0 + i * 1.95, z0 + 0.1 + j * 2.4, -1.2, 0.46, 0.14, WOOD, { n: 4 }); }
-      [[26.0, 2.5, 1.3, 2.2], [19.6, 6.5, 3.4, 1.3]].forEach(function (q) { beam(m, [x0 + q[0] - q[2] / 2, 0.16, z0 + q[1]], [x0 + q[0] + q[2] / 2, 0.16, z0 + q[1]], q[3], 0.14, tint(PLANK, 0.92)); for (i = -1; i <= 1; i++) W.grid.push([x0 + q[0] + i * Math.max(0, q[2] / 2 - 0.65), z0 + q[1] + i * Math.max(0, q[3] / 2 - 0.65), 0.3, 0.8]); });
+      for (i = 0; i < 6; i++) for (j = 0; j < 3; j++) { W.grid.push([x0 + 15.4 + i * 1.85, z0 + 0.4 + j * 2.1, 0.6, 1.5, "wood"]); if (i % 5 === 0 && j !== 1) m.column(x0 + 15.0 + i * 1.95, z0 + 0.1 + j * 2.4, -1.2, 0.46, 0.14, WOOD, { n: 4 }); }
+      [[26.0, 2.5, 1.3, 2.2], [19.6, 6.5, 3.4, 1.3]].forEach(function (q) { beam(m, [x0 + q[0] - q[2] / 2, 0.16, z0 + q[1]], [x0 + q[0] + q[2] / 2, 0.16, z0 + q[1]], q[3], 0.14, tint(PLANK, 0.92)); for (i = -1; i <= 1; i++) W.grid.push([x0 + q[0] + i * Math.max(0, q[2] / 2 - 0.65), z0 + q[1] + i * Math.max(0, q[3] / 2 - 0.65), 0.3, 0.8, "wood"]); });
       var cx = x0 + 21.2, cz = z0 + 2.5;
       [[0.6, 0.74, 2.75, 2.95], [0.74, 0.96, 1.8, 2.1], [0.96, 1.2, 0.95, 1.25]].forEach(function (t, n) { m.column(cx, cz, t[0], t[1], t[2], tint(rgb("#6f6556"), 1 + n * 0.08), { n: 11, turn: n * 0.5, foot: t[3], dark: 0.6 }); });
       function lump(p, r, col, glow, turn) { m.column(p[0], p[2], p[1], p[1] + r * 1.05, r * 0.72, col, { n: 6, turn: turn, foot: r, glow: glow, lidGlow: Math.min(1, glow * 1.5) }); }
@@ -2625,48 +3027,85 @@
       W.things.push({ kind: "mine", d: d, first: true, x: hx + 1, z: hz + 1, r: 14, y0: 0, y1: 10 }, { kind: "mine", d: d, x: x0 + 4, z: z0 + 7, r: 13, box: [x0 + A[0] - 3, x0 + B[0] + 0.4, 0, 8.4, z0 + A[2] - HALF - 0.3, z0 + A[2] + HALF + 0.3] },
         { kind: "mine", d: d, x: cx, z: cz, r: 3, y0: 0, y1: 1.5 });
     }
-    var STUDIO = { a: 8.8, back: -7.6, front: 4.4, w: 7.2, low: 4.5, high: 12.6, door: 1.6, floor: 0.6, top: 15.9 };
+    var STUDIO = { mid: -0.75, a: 10.15, back: -4.6, front: 4.4, w: 7.2, low: 4.5, high: 12.6, door: 1.6, floor: 0.6, step: 0.28, top: 19.4, mast: 8.9, posts: [[-8.6, 12.6], [8.6, 12.6], [-11.4, 6.2], [11.2, 6.4]], barrel: [9.7, 5.4], ribs: [[-11.9, 0.95], [-13.2, 0.80], [-14.4, 0.60]], bow: [[10.35, 0.95, 2.5], [12.25, 0.95, 1.15]] };
+    var HULK = [[-10.6, 2.7, 2.1, 3.10], [-7.6, 3.85, 3.3, 3.50], [-4.6, 4.12, 3.9, 3.56], [-1.95, 4.18, 4.05, 3.58], [1.95, 4.18, 4.05, 3.62], [5.0, 4.05, 3.7, 3.72], [8.0, 3.35, 2.6, 3.90], [10.7, 2.05, 1.05, 4.10], [12.9, 0.16, 0.10, 4.30]];
     var SCREEN_VS = "attribute vec3 a_pos; attribute vec2 a_uv; uniform mat4 u_vp; uniform float u_rise; varying vec3 v_w; varying vec2 v_uv; void main() { vec3 w = a_pos; float up = smoothstep(0.0, 1.0, u_rise * 3.4 - length(w.xz) * 0.0044); w.y = w.y * up - (1.0 - up) * 3.0; v_w = w; v_uv = a_uv; gl_Position = u_vp * vec4(w, 1.0); }";
     var SCREEN_FS = HEAD + "\nuniform sampler2D u_air; varying vec3 v_w; varying vec2 v_uv; void main() { vec3 d = v_w - u_eye; float t = length(d); vec3 c = texture2D(u_air, v_uv).rgb * mix(1.0, 0.90, u_night); gl_FragColor = vec4(mix(c, mist(), fogged(t) * 0.6) * paper().rgb, 1.0); }";
     function studio(m, mid) {
-      var X = LANDS.studio[0], Z = LANDS.studio[1], S = STUDIO, i, j, k, rnd = seeded(23), PALE = rgb("#efe7d6"), INK = rgb("#17383a"), DEEP = rgb("#2c5f60"), TIDE = rgb("#4f8381"), FOAM = rgb("#f6f2e6"), WARM = rgb("#ffd9a0"), PLUM = rgb("#8d4c70");
+      var X = LANDS.studio[0], Z = LANDS.studio[1], S = STUDIO, few = W.phone, f = S.front, d = S.door, i, j, k, rnd = seeded(23), OAK = rgb("#7d6a52"), DARK = rgb("#56483a"), DECK = rgb("#9c8a6c"), HOLE = rgb("#1d1713"), ROPE = rgb("#3b332b"), CLOTH = rgb("#e4d9c2"), INK = rgb("#17383a"), FLAG = rgb("#54344e"), WARM = rgb("#ffd9a0");
       function P(x, y, z) { return [X + x, y, Z + z]; }
-      for (j = -3; j <= 5; j++) for (i = -4; i <= 3; i++) {
-        var px = (i + (Math.abs(j) % 2) / 2 + 0.25) * 3.12, pz = j * 2.7 + 0.8, tone = 0.90 + 0.14 * rnd();
-        m.column(X + px, Z + pz, -1.4, S.floor, 1.8, tint(rgb("#8f8a7c"), tone), { turn: Math.PI / 6, lid: tint(rgb("#c3bba6"), tone), dark: 0.35 });
-        W.grid.push([X + px, Z + pz, S.floor, 2.0]);
+      function wood(M, a, b, wa, wb, col) { spar(M, P(a[0], a[1], a[2]), P(b[0], b[1], b[2]), wa, wb, col || DARK, { shade: 0.95 }); }
+      var w = S.w + 0.42, lo = S.low - 0.42, hi = S.high + 0.42;
+      m.face([P(-S.w, S.low, f + 0.04), P(S.w, S.low, f + 0.04), P(S.w, S.high, f + 0.04), P(-S.w, S.high, f + 0.04)], INK, { out: P(0, 8, 0), plain: true });
+      [[-w, -S.w, lo, hi], [S.w, w, lo, hi], [-S.w, S.w, lo, S.low], [-S.w, S.w, S.high, hi]].forEach(function (q) { m.face([P(q[0], q[2], f + 0.18), P(q[1], q[2], f + 0.18), P(q[1], q[3], f + 0.18), P(q[0], q[3], f + 0.18)], INK, { out: P(0, 8, 0) }); });
+      [[[-w, lo], [-w, hi]], [[-w, hi], [w, hi]], [[w, hi], [w, lo]], [[w, lo], [-w, lo]]].forEach(function (q) { m.face([P(q[0][0], q[0][1], f - 0.2), P(q[1][0], q[1][1], f - 0.2), P(q[1][0], q[1][1], f + 0.18), P(q[0][0], q[0][1], f + 0.18)], tint(INK, 0.8), { out: P(0, 8.5, f), shade: 0.8 }); });
+      m.face([P(-w, lo, f - 0.2), P(w, lo, f - 0.2), P(w, hi, f - 0.2), P(-w, hi, f - 0.2)], tint(INK, 1.15), { out: P(0, 8, f), plain: true });
+      for (j = -4; j <= 6; j++) for (i = -5; i <= 4; i++) {
+        var px = (i + (Math.abs(j) % 2) / 2 + 0.25) * 3.12, pz = j * 2.7 + 0.8, court = i > -5 && i < 4 && j > -4 && j < 6, tone = 0.93 + 0.11 * rnd(), lot = rnd(), y = court && !(Math.abs(px) > 11 && (j === 5 || j === -3)) ? S.floor : S.step;
+        if (!court && (Math.hypot(px / 15.4, (pz - 3.5) / 15) > 1 || lot < 0.16 && Math.abs(px) > 5)) continue;
+        m.column(X + px, Z + pz, -1.4, y, 1.8, tint(rgb("#a1967e"), tone), { turn: Math.PI / 6, lid: tint(rgb("#ddd2ba"), tone), dark: 0.35 });
+        W.grid.push([X + px, Z + pz, y, y === S.floor ? 2.0 : 1.8]);
       }
-      var L = [[-7.6, 0.4], [-6.3, 4.7], [-3.8, 9.3], [-0.6, 12.9], [2.7, 15.1], [5.2, 15.5], [7.0, 14.4], [7.5, 12.9]], N = W.phone ? 6 : 10, side = 9.0;
-      function on(n, q) {
-        var a = L[Math.max(0, q - 1)], b = L[Math.min(L.length - 1, q + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1, o = n % 2 ? 0.55 : 0;
-        return P(-side + 2 * side * n / N, L[q][1] + dz / l * o, L[q][0] - dy / l * o);
+      var rows = few ? [0, 0.34, 0.67, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1], n = HULK.length;
+      function at(s, k, side) { var q = HULK[s], b = q[2] + (q[1] - q[2]) * Math.pow(k, 0.8) + 0.15 * Math.sin(Math.PI * k) * Math.min(1, q[1]); return [q[0], 0.1 + (q[3] - 0.1) * k + 0.055 * side * b * k, side * b]; }
+      function plank(s, r, side, gone) {
+        var a = [at(s, rows[r], side), at(s + 1, rows[r], side), at(s + 1, rows[r + 1], side), at(s, rows[r + 1], side)].map(function (q) { return P(q[0], q[1], q[2]); }), last = r === rows.length - 2;
+        m.face(a, gone ? HOLE : tint(last ? DARK : OAK, (last ? 1 : r % 2 ? 0.90 : 1.02) + 0.10 * (rnd() - 0.5)), { out: P((HULK[s][0] + HULK[s + 1][0]) / 2, 1.8, 0), shade: [0.62 + 0.3 * rows[r], 0.62 + 0.3 * rows[r], 0.62 + 0.3 * rows[r + 1], 0.62 + 0.3 * rows[r + 1]], plain: gone });
+        if (gone) [0.3, 0.72].forEach(function (u) { var lo = mix(a[0], a[1], u), hi = mix(a[3], a[2], u); m.face([[-0.13, lo], [0.13, lo], [0.13, hi], [-0.13, hi]].map(function (q) { return [q[1][0] + q[0], q[1][1], q[1][2] + 0.03 * side]; }), tint(OAK, 0.8), { out: P(q0(s), 1.8, 0), shade: 0.7 }); });
       }
-      for (k = 0; k < N; k++) for (j = 0; j < L.length - 1; j++) {
-        var foam = j >= L.length - 3, c = foam ? (k % 2 ? FOAM : tint(FOAM, 0.93)) : k % 2 ? mix(TIDE, FOAM, 0.05 * j) : mix(DEEP, TIDE, 0.12 * j);
-        m.face([on(k, j), on(k + 1, j), on(k + 1, j + 1), on(k, j + 1)], c, { out: P(0, 6, 1), thin: 0.3, shade: [0.72 + 0.04 * j, 0.72 + 0.04 * j, 0.76 + 0.04 * j, 0.76 + 0.04 * j] });
-      }
-      for (k = 0; k < N; k++) m.face([on(k, L.length - 1), on(k + 1, L.length - 1), P(-side + 2 * side * (k + 1) / N, 13.0, S.front), P(-side + 2 * side * k / N, 13.0, S.front)], k % 2 ? tint(DEEP, 0.75) : tint(DEEP, 0.9), { shade: 0.55 });
-      [-1, 1].forEach(function (s) {
-        var A = [P(s * S.a, 0.3, S.back + 0.2), P(s * S.a, 4.6, -6.2), P(s * S.a, 9.1, -3.8), P(s * S.a, 12.6, -0.6), P(s * S.a, 13.0, S.front), P(s * S.a, 0.3, S.front)];
-        m.face(A, INK, { out: P(0, 6, -1), shade: [0.5, 0.75, 0.9, 1, 1, 0.5] });
-        [[-3.4, 2.2, 3.2], [-1.4, 2.2, 5.4], [0.6, 2.2, 7.6], [2.6, 2.2, 8.6]].forEach(function (q) { m.face([P(s * (S.a + 0.04), q[1], q[0] - 0.22), P(s * (S.a + 0.04), q[1], q[0] + 0.22), P(s * (S.a + 0.04), q[1] + q[2] - 0.4, q[0] + 0.22), P(s * (S.a + 0.04), q[1] + q[2], q[0]), P(s * (S.a + 0.04), q[1] + q[2] - 0.4, q[0] - 0.22)], WARM, { out: P(0, 5, 0), glow: 0.85 }); });
+      function q0(s) { return (HULK[s][0] + HULK[s + 1][0]) / 2; }
+      [1, -1].forEach(function (side) { for (i = 0; i < n - 1; i++) for (k = 0; k < rows.length - 1; k++) if (side < 0 || i !== 3) plank(i, k, side, side > 0 && (i === 1 && k === 1 || i === 5 && k === (few ? 1 : 2)) || side < 0 && i === 4 && k === 1); });
+      for (i = 0; i < n - 1; i++) { var A = HULK[i], B = HULK[i + 1]; m.face([P(A[0], A[3] - 0.45 + 0.05 * A[1], A[1] - 0.1), P(B[0], B[3] - 0.45 + 0.05 * B[1], B[1] - 0.1), P(B[0], B[3] - 0.45 - 0.05 * B[1], 0.1 - B[1]), P(A[0], A[3] - 0.45 - 0.05 * A[1], 0.1 - A[1])], tint(DECK, i % 2 ? 0.94 : 1.02), { out: P(0, 0, 0), shade: 0.9 }); }
+      m.face([P(3.0, 3.42, 1.0), P(5.4, 3.48, 1.0), P(5.3, 3.37, -1.5), P(3.1, 3.31, -1.5)], HOLE, { out: P(4, 0, 0), plain: true });
+      m.face(rows.map(function (r) { var q = at(0, r, 1); return P(q[0] + 0.12, q[1], q[2]); }).concat(rows.slice().reverse().map(function (r) { var q = at(0, r, -1); return P(q[0] + 0.12, q[1], q[2]); })), HOLE, { out: P(0, 2, 0), plain: true });
+      [1, -1].forEach(function (side) { for (k = 0; k < rows.length - 1; k++) { var a = at(0, rows[k], side), b = at(0, rows[k + 1], side), far = 0.4 + 1.3 * rnd(); m.face([P(a[0], a[1], a[2]), P(a[0] - far, (a[1] + b[1]) / 2 + 0.2 * (rnd() - 0.5), (a[2] + b[2]) / 2 * 0.97), P(b[0], b[1], b[2])], tint(OAK, 0.92 + 0.14 * rnd()), { out: P(a[0], 1.8, 0), shade: 0.85 }); } });
+      wood(m, [-10.4, 0.42, 0], [-15.2, 0.52, 0.2], 0.20, 0.13);
+      S.ribs.forEach(function (q) { [1, -1].forEach(function (s) {
+        var L = [[0.2, 0.50, 0.16], [1.9, 0.70, 0.15], [2.75, 1.65, 0.13], [2.95, 3.0, 0.07]];
+        for (k = few ? 1 : 0; k < 3; k++) wood(m, [q[0], 0.3 + L[k][1] * q[1], s * L[k][0] * q[1]], [q[0] - 0.06, 0.3 + L[k + 1][1] * q[1], s * L[k + 1][0] * q[1]], L[k][2], L[k + 1][2], OAK);
+      }); });
+      wood(m, [12.75, 0.1, 0], [13.1, 4.45, 0], 0.18, 0.15);
+      wood(m, [10.2, 3.75, 0], [17.8, 8.1, 0.2], 0.20, 0.10);
+      m.face([P(-1.95, 3.3, 4.2), P(1.95, 3.3, 4.2), P(1.95, 3.86, 4.18), P(-1.95, 3.82, 4.18)], DARK, { out: P(0, 2, 0) });
+      m.face([P(-d, S.floor, f - 2.6), P(d, S.floor, f - 2.6), P(d, 3.1, f - 2.6), P(-d, 3.1, f - 2.6)], WARM, { out: P(0, 2, -6), glow: 0.75 });
+      m.face([P(-d, 3.3, f - 0.1), P(d, 3.3, f - 0.1), P(d, 3.1, f - 2.6), P(-d, 3.1, f - 2.6)], DARK, { out: P(0, 6, 2), shade: 0.8, glow: 0.12 });
+      [-d, d].forEach(function (x) { m.face([P(x, S.floor, f - 0.1), P(x, S.floor, f - 2.6), P(x, 3.1, f - 2.6), P(x, 3.3, f - 0.1)], tint(rgb("#c9a173"), 0.8), { shade: 0.8, glow: 0.18 }); });
+      [[-2.42, 0.10], [-1.76, 0.02], [1.76, 0.04], [2.42, -0.06]].forEach(function (q) { wood(m, [q[0] + q[1], 0.3, f + 0.12], [q[0], 3.8, f + 0.02], 0.17, 0.15); });
+      wood(m, [-2.7, 3.46, f + 0.05], [2.7, 3.40, f + 0.05], 0.16, 0.16);
+      var one = [-S.mast - 0.28, 18.2, 3.66], two = [S.mast + 0.2, 14.6, 3.7];
+      wood(m, [-S.mast, 0.2, 3.9], [-S.mast - 0.08, 9.6, 3.84], 0.38, 0.32); wood(m, [-S.mast - 0.08, 9.6, 3.84], one, 0.32, 0.19);
+      wood(m, [S.mast, 0.2, 3.9], two, 0.38, 0.24);
+      [[one, 0.19, 1.2], [two, 0.24, 1.5]].forEach(function (q) { [[-1, -1, 0.45], [1, -1, 0.8], [1, 1, 1], [-1, 1, 0.6]].forEach(function (c, i, C) { var e = C[(i + 1) % 4], t = q[0]; m.face([P(t[0] + c[0] * q[1], t[1], t[2] + c[1] * q[1]), P(t[0] + e[0] * q[1], t[1], t[2] + e[1] * q[1]), P(t[0] + (c[0] + e[0]) * q[1] * 0.4, t[1] + q[2] * c[2], t[2] + (c[1] + e[1]) * q[1] * 0.4)], i % 2 ? OAK : DARK, { out: P(t[0], t[1], t[2]), shade: 0.9 }); }); });
+      wood(m, [-10.7, 13.66, 4.02], [10.6, 13.30, 4.02], 0.19, 0.15); wood(m, [-10.0, 3.98, 4.24], [9.9, 3.88, 4.24], 0.15, 0.13);
+      var rags = few ? [0.1, 0.62, 0.3, 0.75, 0.2] : [0.05, 0.42, 0.16, 0.70, 0.30, 0.86, 0.48, 0.22, 0.60], cz = f - 0.66;
+      rags.forEach(function (up, k) {
+        var x0 = -w + 2 * w * k / rags.length, x1 = x0 + 2 * w / rags.length, z0 = cz + (k % 2 ? 0.12 : 0), z1 = cz + (k % 2 ? 0 : 0.12), y0 = lo + (hi - lo) * up, y1 = y0 + (k % 3 - 1) * 1.1, t0 = 13.44 - 0.017 * (x0 + w) - (k % 2 ? 0.16 : 0), t1 = 13.44 - 0.017 * (x1 + w) - (k % 2 ? 0 : 0.16);
+        m.face([P(x0, t0, z0), P(x1, t1, z1), P(x1 - 0.1, y1, z1), P(x0 + (x1 - x0) * 0.55, Math.max(Math.min(y0, y1) - 0.9, lo), (z0 + z1) / 2), P(x0 + 0.08, y0, z0)], tint(CLOTH, k % 2 ? 0.94 : 1.01), { out: P(0, 8, 9), thin: 0.5 });
       });
-      var f = S.front, d = S.door;
-      [[-S.a, -d], [d, S.a]].forEach(function (q) { m.face([P(q[0], 0.3, f), P(q[1], 0.3, f), P(q[1], S.low - 0.35, f), P(q[0], S.low - 0.35, f)], PALE, { out: P(0, 2, 0), shade: [0.7, 0.7, 1, 1] }); });
-      m.face([P(-d, 3.2, f), P(0, 3.75, f), P(d, 3.2, f), P(d, S.low - 0.35, f), P(-d, S.low - 0.35, f)], PALE, { out: P(0, 2, 0) });
-      m.face([P(-d, S.floor, f - 2.6), P(d, S.floor, f - 2.6), P(d, 3.7, f - 2.6), P(-d, 3.7, f - 2.6)], WARM, { out: P(0, 2, -6), glow: 0.75 });
-      [-d, d].forEach(function (x) { m.face([P(x, S.floor, f), P(x, S.floor, f - 2.6), P(x, 3.7, f - 2.6), P(x, 3.2, f)], tint(rgb("#c9a173"), 0.8), { shade: 0.8, glow: 0.18 }); });
-      m.face([P(-S.a, S.low - 0.35, f + 0.02), P(S.a, S.low - 0.35, f + 0.02), P(S.a, 13.0, f + 0.02), P(-S.a, 13.0, f + 0.02)], rgb("#10272a"), { out: P(0, 6, 0) });
-      [[-S.w - 0.28, -S.w, S.low - 0.28, S.high + 0.28], [S.w, S.w + 0.28, S.low - 0.28, S.high + 0.28], [-S.w, S.w, S.low - 0.28, S.low], [-S.w, S.w, S.high, S.high + 0.28]].forEach(function (q) { m.face([P(q[0], q[2], f + 0.16), P(q[1], q[2], f + 0.16), P(q[1], q[3], f + 0.16), P(q[0], q[3], f + 0.16)], PALE, { out: P(0, 6, 0) }); });
-      m.column(X - 6.3, Z - 1.2, 11.5, 18.2, 0.13, rgb("#4b4740"), { n: 5 });
-      var ring_ = [];
-      for (i = 0; i < 18; i++) ring_.push([1.95 * Math.cos(i / 18 * 6.2832), 1.95 * Math.sin(i / 18 * 6.2832)]);
-      [0.14, -0.14].forEach(function (o) { for (i = 0; i < 18; i++) { var a = ring_[i], b = ring_[(i + 1) % 18]; m.face([P(-6.3, 20.0, -1.2 + o * 2), P(-6.3 + a[0], 20.0 + a[1], -1.2 + o), P(-6.3 + b[0], 20.0 + b[1], -1.2 + o)], i % 3 ? PLUM : tint(PLUM, 1.18), { out: P(-6.3, 20.0, -1.2), glow: 0.34 }); } });
-      [-8.6, 8.6].forEach(function (x) { mid.column(X + x, Z + 12.6, S.floor, 3.5, 0.07, rgb("#4b4740"), { n: 4 }); mid.column(X + x, Z + 12.6, 3.5, 4.4, 0.34, WARM, { n: 6, glow: 0.9, lidGlow: 1 }); W.dots.push([X + x, 3.95, Z + 12.6, 4, rnd(), 1, 4, WARM, 0.5]); });
+      [[-1, [0.95, 0.42, 0.88, 0.60, 0.30, 0.74, 0.35]], [1, [0.90, 0.72, 0.34, 0.86, 0.55, 0.80, 0.28]]].forEach(function (q) { for (k = 0; k < 6; k++) { var a = 13.4 - 0.2 * (q[0] > 0) - k * 1.52, b = a - 1.52; m.face([P(q[0] * w, a, cz), P(q[0] * (w + q[1][k]), a, cz + 0.1), P(q[0] * (w + q[1][k + 1]), b, cz + 0.25), P(q[0] * w, b, cz)], tint(CLOTH, k % 2 ? 0.95 : 1), { out: P(0, 8, 9), thin: 0.5 }); } });
+      [[lo + 1.4, 0.5], [hi - 1.6, -0.4]].forEach(function (q) { wood(m, [-w, q[0], f - 0.32], [w, q[0] + q[1], f - 0.32], 0.13, 0.13, OAK); });
+      m.column(X + one[0] + 0.05, Z + 3.7, 15.0, 15.85, 0.95, OAK, { n: 6, foot: 0.66, open: true, dark: 0.6 }); m.column(X + one[0] + 0.05, Z + 3.7, 14.9, 15.04, 0.66, DARK, { n: 6 });
+      m.face([P(one[0], 17.95, 3.68), P(-7.9, 17.72, 3.95), P(-7.9, 16.62, 3.95), P(one[0], 16.5, 3.68)], FLAG, { thin: 0.5 });
+      [[[-7.9, 17.72], [-6.5, 17.86], [-7.0, 17.32]], [[-7.9, 17.72], [-7.0, 17.32], [-6.2, 17.05], [-7.1, 16.9]], [[-7.9, 17.72], [-7.1, 16.9], [-6.8, 16.5], [-7.9, 16.62]]].forEach(function (q, i) { m.face(q.map(function (p, j) { return P(p[0], p[1], j ? 3.62 : 3.95); }), tint(FLAG, i % 2 ? 0.86 : 1.08), { thin: 0.5 }); });
+      function rope(M, a, b, sag, r) { var c = few ? 3 : 6, p = null; for (var i = 0; i <= c; i++) { var k = i / c, q = mix(a, b, k); q[1] -= sag * 4 * k * (1 - k); if (p) spar(M, P(p[0], p[1], p[2]), P(q[0], q[1], q[2]), r, r, ROPE, { thin: 0.3, plain: true }); p = q; } }
+      var tip = [17.7, 8.05, 0.2], nest = [one[0], 15.1, 3.6];
+      rope(m, [one[0], 17.4, 3.66], [two[0], 14.4, 3.7], 1.5, 0.06); rope(m, [two[0], 14.3, 3.7], tip, 1.1, 0.06);
+      rope(mid, [one[0], 17.0, 3.66], [1.8, 13.55, 4.0], 0.8, 0.045); rope(mid, [S.mast + 0.1, 10.4, 3.8], tip, 1.4, 0.045); rope(mid, [two[0], 14.0, 3.7], [11.0, 3.95, 1.5], 0.7, 0.045);
+      var feet = [[-10.3, 2.75, -2.4], [-9.2, 2.9, -2.9], [-8.0, 3.05, -3.3]];
+      feet.forEach(function (q) { rope(mid, nest, q, 0.5, 0.045); });
+      if (!few) [0.25, 0.4, 0.55, 0.7, 0.84].forEach(function (k) { var a = mix(nest, feet[0], k), b = mix(nest, feet[2], k); a[1] -= 2 * k * (1 - k); b[1] -= 2 * k * (1 - k); rope(mid, a, b, 0.08, 0.035); });
+      rope(mid, [10.3, 13.2, 4.0], [10.6, 8.2, 4.3], 0, 0.045); mid.column(X + 10.6, Z + 4.3, 7.8, 8.25, 0.16, DARK, { n: 5 });
+      [[-9.6, 8.6, 0.5, 2.6], [-6.9, 5.5, -0.25, 2.2], [7.6, 6.0, 0.15, 2.4]].forEach(function (q) { var c = Math.cos(q[2]) * q[3] / 2, s = Math.sin(q[2]) * q[3] / 2; wood(mid, [q[0] - c, S.floor + 0.06, q[1] - s], [q[0] + c, S.floor + 0.10, q[1] + s], 0.12, 0.10, OAK); });
+      mid.column(X + S.barrel[0], Z + S.barrel[1], S.floor, S.floor + 0.95, 0.42, OAK, { n: 7, foot: 0.40, lid: DARK });
+      S.posts.forEach(function (q) {
+        mid.column(X + q[0], Z + q[1], S.floor, 3.1, 0.07, rgb("#4b4740"), { n: 4 }); mid.column(X + q[0], Z + q[1], 3.1, 3.95, 0.30, WARM, { n: 6, glow: 0.9, lidGlow: 1 }); mid.column(X + q[0], Z + q[1], 3.95, 4.2, 0.07, rgb("#4b4740"), { n: 6, foot: 0.38 });
+        W.dots.push([X + q[0], 3.55, Z + q[1], 4, rnd(), 1, 4, WARM, 0.5]);
+      });
       W.dots.push([X, 8.4, Z + f + 0.6, 4, 0.2, 1, 24, rgb("#cfe9e2"), 0.12]);
-      var b = { t: "studio", x: X, z: Z - 1.6, a: S.a + 0.2, c: 6.0, y0: S.floor, y1: S.top, boxes: [[X - 9.1, X + 9.1, 0, 13.2, Z - 7.8, Z + 4.6], [X - 9.1, X + 9.1, 12.6, 16.1, Z - 1, Z + 7.6]] };
+      var b = { t: "studio", x: X + S.mid, z: Z + (S.back + f) / 2, a: S.a, c: (f - S.back) / 2, y0: S.floor, y1: S.top, boxes: [[X - 10.9, X + 9.4, 0, 3.9, Z + S.back, Z + f + 0.2], [X - 9.4, X + 9.3, 3.9, 13.7, Z + 3.5, Z + f + 0.2]] };
       W.solid.push(b);
-      W.things.push({ kind: "studio", x: X, z: Z, r: 9, y0: 0, y1: S.top, b: b, box: [X - 9.1, X + 9.1, 0, 16.1, Z - 7.8, Z + 7.6] });
+      S.bow.forEach(function (q) { W.solid.push({ t: "studio", x: X + q[0], z: Z, a: q[1], c: q[2], y0: S.floor, y1: 4.4, boxes: [[X + q[0] - q[1], X + q[0] + q[1], 0, 4.4, Z - q[2], Z + q[2]]] }); });
+      W.things.push({ kind: "studio", x: X, z: Z, r: 9, y0: 0, y1: S.top, b: b, box: [X - 10.9, X + 13.2, 0, 13.7, Z + S.back, Z + f + 0.2] });
       var q = [[-1, S.low, 0, 1], [1, S.low, 1, 1], [1, S.high, 1, 0], [-1, S.low, 0, 1], [1, S.high, 1, 0], [-1, S.high, 0, 0]], F = new Float32Array(30);
       q.forEach(function (v, n) { F.set([X + v[0] * S.w, v[1], Z + f + 0.1, v[2], v[3]], n * 5); });
       fill("screen", F, 6);
@@ -3013,7 +3452,7 @@
       function box(M, u0, u1, y0, y1, v0, v1, col, glow) { beam(M, P(u0, y0, (v0 + v1) / 2), P(u1, y0, (v0 + v1) / 2), v1 - v0, y1 - y0, col, glow); }
       for (i = -5; i <= 5; i++) for (j = -4; j <= 4; j++) {
         var px = x + (i + (Math.abs(j) % 2) / 2) * 4.3, pz = z + j * 3.75, o = Math.hypot((px - x) / 21, (pz - z) / 15);
-        if (o < 1) { m.column(px, pz, -1.4, 0.9 + (1 - o) * 1.1 + rnd() * 0.2, 2.45, rgb("#6f8a55"), { turn: Math.PI / 6, lid: rgb("#93a56b"), dark: 0.35 }); W.grid.push([px, pz, 0.9 + (1 - o) * 1.1, 2.5]); }
+        if (o < 1) { m.column(px, pz, -1.4, 0.9 + (1 - o) * 1.1 + rnd() * 0.2, 2.45, rgb("#6f8a55"), { turn: Math.PI / 6, lid: rgb("#93a56b"), dark: 0.35 }); W.grid.push([px, pz, 0.9 + (1 - o) * 1.1, 2.5, "grass"]); }
       }
       for (i = 0; i < 9; i++) { var pv = -11.2 + i * 1.45; m.column(x + 0.2 + 0.35 * Math.sin(i * 1.9), z + pv, lies(0, pv) - 0.3, lies(0, pv) + 0.24, 0.62, tint(STONE, 0.92), { n: 6, turn: i, lid: tint(STONE, 1.08 + 0.05 * (i % 2)) }); }
       [[-14.9, 0.42], [-13.5, 0.80]].forEach(function (q, n) { m.column(x + 0.2, z + q[0], -1.4, q[1], 1.0, tint(STONE, 0.9 + 0.06 * n), { n: 6, turn: n * 0.6, lid: tint(STONE, 1.1), dark: 0.4 }); W.grid.push([x + 0.2, z + q[0], q[1], 1.05]); });
@@ -3021,7 +3460,7 @@
       m.column(x + 1, z + 6.4, 1.4, 4.4, 2.85, PALE, { n: 4, turn: 0.785 });
       m.column(x + 1, z + 6.4, 4.4, 6.9, 0.05, rgb("#d9542b"), { n: 4, turn: 0.785, foot: 3.6 });
       box(m, 2.6, 3.0, 4.6, 6.9, 7.2, 7.6, STONE);
-      box(m, -1.4, 3.4, 1.4, 2.05, 2.0, 4.5, WOOD); W.grid.push([x + 1, z + 3.1, 2.05, 1.8]);
+      box(m, -1.4, 3.4, 1.4, 2.05, 2.0, 4.5, WOOD); W.grid.push([x + 1, z + 3.1, 2.05, 1.8, "wood"]);
       m.face([P(-1.6, 3.5, 1.8), P(3.6, 3.5, 1.8), P(3.6, 4.35, 4.5), P(-1.6, 4.35, 4.5)], rgb("#d9542b"), { out: P(1, 2, 3), thin: 0.3 });
       [-1.2, 3.2].forEach(function (u) { box(m, u - 0.09, u + 0.09, 2.05, 3.55, 2.0, 2.18, PALE); });
       m.face([P(1.0, 2.05, 4.36), P(2.1, 2.05, 4.36), P(2.1, 3.75, 4.36), P(1.0, 3.75, 4.36)], DARK, { out: P(1, 3, 6) });
@@ -3041,7 +3480,7 @@
       PLOTS.forEach(function (q, n) {
         var top = 1.80, u0 = q[0] - PLOT[0] / 2, v0 = q[1] - PLOT[1] / 2, all = SOWN[0] * SOWN[1], stage = sown[n] || { name: "", k: 0 }, here = Math.round(all * clamp(stage.k, 0, 1)), c;
         box(m, u0, u0 + PLOT[0], 0.5, top, v0, v0 + PLOT[1], STONE); box(m, u0 + 0.14, u0 + PLOT[0] - 0.14, top - 0.1, top + 0.05, v0 + 0.14, v0 + PLOT[1] - 0.14, SOIL);
-        W.grid.push([x + q[0] - 1.3, z + q[1], top, 1.9], [x + q[0] + 1.3, z + q[1], top, 1.9]);
+        W.grid.push([x + q[0] - 1.3, z + q[1], top, 1.9, "grass"], [x + q[0] + 1.3, z + q[1], top, 1.9, "grass"]);
         for (j = 0; j < SOWN[1]; j++) m.face([P(u0 + 0.3, top + 0.06, v0 + 0.62 + j * 0.76), P(u0 + PLOT[0] - 0.3, top + 0.06, v0 + 0.62 + j * 0.76), P(u0 + PLOT[0] - 0.3, top + 0.06, v0 + 0.78 + j * 0.76), P(u0 + 0.3, top + 0.06, v0 + 0.78 + j * 0.76)], tint(SOIL, 0.66), { out: P(q[0], 0, q[1]) });
         for (c = 0; c < here; c++) crop(m, x + u0 + 0.62 + (c % SOWN[0]) * 0.73, top + 0.04, z + v0 + 0.7 + Math.floor(c / SOWN[0]) * 0.76, n, rnd());
         var pu = u0 + PLOT[0] + 0.02, pv = v0 - 0.02;
@@ -3111,8 +3550,8 @@
       var rim = cut(a, c, 0.9).map(function (p) { return [x + p[0], z + p[1]]; });
       m.face(rim.map(function (p) { return [p[0], y, p[1]]; }), TURF, { out: [x, -9, z] });
       rim.forEach(function (p, n) { var q = rim[(n + 1) % rim.length]; m.face([[p[0], -1.4, p[1]], [q[0], -1.4, q[1]], [q[0], y, q[1]], [p[0], y, p[1]]], STONE, { out: [x, 0, z], shade: [0.4, 0.4, 0.95, 0.95] }); });
-      for (i = -2; i <= 2; i++) W.grid.push([x + i * 2.25, z, y, 2.6]);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { W.grid.push([x + q[0] * 5.5, z + q[1] * 1.3, y, 1.25]); });
+      for (i = -2; i <= 2; i++) W.grid.push([x + i * 2.25, z, y, 2.6, "grass"]);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { W.grid.push([x + q[0] * 5.5, z + q[1] * 1.3, y, 1.25, "grass"]); });
       for (i = 0; i < 5; i++) {
         var u = plotAt(i), w = FIELD.wide / 2, d = FIELD.deep / 2;
         box(m, u - w, u + w, y - 0.1, y + 0.07, z - d, z + d, SOIL);
@@ -3254,7 +3693,7 @@
     }
     function build() {
       var d = W.d, m = new Mesh(1 << 18), mid = new Mesh(1 << 16), fine = new Mesh(1 << 16), rays = [];
-      W.built = d;
+      W.built = d; W.lamp = d.lighthouse ? HOUSE : LAMP;
       W.keep = { all: [m, mid, fine], at: {} };
       W.things = []; W.towers = []; W.grid = []; W.dots = []; W.hub = null; W.looks = []; W.near = { mid: [], fine: [] }; W.solid = []; W.rocks = []; W.high = null; W.parts = []; W.pieces = []; W.talk = null; W.spoke = null; W.ore = []; W.spots = []; W.plots = [];
       shapes(d);
@@ -3308,6 +3747,7 @@
       upload("world", m); upload("mid", mid); upload("fine", fine); upload("blades", b);
       if (him.sewn) upload("him", him.mesh); else if (d.him && !him.asked) sew();
       if (!W.buf.you) { var y_ = new Mesh(2048), c_ = new Mesh(2048); you.part = sewYou(y_, you.worn); car.part = hoverbike(c_); upload("you", y_); upload("car", c_); }
+      if (!W.buf.glider) { var g_ = new Mesh(1024); glide.part = glider(g_); upload("glider", g_); }
       if (!W.buf.zoo) { var z_ = new Mesh(8192), Z_; tag("beast", [z_]); zoo.parts = deer(z_); Z_ = sewer(z_); Object.keys(BIRDS).forEach(function (k) { bird_(z_, Z_, k); }); whale(z_, Z_); Object.assign(zoo.parts, Z_.parts); upload("zoo", z_); }
       if (d.canary && !W.buf.bird) { var f_ = new Mesh(2048); tag("bare", [f_]); bird.part = songbird(f_); upload("bird", f_); }
       var gl = W.gl, R = new Float32Array(rays.length * 4), C = new Uint8Array(R.buffer);
@@ -3318,6 +3758,7 @@
       fill("dots", D, W.dots.length);
       W.shaded = "";
       W.corned = null; corn_();
+      W.foodSign = null; grown_();
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       tidy();
       if (him.seen) resettle();
@@ -3340,7 +3781,7 @@
     var MASK = { 0: true, 2: true, 5: true, 6: true, 13: true };
     var PACE = { walk: 2.0, wade: 1.6, boat: 5.6, hurry: 1.7 }, CALLED = 4.6, STRIDE = 0.42, NARROW = 12;
     var him = { x: LANDS.desk[0], z: LANDS.desk[1] + 7, y: 0, turn: Math.PI, v: 0, boat: false, wet: false, waded: 0, sail: 0, dock: null, soft: 0, air: false, up: 0, top: 0, hard: 0, down: 9, hang: 0, flow: 0, fade: 1, seen: false, far: 0, path: null, lost: 0, step: 0, gait: 0, look: [0, 0], beak: 0, stop: 0, wait: 2, to: null, talk: 0, thinks: false, called: false, came: false, cover: 0, near: false, point: null, raise: 0, sewn: null };
-    W.him = him; W.live = live; W.meet = meet; W.steer = steer; W.ground = groundAt; W.point = pickAt; W.draw = draw; W.frame = frame; W.flooded = flooded; W.hover = hover; W.isleAt = isleAt;
+    W.him = him; W.live = live; W.meet = meet; W.steer = steer; W.ground = groundAt; W.underfoot = underfoot; W.point = pickAt; W.draw = draw; W.frame = frame; W.flooded = flooded; W.hover = hover; W.isleAt = isleAt;
     function clock() { return performance.now() / 1000; }
     function sew() {
       him.asked = true;
@@ -3398,7 +3839,7 @@
           m.corner([x + c * px + s * pz, y + M.f[f + 1] * k, z - s * px + c * pz], c * nx + s * nz, M.s[b + 13] / 127, -s * nx + c * nz, M.s[b + 15] / 127, [M.b[b + 16], M.b[b + 17], M.b[b + 18]], M.b[b + 19] / 255, M.b[b + 20], M.b[b + 21] / 255);
         }
       });
-      W.grid.push([x - 2.5, z, y, 2.6], [x + 0.5, z, y, 2.6], [x + 3.4, z, y, 2.6]);
+      W.grid.push([x - 2.5, z, y, 2.6, "grass"], [x + 0.5, z, y, 2.6, "grass"], [x + 3.4, z, y, 2.6, "grass"]);
       W.things.push({ kind: "desk", x: x, z: z, r: 5, y0: 0, y1: 4.4 });
     }
     function beside(t) {
@@ -3656,7 +4097,7 @@
         if (t.kind === "side") P.push([t.x, t.z, t.who === "site" ? 1.8 : 1.3]);
         else if (t.kind === "point") t.tops.forEach(function (q) { P.push([q[0], q[2], 0.6]); });
         else if (t.kind === "desk") P.push([t.x, t.z, 2.2]);
-        else if (t.kind === "studio") P.push([t.x - 8.6, t.z + 12.6, 0.4], [t.x + 8.6, t.z + 12.6, 0.4]);
+        else if (t.kind === "studio") { STUDIO.posts.forEach(function (q) { P.push([t.x + q[0], t.z + q[1], 0.4]); }); STUDIO.ribs.forEach(function (q) { P.push([t.x + q[0], t.z + 2.6 * q[1], 0.5], [t.x + q[0], t.z - 2.6 * q[1], 0.5]); }); P.push([t.x + STUDIO.barrel[0], t.z + STUDIO.barrel[1], 0.5]); }
         else if (t.kind === "pit") { P.push([t.x, t.z, 0.6], [t.x - 1.2, t.z, 0.4], [t.x + 1.2, t.z, 0.4]); for (var e_ = 0; e_ < 8; e_++) P.push([t.x + PIT.post * Math.cos((e_ + 0.5) * Math.PI / 4), t.z + PIT.post * Math.sin((e_ + 0.5) * Math.PI / 4), 0.24]); }
         else if (t.kind === "field") P.push([t.x + 6.08, t.z + 0.5, 0.3]);
         else if (t.kind === "balloon" && t.r < 5) P.push([t.x, t.z, 2.7]);
@@ -3802,7 +4243,7 @@
       return { yaw: Math.atan2(q.x - c.x, -(q.z - c.z)), left: left };
     }
     function drive(dt, moving, fwd, side, turn) {
-      var c = W.cam, hurry = W.keys.shift ? FAST : 1, aim_ = null, was = car.v, q, d, dir, top, want, got;
+      var c = W.cam, hurry = W.keys.shift || gp.fast ? FAST : 1, aim_ = null, was = car.v, q, d, dir, top, want, got;
       if (you.path) { you.path.stuck += dt; q = along(Math.abs(car.v) * 0.25 + 1.5); if (!q) { car.v = 0; return; } aim_ = q.yaw; fwd = clamp(q.left / 16, 0.2, 1); hurry = 1.4; }
       else if (W.stick) { fwd = Math.min(1, Math.hypot(W.stick[0], W.stick[1])); side = 0; if (fwd > 0.12) aim_ = c.yaw + Math.atan2(W.stick[0], -W.stick[1]); else fwd = 0; }
       if (aim_ !== null) { d = angle(aim_ - car.turn); car.steer += (clamp(d * 1.6, -1, 1) - car.steer) * Math.min(1, dt * 8); car.turn += clamp(d * 2.6, -2.3, 2.3) * dt; fwd *= clamp(1.15 - Math.abs(d) / 1.8, 0.25, 1); }
@@ -3810,7 +4251,7 @@
       car.way += clamp(angle(car.turn - car.way), -1.2, 1.2) * Math.min(1, dt * (you.path || Math.abs(car.v) < 4 ? 14 : 14 - 7.5 * clamp((Math.abs(car.v) - 4) / 14, 0, 1)));
       dir = car.v < 0 || (fwd < 0 && car.v < 0.5) ? -1 : 1;
       var fx = Math.sin(car.way), fz = -Math.cos(car.way);
-      top = (car.wet ? SEA : LANDED) * hurry * clamp(1.10 - uphill(fx * dir, fz * dir) * 0.70, 0.10, 1);
+      top = (car.wet ? SEA : LANDED) * hurry * W.weak * clamp(1.10 - uphill(fx * dir, fz * dir) * 0.70, 0.10, 1);
       want = clamp(fwd, -1, 1) * top * (fwd < 0 ? 0.4 : 1);
       car.v += (want - car.v) * Math.min(1, dt * (Math.abs(want) < Math.abs(car.v) ? 2.6 : 2.3));
       if (Math.abs(car.v) > top) car.v = Math.sign(car.v) * Math.max(top, Math.abs(car.v) - dt * 45);
@@ -3911,15 +4352,19 @@
       }
       return k;
     }
+    function atBack(yaw, pitch, up) {
+      var on = car.on, l = (on ? 7.2 : 5.0) * (W.w < W.hh ? 1.15 : 1), w = on ? 0 : 0.75, p = clamp(clamp(pitch - (on ? 0.14 : 0.11), -1.25, 0.55) - up, -1.45, 0.55), s = Math.sin(yaw), c = Math.cos(yaw);
+      return { way: [-s * Math.cos(p) * l + c * w, -Math.sin(p) * l + (on ? 0.9 : 0.45), c * Math.cos(p) * l + s * w], pitch: p };
+    }
     function look(dt) {
-      var c = W.cam, V = W.view, m = moves(), out = !W.fly && !W.eyes && !(W.go && W.go.far > 3), k;
+      var c = W.cam, V = W.view, m = moves(), out = !W.eyes && (!!glide.lift || !W.fly && !(W.go && W.go.far > 3)), k;
       you.slip = you.slip.map(function (v) { return m ? v * Math.max(0, 1 - dt * 5) : 0; });
       you.out = m ? clamp(out ? 1 : 0, you.out - dt * 3.5, you.out + dt * 2.2) : out ? 1 : 0;
       V.x = c.x + you.slip[0]; V.y = c.y + you.slip[1]; V.z = c.z + you.slip[2]; V.yaw = c.yaw; V.pitch = c.pitch;
       if (car.on && !W.fly && !(W.go && W.go.far > 3)) { k = 0.9 * (1 - ease(you.out)); V.x -= Math.sin(c.yaw) * k; V.z += Math.cos(c.yaw) * k; V.y = Math.max(V.y - 0.17 * k, groundAt(V.x, V.z) + 0.45, W.flood + 0.4); }
       if (you.out < 0.001) return;
-      var e = ease(you.out), far = (car.on ? 7.2 : 5.0) * (W.w < W.hh ? 1.15 : 1), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), side = car.on ? 0 : 0.75, head = [V.x, V.y - 0.05, V.z], best = null, p, d;
-      function from(up) { p = clamp(clamp(c.pitch - (car.on ? 0.14 : 0.11), -1.25, 0.55) - up, -1.45, 0.55); return [-sy * Math.cos(p) * far + cy * side, -Math.sin(p) * far + (car.on ? 0.9 : 0.45), cy * Math.cos(p) * far + sy * side]; }
+      var e = ease(you.out), head = [V.x, V.y - 0.05, V.z], best = null, p, d;
+      function from(up) { var q = atBack(c.yaw, c.pitch, up); p = q.pitch; return q.way; }
       function clear_(up) { return freely(head, from(up).map(function (v) { return v * 1.35; })); }
       k = clear_(0);
       if (k < 0.98 || you.lift > 0.01) [0, 0.3, 0.6, 0.95, 1.25].forEach(function (up) {
@@ -3982,32 +4427,32 @@
     }
     function yourPose(t, me, c) {
       me = me || you; c = c || W.cam;
-      var P = me.part, up = [0, 1, 0], X = [1, 0, 0], g = me.gait, h = me.hang, k = ease(me.open), L = [], base, ride = me === you && car.on, K = LEGS.you, tall = K.thigh + K.shin, G = gait(me.flow, me.step, K), run = G.run * g;
-      var hip = ride ? tall : tall + (G.hip - tall) * g * (1 - h) - dip(me), swing = clamp((G.feet[0].f - G.feet[1].f) / 0.8, -1.2, 1.2) * g * (1 - h), H = hands_(t, me, ride), low = me === you && worse();
+      var P = me.part, up = [0, 1, 0], X = [1, 0, 0], g = me.gait, h = me.hang, k = ease(me.open), L = [], base, ride = me === you && car.on, air = me === you && aboard(), sat = ride || air, K = LEGS.you, tall = K.thigh + K.shin, G = gait(me.flow, me.step, K), run = G.run * g;
+      var hip = sat ? tall : tall + (G.hip - tall) * g * (1 - h) - dip(me), swing = clamp((G.feet[0].f - G.feet[1].f) / 0.8, -1.2, 1.2) * g * (1 - h), H = hands_(t, me, sat), low = me === you && worse();
       function put(name, m) { L.push([P[name], mMul(base, m)]); }
       function bend(a, name) { return kit.mTurn(X, a, P[name].at); }
-      var B_ = ride ? astride() : null;
-      if (ride) base = mMul(carBase(), kit.mPut(0, LIFT.seat[0] - 0.84, LIFT.seat[1], 1)); else base = mMul(kit.mPut(c.x, me.y + me.soft + hip - tall, c.z, 0.45 + 0.55 * k, k, 0.45 + 0.55 * k), kit.mTurn(up, -me.turn, [0, 0, 0]));
-      var tip = (ride ? B_.lean : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(me)) - 0.012 * Math.sin(t * 1.6), lean = bend(tip, "coat"), head;
+      var B_ = ride ? astride() : air ? perched() : null;
+      if (ride) base = mMul(carBase(), kit.mPut(0, LIFT.seat[0] - 0.84, LIFT.seat[1], 1)); else if (air) base = mMul(wingBase(false), kit.mPut(0, -0.84, 0, 1)); else base = mMul(kit.mPut(c.x, me.y + me.soft + hip - tall, c.z, 0.45 + 0.55 * k, k, 0.45 + 0.55 * k), kit.mTurn(up, -me.turn, [0, 0, 0]));
+      var tip = (sat ? B_.lean : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(me)) - 0.012 * Math.sin(t * 1.6), lean = bend(tip, "coat"), head;
       [["R", 1], ["L", -1]].forEach(function (q, i) {
-        var s = q[0], F = G.feet[i], hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h, hip - F.y * g * (1 - h) - hung[1] * h, K), thigh = ride ? mMul(kit.mTurn([0, 0, 1], q[1] * 0.21, P["thigh" + s].at), bend(1.22, "thigh" + s)) : bend(b.hip, "thigh" + s), a = (ride ? B_[s][0] : -q[1] * swing * (0.42 + 0.45 * run) + 0.05 + 0.75 * h) + H[s][0], e = (ride ? B_[s][1] : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h) + H[s][1], arm = mMul(lean, bend(a, "arm" + s)), fore = mMul(arm, bend(e, "fore" + s));
+        var s = q[0], F = G.feet[i], hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h, hip - F.y * g * (1 - h) - hung[1] * h, K), thigh = sat ? mMul(kit.mTurn([0, 0, 1], q[1] * B_.spread, P["thigh" + s].at), bend(B_.thigh, "thigh" + s)) : bend(b.hip, "thigh" + s), a = (sat ? B_[s][0] : -q[1] * swing * (0.42 + 0.45 * run) + 0.05 + 0.75 * h) + H[s][0], e = (sat ? B_[s][1] : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h) + H[s][1], arm = mMul(lean, bend(a, "arm" + s)), fore = mMul(arm, bend(e, "fore" + s));
         if (H[s][2]) fore = mMul(arm, mMul(kit.mTurn(up, q[1] * H[s][2], P["fore" + s].at), bend(e, "fore" + s)));
-        put("thigh" + s, thigh); put("shin" + s, mMul(thigh, bend(ride ? -1.55 : -b.knee, "shin" + s)));
+        put("thigh" + s, thigh); put("shin" + s, mMul(thigh, bend(sat ? B_.knee : -b.knee, "shin" + s)));
         put("arm" + s, arm); put("fore" + s, fore);
-        if (!i && P.phone && !ride) put("phone", mMul(fore, bend(-1.57 + 0.67 * H.read, "phone")));
+        if (!i && P.phone && !sat) put("phone", mMul(fore, bend(-1.57 + 0.67 * H.read, "phone")));
         if (i && P.cup && H.rest > 0.02) put("cup", mMul(fore, mMul(bend(0.55 * H.sip - tip - a - e, "cup"), kit.mPut(P.cup.at[0] * (1 - H.rest), P.cup.at[1] * (1 - H.rest), P.cup.at[2] * (1 - H.rest), H.rest))));
       });
       put("coat", lean);
-      put("head", head = mMul(lean, mMul(kit.mTurn(up, -clamp(angle(c.yaw - (ride ? car.turn : me.turn)), -1.1, 1.1) * 0.75 * (1 - H.read) - 0.16 * H.read, P.head.at), kit.mTurn(X, (ride ? -B_.lean * 0.85 : 0) + (clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run) * (1 - H.read) - (me === you ? 0.40 : 0.06) * H.read + 0.22 * H.sip, P.head.at))));
-      put("pack", lean); if (P.tree) put("tree", mMul(lean, mMul(kit.mTurn(X, 0.05 * Math.sin(t * 1.9) + (0.05 + 0.08 * run) * g * Math.sin(me.step * 12.566 + 1) - (ride ? 0.012 * car.v : 0), P.tree.at), kit.mTurn([0, 0, 1], 0.05 * Math.sin(t * 1.3 + 2), P.tree.at))));
+      put("head", head = mMul(lean, mMul(kit.mTurn(up, -clamp(angle(c.yaw - (sat ? B_.turn : me.turn)), -1.1, 1.1) * 0.75 * (1 - H.read) - 0.16 * H.read, P.head.at), kit.mTurn(X, (sat ? -B_.lean * 0.85 : 0) + (clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run) * (1 - H.read) - (me === you ? 0.40 : 0.06) * H.read + 0.22 * H.sip, P.head.at))));
+      put("pack", lean); if (P.tree) put("tree", mMul(lean, mMul(kit.mTurn(X, 0.05 * Math.sin(t * 1.9) + (0.05 + 0.08 * run) * g * Math.sin(me.step * 12.566 + 1) - (sat ? 0.012 * B_.v : 0), P.tree.at), kit.mTurn([0, 0, 1], 0.05 * Math.sin(t * 1.3 + 2), P.tree.at))));
       if (P.neat) put(low ? "loose" : "neat", lean);
       if (P.mess && low) put("mess", head);
-      if (me === you && !ride && !you.air && you.y < W.flood - 0.1) L.push([P.ring, kit.mPut(c.x, W.flood + 0.05, c.z, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g, 1, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g)]);
+      if (me === you && !sat && !you.air && you.y < W.flood - 0.1) L.push([P.ring, kit.mPut(c.x, W.flood + 0.05, c.z, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g, 1, 1 + 0.10 * Math.sin(t * 2.7) + 0.15 * g)]);
       return L;
     }
     function forked() { return -0.22 * car.steer; }
     function astride() {
-      var lean = -0.40 - 0.16 * clamp(Math.abs(car.v) / 9, 0, 1) - clamp(car.pull * 0.004, -0.06, 0.06), y = LIFT.seat[0] + 0.45 * Math.cos(lean), z = LIFT.seat[1] + 0.45 * Math.sin(lean), t = forked(), out = { lean: lean };
+      var lean = -0.40 - 0.16 * clamp(Math.abs(car.v) / 9, 0, 1) - clamp(car.pull * 0.004, -0.06, 0.06), y = LIFT.seat[0] + 0.45 * Math.cos(lean), z = LIFT.seat[1] + 0.45 * Math.sin(lean), t = forked(), out = { lean: lean, thigh: 1.22, spread: 0.21, knee: -1.55, turn: car.turn, v: car.v };
       [["R", 1], ["L", -1]].forEach(function (q) {
         var bx = LIFT.bar[0] * q[1], bz = LIFT.bar[2] - LIFT.steer[2], gz = LIFT.steer[2] - Math.sin(t) * bx + Math.cos(t) * bz, f = z - gz, d = y - LIFT.bar[1], A = 0.262, B = 0.315, l = clamp(Math.hypot(f, d), 0.12, A + B - 0.002), arm = Math.atan2(f, d) - Math.acos(clamp((A * A + l * l - B * B) / (2 * A * l), -1, 1));
         out[q[0]] = [arm - lean, Math.PI - Math.acos(clamp((A * A + B * B - l * l) / (2 * A * B), -1, 1)) - 0.17];
@@ -4026,6 +4471,80 @@
       });
       return L;
     }
+    var glide = { part: null, on: false, open: 0, x: 0, y: 0, z: 0, turn: 0, bank: 0, tip: 0, spin: 0, v: 0, aim: null, was: null, vel: [0, 0, 0], yawed: 0, lift: null };
+    W.glide = glide; W.soar = soar; W.gliderPose = gliderPose;
+    function aboard() { return glide.on && !car.on; }
+    function soar(dt, moving) {
+      var V = W.view, L = glide.lift, k, q = 1, open = 1;
+      if (L && W.go !== L.go) { if (L.down && !W.go) you.open = 1; L = glide.lift = null; }
+      if (!(W.fly && !W.nobody) && !(L && L.down)) { glide.on = false; glide.open = 0; glide.was = glide.aim = null; return; }
+      var was = glide.was, vel = [0, 0, 0], yr = 0;
+      if (was && dt > 0 && moving) { vel = [(V.x - was[0]) / dt, (V.y - was[1]) / dt, (V.z - was[2]) / dt]; yr = angle(V.yaw - was[3]) / dt; if (Math.hypot(vel[0], vel[1], vel[2]) > 400) { vel = [0, 0, 0]; yr = 0; } }
+      glide.was = [V.x, V.y, V.z, V.yaw];
+      k = moving && was ? Math.min(1, dt * 5) : 1;
+      glide.vel = glide.vel.map(function (v, i) { return v + (vel[i] - v) * k; }); glide.yawed += (clamp(yr, -3, 3) - glide.yawed) * k;
+      var sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), fwd = glide.vel[0] * sy - glide.vel[2] * cy, side = glide.vel[0] * cy + glide.vel[2] * sy, flat = Math.hypot(fwd, side);
+      glide.v = Math.hypot(flat, glide.vel[1]);
+      var far = clamp(WING.span / 2 / (WING.share * W.lens[0]), WING.near, WING.far) * (1 + 0.12 * clamp(fwd / 40, -1, 1)) * (1 + clamp((V.y - 30) / 80, 0, 0.5)), aim = [V.yaw + glide.yawed * WING.lead, clamp(V.pitch - Math.atan(WING.low * W.lens[1]), -1.45, 0.7), far];
+      if (!glide.on || !glide.aim || !moving) glide.aim = aim; else { k = Math.min(1, dt * 6); glide.aim = [glide.aim[0] + angle(aim[0] - glide.aim[0]) * k, glide.aim[1] + (aim[1] - glide.aim[1]) * k, glide.aim[2] + (aim[2] - glide.aim[2]) * k]; }
+      var A = glide.aim, x = V.x + Math.sin(A[0]) * Math.cos(A[1]) * A[2] + cy * side * 0.08, y = V.y + Math.sin(A[1]) * A[2] - WING.mid, z = V.z - Math.cos(A[0]) * Math.cos(A[1]) * A[2] + sy * side * 0.08;
+      var head = V.yaw + glide.yawed * WING.lead + clamp(Math.atan2(side, Math.max(Math.abs(fwd), 6)) * 0.6, -0.5, 0.5);
+      if (L) {
+        q = ease(W.go.t);
+        if (!L.down && !L.rel) L.rel = [L.from[0] - V.x, L.from[1] - V.y, L.from[2] - V.z];
+        var a = L.down ? L.from : [V.x + L.rel[0], V.y + L.rel[1], V.z + L.rel[2]], b = L.down ? L.to : [x, y, z];
+        x = a[0] + (b[0] - a[0]) * q; y = a[1] + (b[1] - a[1]) * q; z = a[2] + (b[2] - a[2]) * q;
+        head = L.down ? glide.turn : L.turn + angle(head - L.turn) * q;
+        open = L.down ? Math.min(L.open, 1 - ease((q - 0.72) / 0.28)) : Math.max(L.open, ease(q / 0.35));
+      }
+      y = Math.max(y, Math.max(groundAt(x, z), W.flood) + (L ? WING.sit + (WING.clear - WING.sit) * (L.down ? 1 - q : q) : WING.clear));
+      glide.x = x; glide.y = y; glide.z = z;
+      k = moving && glide.on ? Math.min(1, dt * 6) : 1;
+      glide.turn = glide.on ? glide.turn + angle(head - glide.turn) * k : head;
+      k = moving && glide.on ? Math.min(1, dt * 4) : 1;
+      glide.bank += (clamp(-(glide.yawed * 0.5 + side * 0.012), -0.65, 0.65) - glide.bank) * k;
+      glide.tip += (clamp(Math.atan2(glide.vel[1], Math.max(flat, 8)) * 0.85, -0.45, 0.4) - glide.tip) * k;
+      if (moving) glide.spin += (7 + 0.55 * Math.min(glide.v, 60)) * dt;
+      glide.open = L || !moving ? open : glide.on ? Math.min(1, glide.open + dt * 2.5) : 0;
+      glide.on = true;
+    }
+    function wingBase(fold) {
+      var b = moves() ? 1 : 0, P = WING.pack, e = ease(glide.open), M = mMul(kit.mPut(glide.x, glide.y + 0.10 * b * Math.sin(W.t * 1.1), glide.z, 1), mMul(kit.mTurn([0, 1, 0], -glide.turn, [0, 0, 0]), mMul(kit.mTurn([1, 0, 0], glide.tip + 0.015 * b * Math.sin(W.t * 0.9), [0, WING.mid, 0]), kit.mTurn([0, 0, 1], glide.bank + 0.02 * b * Math.sin(W.t * 0.7 + 1), [0, WING.mid, 0]))));
+      return fold ? mMul(M, mMul(kit.mPut(P[0], P[1], P[2], 0.04 + 0.96 * e, 0.15 + 0.85 * e, 0.15 + 0.85 * e), kit.mPut(-P[0], -P[1], -P[2], 1))) : M;
+    }
+    function gliderPose(t) {
+      var P = glide.part, base = wingBase(true);
+      return [[P.wing, base], [P.frame, base], [P.motor, base], [P.prop, mMul(base, kit.mTurn([0, 0, 1], glide.spin, WING.hub))]];
+    }
+    function perched() {
+      var lean = -0.10, y = 0.45 * Math.cos(lean), z = 0.45 * Math.sin(lean), f = z - WING.grip[1], d = y - WING.grip[0], A = 0.262, B = 0.315, l = clamp(Math.hypot(f, d), 0.12, A + B - 0.002);
+      var arm = Math.atan2(f, d) - Math.acos(clamp((A * A + l * l - B * B) / (2 * A * l), -1, 1)), fore = Math.PI - Math.acos(clamp((A * A + B * B - l * l) / (2 * A * B), -1, 1)) - 0.17;
+      return { lean: lean, R: [arm - lean, fore], L: [arm - lean, fore], thigh: 1.40, spread: 0.12, knee: -0.95, turn: glide.turn, v: glide.v * 0.25 };
+    }
+    function takeoff() {
+      var c = W.cam, from = glide.on ? [glide.x, glide.y, glide.z] : [c.x, Math.max(groundAt(c.x, c.z), W.flood) + WING.sit, c.z];
+      if (!glide.on) { glide.open = 0; you.open = 0; }
+      glide.lift = W.go && !W.nobody ? { go: W.go, from: from, turn: glide.on ? glide.turn : c.yaw, open: glide.open, down: false } : null;
+    }
+    function descend() {
+      if (!glide.on || W.nobody) return false;
+      var c = W.cam, wet = groundAt(glide.x, glide.z) < W.flood + 0.05, at = wet ? dryNear(glide.x, glide.z) : null, y;
+      at = clear(at ? at.x : glide.x, at ? at.z : glide.z, 1.2); y = groundAt(at.x, at.z);
+      carry({ x: at.x, y: y + EYE, z: at.z, yaw: c.yaw, pitch: 0.02 }, 1.6);
+      W.go.far = Math.max(W.go.far, 3.5);
+      glide.lift = { go: W.go, from: [glide.x, glide.y, glide.z], to: [at.x, Math.max(y, W.flood) + WING.sit, at.z], open: glide.open, down: true };
+      return true;
+    }
+    function dryNear(x, z) {
+      for (var r = 1.5, d; r < 330; r += d) {
+        d = Math.max(1, r * 0.03);
+        for (var i = 0, n = Math.ceil(6.2832 * r / d); i < n; i++) {
+          var a = i / n * 6.2832, px = x + Math.sin(a) * r, pz = z - Math.cos(a) * r, g = groundAt(px, pz);
+          if (g > W.flood + 0.05 && Math.abs(px) < 320 && Math.abs(pz) < 320 && open(px, pz, 1.2) && [0, 1, 2, 3].every(function (j) { return Math.abs(groundAt(px + 0.7 * Math.cos(j * 1.5708), pz + 0.7 * Math.sin(j * 1.5708)) - g) < FEET.step; })) return { x: px, z: pz };
+        }
+      }
+      return null;
+    }
     var swag = { part: null, y: 0, at: null };
     function swagPose(t) {
       var up = [0, 1, 0], P = swag.part, k = 0.86 + 0.10 * W.swag, a = P.sack.at, size = kit.mPut(a[0] * (1 - k), 0, a[2] * (1 - k), k), ground;
@@ -4040,14 +4559,16 @@
     }
     W.swagPose = swagPose;
     W.self = function (g) {
-      var gl = W.gl, u = W.prog.main.u.u_m, m, c = W.cam, foot = !W.fly && !(W.go && W.go.far > 3);
+      if (g.dt || !g.moving) soar(g.dt, g.moving);
+      var gl = W.gl, u = W.prog.main.u.u_m, m, c = W.cam, foot = !W.fly && !(W.go && W.go.far > 3) && !aboard();
       if (!you.part) return;
       if (g.moving) { you.open = clamp(foot ? 1 : 0, you.open - g.dt * 5, you.open + g.dt * 2.4); car.open = Math.min(1, car.open + g.dt * 2.4); } else { you.open = foot ? 1 : 0; car.open = 1; }
       if (!car.on) sit(g.dt, g.moving);
       if (g.dt) idle_(g.dt, g.moving);
       function draw_(L) { L.forEach(function (q) { gl.uniformMatrix4fv(u, false, q[1]); gl.drawArrays(gl.TRIANGLES, q[0].first, q[0].n); }); }
       if (car.open > 0.02 && Math.hypot(car.x - W.view.x, car.z - W.view.z) < 260) { g.bind("car"); draw_(carPose(W.t)); }
-      if (you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
+      if (!aboard() && you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
+      if (aboard() && Math.hypot(W.view.x - glide.x, W.view.y - glide.y - WING.mid, W.view.z - glide.z) > 2.5) { if (glide.part && glide.open > 0.02) { g.bind("glider"); draw_(gliderPose(W.t)); } g.bind("you"); draw_(yourPose(W.t)); }
       if (W.swag && you.open > 0.5 && you.out > 0.15) {
         if (!W.buf.swag) { var all = new Mesh(8192), Q = peddlers(all, W.phone), own = new Mesh(1024); swag.part = {}; ["sack", "rope"].forEach(function (k) { swag.part[k] = { first: own.n, n: Q[k].n, at: Q[k].at }; own.copy(all, Q[k].first, Q[k].n); }); upload("swag", own); }
         if (g.dt || !g.moving) tow(g.moving ? g.dt : 0);
@@ -4321,7 +4842,7 @@
         else { got = amble(q, K.stroll, dt, K.r); q.act = Math.max(0, q.act - dt); q.lies = 0; }
       } else {
         if (q.is === "away") { if (may && !calm && poor() && !safe(c.x, c.z, 4) && (q.wait -= dt) <= 0) { if (ambush(q)) { set_(q, "ring"); q.gone = false; q.tall = 0; q.act = 0; q.vain = 0; q.turn = Math.atan2(c.x - q.x, -(c.z - q.z)); } else q.wait = 6; } return; }
-        n = q.is !== "hang" && (W.t % 2.6) < 1.5; if (n && !q.rings && W.ring) W.ring(far); q.rings = n; heading(q, to, dt, 4); q.tall = clamp(q.tall + dt * (q.is === "hang" ? -1.2 : 1.6), 0, 1);
+        n = q.is !== "hang" && (W.t % 2.6) < 1.5; if (n && !q.rings && !rung(far) && W.ring) W.ring(far); q.rings = n; heading(q, to, dt, 4); q.tall = clamp(q.tall + dt * (q.is === "hang" ? -1.2 : 1.6), 0, 1);
         if (q.is === "ring") { if (q.at > 3.4) { set_(q, "hunt"); q.since = W.t - 1; } }
         else if (q.is === "hunt") { if (far > 1.1) { got = pace(q, to, K.v * dt, K.r); want = K.v * dt; } if (far < 1.5 && ready && level) set_(q, "wind"); }
         else if (q.is === "wind") { q.act = Math.min(1, q.act + dt * 2.2); if (q.at > K.warns) { n = reaches(q, q.x, q.z, K.near) && hit(q); if (!q.gone) set_(q, n ? "hang" : "rest"); } }
@@ -4357,6 +4878,7 @@
       if (!W.beasts || W.denOf !== W.shape.key) den();
       if (!moving) { if (!W.stood) W.beasts.forEach(homed); W.stood = true; W.may = false; you.shove = null; tell(); return; }
       W.stood = false;
+      if (W.paused) { W.may = W.rides = false; W.eaten = null; W.calm = Math.max(W.calm, W.t + 2.5); you.shove = null; tell(); return; }
       landed = W.aloft && !W.fly && !W.go; W.aloft = W.fly || !!(W.go && W.go.far > 3);
       W.rides = riding() && playing(); W.may = !W.rides && playing(); W.eaten = null;
       if (!W.may && !W.rides) W.calm = Math.max(W.calm, W.t + 2.5);
@@ -4419,10 +4941,126 @@
       return !W.wild || !W.beasts ? null : W.beasts.reduce(function (best, q) { var s = q.gone ? Infinity : hitCyl(o, d, { x: q.x, z: q.z, r: W.fly ? 1.6 : q.who === "shark" ? 1.3 : 0.7, y0: q.y - 0.3, y1: q.y + { shark: 2.0, quant: 2.5, seller: 3.8, zombie: 1.8, caller: 2.5 }[q.who] }); return s < reach && (!best || s < best.s) ? { s: s, t: { kind: "creature", who: q.who, name: BEASTS[q.who].name, trick: BEASTS[q.who].trick } } : best; }, null);
     }
 
+    W.hunger = hunger(); W.survival = true; W.paused = false; W.weak = 1; W.food = null; W.nigh = null; W.digest = digest; W.forage = forage; W.larder = larder; W.nearFood = nearFood; W.eatHere = eatHere; W.stomach = stomach;
+    var meal = { at: 0, timer: 0 };
+    function stomach() {
+      var now = performance.now(), dt = meal.at ? clamp((now - meal.at) / 1000, 0, HUNGER.most) : 0;
+      meal.at = now;
+      if (W.stage && W.stage.isConnected && !W.shut && W.gl && !W.failed) digest(dt);
+    }
+    function digest(dt) {
+      var F = W.hunger, H = W.health, run = W.survival && !W.paused && !(typeof document !== "undefined" && document.hidden) && !(kit.away && kit.away());
+      if (run && dt > 0) { appetite(F, dt); if (starve(F, H, dt)) tell(); }
+      W.weak = W.survival && !W.paused && F.fed <= 0 ? HUNGER.slow : 1;
+      grown_();
+      fedTell();
+    }
+    function fedTell() {
+      var F = W.hunger, q = W.nigh, corn = cornHere(), f = F.fed < 1 && !q && !corn && W.survival && onfoot() ? seek() : null, say = [W.survival, W.paused, Math.ceil(F.fed * 30 - 1e-9), q ? q.key : "", corn, W.health.pinch || 0, f ? f.name + f.far + f.side : ""].join();
+      if (say === W.fedSaid) return;
+      W.fedSaid = say;
+      if (W.onfed) W.onfed({ on: W.survival, paused: W.paused, fed: F.fed, bites: HUNGER.bites, empty: F.fed <= 0, full: sated(F), near: q ? PLANTS[q.kind].name : null, corn: corn, took: W.health.pinch || 0, seek: f });
+    }
+    function seek() {
+      var c = W.cam, best = null, far = 400, i, q, l, d;
+      for (i = 0; W.food && i < W.food.length; i++) { q = W.food[i]; l = Math.hypot(q.x - c.x, q.z - c.z); if (l < far && edible(q)) { far = l; best = q; } }
+      if (!best) return null;
+      d = angle(Math.atan2(best.x - c.x, -(best.z - c.z)) - c.yaw);
+      return { name: PLANTS[best.kind].name, far: Math.max(5, Math.round(far / 5) * 5), side: Math.abs(d) < 0.55 ? "ahead" : Math.abs(d) > 2.4 ? "behind" : d > 0 ? "right" : "left" };
+    }
+    function cornHere() { var n = W.survival ? plotBy() : 0, q = n && (W.crops || [])[n - 1]; return q && q.state === "ripe" ? n : 0; }
+    function grownOf(q) { return q.eaten ? clamp((Date.now() - q.eaten) / (HUNGER.regrow * 1000), 0, 1) : 1; }
+    function edible(q) { return grownOf(q) >= 1 && q.y > W.flood + 0.05; }
+    function larder() {
+      if (!W.shape) return null;
+      if (W.food && W.foodOf === W.shape.key) return W.food;
+      var S = W.shape, was = {}, out = [], flood = W.flood;
+      (W.food || []).forEach(function (q) { if (q.eaten) was[q.key] = q.eaten; });
+      W.foodOf = S.key; W.flood = 0;
+      S.isles.forEach(function (I, k) {
+        var roll = seeded(code(W.d.districts[k].key) + 4417);
+        Object.keys(PLANTS).forEach(function (kind) {
+          var P = PLANTS[kind], want = P.n * (I.r > 32 ? 2 : 1), got = 0, tries, r, a, x, z, y, turn, edge, room, key;
+          for (tries = 0; tries < 120 && got < want; tries++) {
+            r = I.r * Math.sqrt(roll()); a = roll() * 6.2832; x = I.x + r * Math.cos(a); z = I.z + r * Math.sin(a); turn = roll();
+            edge = rimOf(I, x, z) - Math.hypot(x - I.x, z - I.z); room = I.feet.reduce(function (g, f) { return Math.min(g, Math.hypot(Math.max(0, Math.abs(x - f[0]) - f[2]), Math.max(0, Math.abs(z - f[1]) - f[3]))); }, 99);
+            if (edge < P.coast[0] || edge > P.coast[1] || room < 3.5 || safe(x, z, 1.5) || shut(x, z) || !open(x, z, 1)) continue;
+            if (!Object.keys(LANDS).every(function (c) { return Math.hypot(LANDS[c][0] - x, LANDS[c][1] - z) > (KEEP[c] === undefined ? 20 : KEEP[c]) * 0.6; }) || posts().some(function (o) { return Math.hypot(o[0] - x, o[1] - z) < o[2] + 1; })) continue;
+            if (out.some(function (o) { return Math.hypot(o.x - x, o.z - z) < 3; })) continue;
+            y = groundAt(x, z);
+            if (y < P.low || y > P.high || !level_(x, z, y, P.bush ? 0.9 : 0.45)) continue;
+            key = kind + ":" + Math.round(x * 10) + ":" + Math.round(z * 10);
+            out.push({ kind: kind, x: x, y: y, z: z, a: turn, key: key, eaten: was[key] || 0, first: 0, n: 0 });
+            got++;
+          }
+        });
+      });
+      W.flood = flood; W.foodSign = null;
+      return W.food = out;
+    }
+    function level_(x, z, y, r) { for (var i = 0; i < 6; i++) if (Math.abs(groundAt(x + r * Math.cos(i * 1.0472), z + r * Math.sin(i * 1.0472)) - y) > 0.3) return false; return true; }
+    function grown_() {
+      if (!W.survival || !larder() || !W.gl || W.lost) return;
+      var sign = W.phone + ":" + W.food.map(function (q) { return Math.floor(grownOf(q) * 5 + 1e-9); }).join("");
+      if (W.foodSign === sign && W.buf.food) return;
+      W.foodSign = sign;
+      var m = new Mesh(16384);
+      tag("dull", [m]);
+      W.food.forEach(function (q) { q.first = m.n; herb(m, q.kind, q.x, q.y, q.z, Math.floor(grownOf(q) * 5 + 1e-9) / 5, q.a, W.phone, groundAt); q.n = m.n - q.first; });
+      upload("food", m);
+      W.gl.bindBuffer(W.gl.ARRAY_BUFFER, null);
+      wake();
+    }
+    function nearFood() {
+      var c = W.cam, best = null, far = HUNGER.reach, i, q, l;
+      for (i = 0; W.food && i < W.food.length; i++) { q = W.food[i]; l = Math.hypot(q.x - c.x, q.z - c.z); if (l < far && Math.abs(q.y - you.y) < 1.2 && edible(q)) { far = l; best = q; } }
+      return best;
+    }
+    function scout() { W.nigh = W.survival && onfoot() ? nearFood() : null; fedTell(); }
+    function forage(q) {
+      if (!W.survival || !q || !onfoot() || !edible(q)) return "";
+      if (Math.hypot(q.x - W.cam.x, q.z - W.cam.z) > HUNGER.reach + 0.3 || Math.abs(q.y - you.y) > 1.2) { visit(q.x, q.z, q.y + 0.4, 1.1); return "walk"; }
+      if (sated(W.hunger)) { if (W.onate) W.onate("full", PLANTS[q.kind].name); return "full"; }
+      q.eaten = Date.now();
+      bite(W.hunger, W.health); crunch();
+      W.nigh = null; tell(); grown_(); fedTell(); wake();
+      if (W.onate) W.onate("ate", PLANTS[q.kind].name);
+      return "ate";
+    }
+    function eatHere() {
+      var q = W.survival && onfoot() ? nearFood() : null, n = cornHere();
+      if (q) return !!forage(q);
+      if (!n || !onfoot() || !W.oneat) return false;
+      if (sated(W.hunger)) { if (W.onate) W.onate("full", "corn"); } else W.oneat(n);
+      return true;
+    }
+    function halt(on) { W.paused = !!on; W.fedSaid = null; digest(0); wake(); }
+    function foodAt(o, d, reach) {
+      if (!W.survival || !W.food) return null;
+      return W.food.reduce(function (best, q) {
+        var P = PLANTS[q.kind], s = q.y < W.flood + 0.05 || Math.hypot(q.x - o[0], q.z - o[2]) > 40 ? Infinity : hitCyl(o, d, { x: q.x, z: q.z, r: P.wide, y0: q.y - 0.1, y1: q.y + P.tall });
+        return s < reach && (!best || s < best.s) ? { s: s, t: { kind: "food", name: P.name, says: P.says, back: edible(q) ? 0 : Math.max(1, Math.ceil((1 - grownOf(q)) * HUNGER.regrow / 60)), plant: q } } : best;
+      }, null);
+    }
+    function drawFood(bind) {
+      var gl = W.gl, V = W.view, most = W.phone ? 46 : 64, fx = Math.sin(V.yaw), fz = -Math.cos(V.yaw), from = -1, to = 0;
+      if (!W.survival || !W.food || !W.n.food || V.y > 70) return;
+      bind("food");
+      gl.uniformMatrix4fv(W.prog.main.u.u_m, false, kit.mPut(0, 0, 0, 1));
+      W.food.forEach(function (q) {
+        var dx = q.x - V.x, dz = q.z - V.z, l = Math.hypot(dx, dz), ok = q.n > 0 && q.y > W.flood + 0.05 && l < most && !(Math.abs(V.pitch) < 0.9 && l > 4 && dx * fx + dz * fz < -2);
+        if (from >= 0 && (!ok || q.first !== to)) { gl.drawArrays(gl.TRIANGLES, from, to - from); from = -1; }
+        if (!ok) return;
+        if (from < 0) from = q.first;
+        to = q.first + q.n;
+      });
+      if (from >= 0) gl.drawArrays(gl.TRIANGLES, from, to - from);
+    }
+
     W.hawk = hawk; W.pitched = pitches;
     function hushed() {
       var red = W.alarm ? W.alarm() : (W.d.marks || []).some(function (q) { return q.kind === "out"; });
-      return red || !onfoot() || W.rise < 0.98 || !!W.calmed || !!him.called || !!(W.reading && W.reading());
+      return red || !onfoot() || W.rise < 0.98 || !!W.calmed || !!W.paused || !!him.called || !!(W.reading && W.reading());
     }
     function pitches() {
       var roll = seeded(7310), flood = W.flood, isles = W.shape.isles.filter(function (q, i) { return W.d.districts[i].key !== "book"; }), wild_ = (W.beasts || []).filter(function (q) { return q.who !== "caller"; }), S = [];
@@ -4897,6 +5535,7 @@
     function glims() {
       var c = W.view, L = W.towers.filter(function (b) { return b.t && W.d.names[b.t] && W.d.names[b.t].held; }).map(function (b) { return [b.x, b.y0 + (b.y1 - b.y0) * 0.45, b.z, 13 + 2.4 * b.a]; });
       if (him.light && W.d.him && him.fade >= 1) L.push(him.light.concat(7.5));
+      if (W.night > 0.5 && W.flood < 2) STUDIO.posts.forEach(function (q) { L.push([LANDS.studio[0] + q[0], 3.5, LANDS.studio[1] + q[1], 8]); });
       L.sort(function (a, b) { return Math.hypot(a[0] - c.x, a[2] - c.z) - Math.hypot(b[0] - c.x, b[2] - c.z); });
       W.lamps = new Float32Array(24);
       L.slice(0, 6).forEach(function (q, i) { W.lamps.set(q, i * 4); });
@@ -4936,6 +5575,85 @@
       gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
     }
 
+    var ears = { c: null, E: null, music: false, sounds: true, pressed: false, box: null, round: null, t0: 0, next: 0, loop: 0, timer: 0, step: 0, air: false, wet: false, hum: null, motor: null, hiss: null, tick: 0, tock: false, dice: seeded(31) };
+    function wantsSound() { return ears.music || ears.sounds; }
+    function noted(what, how) { if (W.onheard) W.onheard(what, how); }
+    function audible() { return !!(ears.c && ears.c.state === "running"); }
+    function lend() {
+      if (ears.c || !ears.pressed || !wantsSound()) return ears.c;
+      var AC = window.AudioContext || window.webkitAudioContext, c, buf, d, i, all, fx;
+      if (!AC) return null;
+      try { c = new AC(); } catch (e) { return null; }
+      buf = c.createBuffer(1, c.sampleRate, c.sampleRate); d = buf.getChannelData(0);
+      for (i = 0; i < d.length; i++) d[i] = ears.dice() * 2 - 1;
+      all = c.createDynamicsCompressor(); all.threshold.value = -14; all.ratio.value = 3; all.connect(c.destination);
+      ears.box = c.createGain(); ears.box.gain.value = 0; ears.box.connect(all);
+      fx = c.createGain(); fx.gain.value = 0.9; fx.connect(all);
+      ears.c = c; ears.E = { c: c, out: fx, noise: buf };
+      return c;
+    }
+    function tend() {
+      var c = ears.c, on, p;
+      if (!c) return;
+      on = wantsSound() && !document.hidden && !!(W.stage && W.stage.isConnected);
+      if (on && c.state !== "running" && c.state !== "closed") { p = c.resume(); if (p && p.catch) p.catch(function () {  }); }
+      else if (!on && c.state === "running") { quiet(); c.suspend(); }
+      if (c.state === "running") playOn();
+    }
+    function heed() {
+      lend(); tend();
+      if (ears.c && wantsSound() && !ears.timer) ears.timer = setInterval(tend, 120);
+      if (ears.timer && !wantsSound()) { clearInterval(ears.timer); ears.timer = 0; }
+    }
+    function quiet() { ["hum", "motor", "hiss"].forEach(function (k) { if (ears[k]) { ears[k].off(); ears[k] = null; } }); }
+    function fade() { if (!ears.t0) return; var c = ears.c, g = ears.box.gain, t = c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.6); ears.t0 = 0; }
+    function playOn() {
+      if (!ears.music) return;
+      var c = ears.c, R = ears.round || (ears.round = score()), L = TUNE.length * 180 / TEMPO, now = c.currentTime, g = ears.box.gain, ev, at, n;
+      if (!ears.t0) { ears.t0 = now + 0.15; ears.next = 0; ears.loop = 0; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0.34, now + 1.2); }
+      for (n = 0; n < 80; n++) {
+        ev = R[ears.next]; at = ears.t0 + ears.loop * L + ev[0];
+        if (at > now + 0.5) break;
+        if (at > now - 0.04) PLAYS[ev[1]](c, ears.box, Math.max(at, now), noteHz(ev[2]), ev[3], ev[4]);
+        if (++ears.next >= R.length) { ears.next = 0; ears.loop++; }
+      }
+    }
+    function underfoot(x, z) {
+      var y = FLOOR + W.flood, k = "water", r, R, u, near, i, g, dx, dz;
+      for (r = 0; r < W.rocks.length; r++) { R = W.rocks[r]; if (Math.abs(x - R.x) < R.foot && Math.abs(z - R.z) < R.foot && (u = rockAt(R, x, z)) > y) { y = u; k = "stone"; } }
+      W.towers.forEach(function (b) { if (Math.abs(x - b.x) < b.a + LIP && Math.abs(z - b.z) < b.c + LIP && b.y0 > y) { y = b.y0; k = "stone"; } });
+      for (near = padsBy(x, z), i = 0; near && i < near.length; i++) { g = near[i]; dx = x - g[0]; dz = z - g[1]; if (dx * dx + dz * dz < g[3] * g[3] && g[2] > y) { y = g[2]; k = g[4] || "stone"; } }
+      u = landAt(x, z);
+      if (u !== null && u > y) { y = u; k = u < W.flood + 0.4 ? "sand" : "grass"; }
+      return { y: y, k: W.flood - y > 0.12 ? "water" : k };
+    }
+    function hear(dt, moving) {
+      var E = ears.E, play = !!(E && ears.sounds && moving && audible()), at = play ? ears.c.currentTime + 0.01 : 0, c = W.cam, foot = onfoot(), s = you.step, was = ears.step, g;
+      if (play && car.on && !W.fly) { if (!ears.hum) { ears.hum = hummer(E); noted("hum"); } ears.hum.set(car.v, car.wet); } else if (ears.hum) { ears.hum.off(); ears.hum = null; }
+      if (play && car.on && car.wet && !ears.wet && Math.abs(car.v) > 2.5) { splash(E, at, 0.35, ears.dice); noted("edge"); }
+      if (play && W.fly && glide.on) { if (!ears.motor) { ears.motor = buzzer(E); noted("motor"); } ears.motor.set(glide.v, 7 + 0.55 * Math.min(glide.v, 60)); } else if (ears.motor) { ears.motor.off(); ears.motor = null; }
+      if (play && foot && !you.air && you.gait > 0.4 && you.v > 0.3 && (s < was || (was < 0.5 && s >= 0.5))) { g = underfoot(c.x, c.z).k; stepOn(E, at, g, you.v > FEET.run * 1.2 ? 1.3 : you.v > 2 ? 1 : 0.7, 0.92 + 0.16 * ears.dice()); noted("step", g); }
+      if (play && foot && ears.air && !you.air && you.down < 0.15) { g = underfoot(c.x, c.z); if (g.k === "water") splash(E, at, 1, ears.dice); else stepOn(E, at, g.k, 1.7, 0.85); noted(g.k === "water" ? "splash" : "land", g.k); }
+      ears.step = s; ears.air = foot && you.air; ears.wet = car.wet;
+      (W.wild && W.beasts || []).forEach(function (q) {
+        var had = q.sang; q.sang = q.is;
+        if (!play || q.gone || had === q.is || q.far > 48) return;
+        if (q.who === "shark" || q.who === "zombie" ? q.is === "lunge" : q.who === "quant" ? q.is === "dash" && q.prey : q.who === "caller" && q.is === "wind") { ATTACKS[q.who](E, at, Math.pow(1 - q.far / 48, 1.4)); noted(q.who, q.far); }
+      });
+      if (play && W.eaten) {
+        if (!ears.hiss) { ears.hiss = hisser(E); noted("seller", W.eaten.far); }
+        ears.hiss.set(1);
+        if (W.t - ears.tick > 0.5 || W.t < ears.tick) { ears.tick = W.t; tone(E, at, { f: ears.tock ? 1650 : 2100, fall: 0.006, loud: 0.07 }); ears.tock = !ears.tock; }
+      } else if (ears.hiss) { ears.hiss.off(); ears.hiss = null; }
+    }
+    function rung(far) {
+      if (!ears.E || !ears.sounds || !audible() || far > 60) return false;
+      ringing(ears.E, ears.c.currentTime + 0.03, 0.06 * Math.pow(1 - far / 60, 1.3)); noted("ring", far);
+      return true;
+    }
+    function chime() { if (ears.E && ears.sounds && audible()) { chimes(ears.E, ears.c.currentTime + 0.02); noted("chime"); } }
+    function crunch() { if (ears.E && ears.sounds && audible()) { munch(ears.E, ears.c.currentTime + 0.02, ears.dice); noted("munch"); } }
+
     function draw(now) {
       var gl = W.gl, P = W.prog, moving = moves(), dt = isNaN(now - W.last) ? 0.03 : clamp((now - W.last) / 1000, 0, 0.1), dark = kit.isDark() ? 1 : 0;
       W.last = now;
@@ -4944,7 +5662,9 @@
       W.flood = flooded(moving, dt);
       steer(dt, moving);
       prowl(dt, moving);
+      hear(dt, moving);
       hawk(dt, moving);
+      scout();
       look(dt);
       var c = W.view, b = basis(), ar = W.cw / W.ch, half = Math.tan((ar < 0.8 ? 34 : ar < 1.2 ? 28 : 24) * Math.PI / 180), eye = [c.x, c.y, c.z], L = light();
       W.lens = [half * ar, half];
@@ -5053,6 +5773,7 @@
       hover(bind, step, moving);
       drawWild(bind);
       drawFolk(bind);
+      drawFood(bind);
       if (!again) onAir(common, only, now);
       step = 0;
       }
@@ -5135,6 +5856,10 @@
     }
     function steer(dt, moving) {
       var c = W.cam, k = W.keys, g = W.go;
+      if (gp.turn && !g) {
+        var near_ = Math.hypot(gp.turn[0], gp.turn[1]);
+        you.looked = W.t; c.yaw += gp.turn[0] * near_ * THUMBS.turn * dt; c.pitch = clamp(c.pitch - gp.turn[1] * near_ * THUMBS.tilt * (gp.upside ? -1 : 1) * dt, -1.45, 1.2);
+      }
       if (g) {
         g.t = moving ? g.t + dt / g.secs : 1;
         var q = ease(g.t), arc = g.arc * 4 * q * (1 - q);
@@ -5146,9 +5871,9 @@
         if (g.t >= 1) { W.go = null; c.yaw = g.b.yaw; W.dirty = true; if (g.done) g.done(); }
         return;
       }
-      var fwd = (k.w ? 1 : 0) - (k.s ? 1 : 0), side = (k.d ? 1 : 0) - (k.a ? 1 : 0), turn = (k.right ? 1 : 0) - (k.left ? 1 : 0), up = (k.r ? 1 : 0) - (k.f ? 1 : 0);
+      var fwd = (k.w ? 1 : 0) - (k.s ? 1 : 0), side = (k.d ? 1 : 0) - (k.a ? 1 : 0), turn = (k.right ? 1 : 0) - (k.left ? 1 : 0), up = (k.r ? 1 : 0) - (k.f ? 1 : 0) + gp.up;
       if (W.stick) { side += W.stick[0]; fwd -= W.stick[1]; }
-      var v = clamp(c.y * 0.75, 9, 60) * (k.shift ? 2.6 : 1), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), l = Math.hypot(fwd, side), m = Math.min(1, l), way = l ? [(sy * fwd + cy * side) / l, (-cy * fwd + sy * side) / l] : null, want = 0;
+      var v = clamp(c.y * 0.75, 9, 60) * (k.shift || gp.fast ? 2.6 : 1), sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), l = Math.hypot(fwd, side), m = Math.min(1, l), way = l ? [(sy * fwd + cy * side) / l, (-cy * fwd + sy * side) / l] : null, want = 0;
       if (!W.fly && car.on) { drive(dt, moving, fwd, side, turn); return; }
       if (turn) { c.yaw += turn * dt * 1.5; you.looked = W.t; }
       if (W.fly) {
@@ -5165,13 +5890,13 @@
         way = [Math.sin(q_.yaw), -Math.cos(q_.yaw)]; want = clamp(q_.left * 1.2, FEET.walk, FEET.run);
         c.yaw += angle(q_.yaw - c.yaw) * Math.min(1, dt * 2.6); c.pitch += (0 - c.pitch) * Math.min(1, dt * 1.5);
         if (!you.air && barred(you, c.x, c.z, way[0], way[1]) && Math.max(groundAt(c.x + way[0] * FEET.reach, c.z + way[1] * FEET.reach), groundAt(c.x + way[0] * 0.6, c.z + way[1] * 0.6)) - Math.max(you.y, W.flood) < FEET.jump) { if (moving) hop(you, FEET.jump + above(you)); else jump(); }
-      } else if (way) want = W.stick ? FEET.walk * Math.min(1, m / 0.7) + (FEET.run - FEET.walk) * clamp((m - 0.75) / 0.25, 0, 1) : FEET.run;
-      afoot(dt, moving, way, want);
+      } else if (way) want = W.stick ? (FEET.walk * Math.min(1, m / 0.7) + (FEET.run - FEET.walk) * clamp((m - 0.75) / 0.25, 0, 1)) * (gp.fast ? FAST : 1) : FEET.run * (k.shift ? FAST : 1);
+      afoot(dt, moving, way, want * W.weak);
       if (way && W.onwatch && atTheDoor(c.x, c.z, c.yaw)) { W.wasIn = true; you.path = null; W.keys = {}; W.stick = null; W.onwatch(); }
       c.y += (you.y + EYE - dip(you) * 1.3 - c.y) * (moving ? Math.min(1, dt * 11) : 1);
       c.y = Math.max(c.y, groundAt(c.x, c.z) + 1);
     }
-    function busy() { var k = W.keys; return !!(W.go || W.stick || k.w || k.s || k.a || k.d || k.left || k.right || k.r || k.f || you.path || you.air || you.pace > 0.01 || car.v || (him.sewn && W.d.him && him.fade < 1)); }
+    function busy() { var k = W.keys; return !!(W.go || W.stick || k.w || k.s || k.a || k.d || k.left || k.right || k.r || k.f || gp.turn || gp.up || you.path || you.air || you.pace > 0.01 || car.v || (him.sewn && W.d.him && him.fade < 1)); }
     var NEAR = 48;
     function travel(to, secs, done) {
       var c = W.cam, far = Math.hypot(to.x - c.x, to.z - c.z);
@@ -5200,17 +5925,20 @@
       travel({ x: px, y: py, z: pz, yaw: Math.atan2(x - px, -(z - pz)), pitch: clamp(Math.atan2(y - py, Math.hypot(x - px, z - pz)), -1.2, 0.9) });
     }
     function room() {
-      var q = W.stage.parentNode.querySelector(".vz-panel:not(.hidden)"), top = W.phone ? 122 : 84, low = q && q.offsetWidth > W.w * 0.6 ? q.offsetTop : W.hh;
+      var on = W.stage.parentNode, q = on.querySelector(".vz-panel:not(.hidden)"), top = W.phone ? 122 : 84, low = q && q.offsetWidth > W.w * 0.6 ? q.offsetTop : W.hh;
+      [".vz-menu", ".vz-reads"].forEach(function (k) { var e = on.querySelector(k); if (e) top = Math.max(top, e.getBoundingClientRect().bottom - on.getBoundingClientRect().top + 6); });
       return low - top > 90 ? [top, low - 8] : [top, W.hh - 8];
     }
     function level(y, far) { var q = room(); return clamp(Math.atan2(y - W.cam.y, far) - Math.atan((1 - (q[0] + q[1]) / W.hh) * W.lens[1]), -1.35, 1.1); }
     function face(b) {
-      var c = W.cam, q = room(), tall = b.y1 - Math.max(b.y0, 0), part = (q[1] - q[0]) / W.hh * 0.86, need = Math.max(((b.wide || b.a) + 0.9) / W.lens[0] + b.c, (tall + 1.5) / (2 * W.lens[1] * part)), from = b.wide && W.beam[0] ? W.beam[0].yaw + 0.7 : Math.atan2(c.x - b.x, c.z - b.z), best = null;
-      need = W.fly ? clamp(need * 1.12, 19, b.wide ? 110 : 74) : clamp(need, 10, b.wide ? 56 : W.phone ? 26 : 21);
-      (W.fly ? [1, 1.15] : [1, 0.86, 0.72, 0.6]).forEach(function (k, j) {
+      var c = W.cam, q = room(), tall = b.y1 - Math.max(b.y0, 0), part = (q[1] - q[0]) / W.hh * 0.86, need = Math.max(((b.wide || b.a) + 0.9) / W.lens[0] + b.c, (tall + 1.5) / (2 * W.lens[1] * part)), from = b.wide && W.beam[0] ? W.beam[0].yaw + 0.7 : Math.atan2(c.x - b.x, c.z - b.z), best = null, up_ = 0.33;
+      if (b.wide && !W.fly) need = Math.max(need, (tall + 1) / Math.tan(up_ - 0.11 + Math.atan((1 - 2 * q[0] / W.hh) * W.lens[1])) - 4);
+      need = W.fly ? clamp(need * 1.12, 19, b.wide ? 110 : 74) : clamp(need, 10, b.wide ? 104 : W.phone ? 26 : 21);
+      (W.fly ? [1, 1.15] : b.wide ? [1, 1.08] : [1, 0.86, 0.72, 0.6]).forEach(function (k, j) {
         for (var i = 0; i < 24; i++) {
           var a = i * Math.PI / 12, far = Math.max(need * k, b.a + 3.5), x = b.x + Math.sin(a) * far, z = b.z + Math.cos(a) * far, y = W.fly ? Math.max(Math.max(b.y0, 0) + tall * 0.5 + far * 0.40, groundAt(x, z) + 4) : groundAt(x, z) + EYE;
           var turn = Math.abs(Math.atan2(Math.sin(a - from), Math.cos(a - from))), south = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))), bad = W.fly ? 0 : open(x, z, 0.9) ? 0 : 50;
+          if (b.wide && !W.fly && freely([x, y - 0.05, z], atBack(-a, up_, 0).way.map(function (v) { return v * 1.35; })) < 0.98) bad += 3;
           [0.08, 0.7].forEach(function (up) { [-0.6, 0.6].forEach(function (s) {
             var to = [b.x + Math.cos(a) * b.a * s, Math.max(b.y0, 0) + tall * up, b.z - Math.sin(a) * b.c * s], d = vsub(to, [x, y, z]), l = Math.hypot(d[0], d[1], d[2]), e = vnorm(d);
             if (W.towers.concat(W.solid).some(function (o) { return o !== b && hitBuilt([x, y, z], e, o) < l; }) || meetsLand([x, y, z], e, l - 1) < Infinity) bad += 2;
@@ -5222,6 +5950,7 @@
       var was = c.y;
       c.y = best.y;
       var pitch = level(Math.max(b.y0, 0) + tall * (b.wide && !W.fly ? 0.74 : 0.5), best.far);
+      if (b.wide && !W.fly && !W.eyes) pitch = Math.min(pitch, up_);
       c.y = was;
       travel({ x: best.x, y: best.y, z: best.z, yaw: Math.atan2(b.x - best.x, -(b.z - best.z)), pitch: pitch });
     }
@@ -5246,8 +5975,8 @@
       if (fly === W.fly) return;
       W.fly = fly; you.path = null; car.on = false; car.v = 0;
       var c = W.cam, b = basis();
-      if (fly) travel({ x: c.x - b.f[0] * 24, y: 34, z: c.z - b.f[2] * 24, yaw: c.yaw, pitch: -0.5 }, 1.4);
-      else {
+      if (fly) { travel({ x: c.x - b.f[0] * 12, y: 34, z: c.z - b.f[2] * 12, yaw: c.yaw, pitch: -0.4 }, 1.4); takeoff(); }
+      else if (!descend()) {
         var t = b.f[1] < -0.05 ? Math.min(c.y / -b.f[1], 160) : 40, x = clamp(c.x + b.f[0] * t * 0.8, -300, 300), z = clamp(c.z + b.f[2] * t * 0.8, -300, 300);
         var at = clear(x, z, 1.2); x = at.x; z = at.z;
         travel({ x: x, y: groundAt(x, z) + EYE, z: z, yaw: c.yaw, pitch: 0.02 }, 1.6);
@@ -5324,6 +6053,7 @@
       if (!car.on && car.open > 0.5) { var bq = hitCyl(o, d, { x: car.x, z: car.z, r: W.fly ? 2.4 : 1.7, y0: car.y, y1: car.y + 2 }); if (bq < reach && (!best || bq < best.s)) best = { s: bq, t: { kind: "car", x: car.x, z: car.z, r: 1.6, y0: car.y, y1: car.y + 2 } }; }
       best = beastAt(o, d, best ? best.s : reach) || best;
       best = folkAt(o, d, best ? best.s : reach) || best;
+      best = foodAt(o, d, best ? best.s : reach) || best;
       var land_ = meetsLand(o, d, Math.min(reach, s + 3, best ? best.s : 1e9));
       var on_ = land_ < Infinity && [o[0] + d[0] * land_, o[2] + d[2] * land_], isle_ = on_ && isleAt(on_[0], on_[1]) !== null && W.things.filter(function (t) { return t.kind === "island" && Math.hypot(on_[0] - t.x, on_[1] - t.z) < t.r; })[0];
       if (isle_) { var by_ = press && beneath(px, py); return by_ && by_.s < land_ ? by_ : { s: land_, t: isle_ }; }
@@ -5484,11 +6214,11 @@
       W.tagged = now; W.pins = [];
       if (!moves() || now - (W.taken ? W.taken.at : -1e9) > 400) {
         var o = W.stage.getBoundingClientRect();
-        W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .vz-who:not(.hidden), .vz-life:not(.hidden), .vz-wildbox, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
+        W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-pad, .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .vz-who:not(.hidden), .vz-life:not(.hidden), .vz-wildbox, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
         W.taken.at = now;
       }
-      var used = W.taken.slice(), mid = W.solid.length && project(LAMP.x, (LAMP.deck + LAMP.top) / 2, LAMP.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (LAMP.top - LAMP.deck) / 2;
-      if (mid && up_ > 5 && up_ < W.hh * 0.6) used.push([mid[0] - big * LAMP.wide, mid[1] - up_, mid[0] + big * LAMP.wide, mid[1] + up_]);
+      var used = W.taken.slice(), L_ = W.lamp, mid = W.solid.length && project(L_.x, (L_.deck + L_.top) / 2, L_.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (L_.top - L_.deck) / 2;
+      if (mid && up_ > 5 && up_ < W.hh * 0.6) used.push([mid[0] - big * L_.wide, mid[1] - up_, mid[0] + big * L_.wide, mid[1] + up_]);
       var list = [], most = W.phone ? 16 : 34, calm = moves() && !W.go, kept = W.tagKept, next = W.tagKept = {};
       (W.rise < 0.7 ? [] : wanted()).map(function (q) {
         var key = (q.walks ? "" : Math.round(q.x) + " " + Math.round(q.z) + " ") + q.text;
@@ -5536,6 +6266,7 @@
     function frame(now) {
       cancelAnimationFrame(W.raf); W.raf = 0;
       if (!W.gl || W.lost || document.hidden || !W.canvas.isConnected || kit.away()) return;
+      if (gp.on) gpRead();
       var moving = moves(), go = busy();
       if (moving || go) W.raf = requestAnimationFrame(frame);
       else if (!W.dirty) return;
@@ -5571,6 +6302,10 @@
       });
       window.addEventListener("keydown", function (e) { if (here() && e.code === "KeyE" && him.near && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && W.ontalk) { e.preventDefault(); W.ontalk(); } });
       window.addEventListener("keydown", function (e) {
+        if (!here() || typing(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !/^Key[EP]$/.test(e.code)) return;
+        if (e.code === "KeyP") { e.preventDefault(); halt(!W.paused); } else if (!him.near && !W.fly && eatHere()) e.preventDefault();
+      });
+      window.addEventListener("keydown", function (e) {
         if (!here() || W.fly || e.repeat || typing(e) || e.ctrlKey || e.metaKey || e.altKey || !/^Key[QV]$/.test(e.code)) return;
         e.preventDefault();
         if (e.code === "KeyQ") board(!car.on); else eyes(!W.eyes);
@@ -5579,8 +6314,13 @@
       window.addEventListener("keydown", function (e) { if (!spaced(e)) return; e.preventDefault(); kit.hideTip(); if (!e.repeat) jump(); });
       window.addEventListener("keyup", function (e) { if (spaced(e)) e.preventDefault(); });
       window.addEventListener("keyup", function (e) { if (KEYS[e.code]) { W.keys[KEYS[e.code]] = false; W.dirty = true; } });
-      window.addEventListener("blur", function () { W.keys = {}; W.stick = null; });
+      window.addEventListener("blur", function () { W.keys = {}; W.stick = null; gpDrop(); });
+      ["gamepadconnected", "gamepaddisconnected"].forEach(function (k) { window.addEventListener(k, function () { if (here()) gpRead(); }); });
+      ["keydown", "pointerdown"].forEach(function (k) { window.addEventListener(k, function () { gpUse(false); }, true); });
+      document.addEventListener("visibilitychange", gpTend);
       document.addEventListener("visibilitychange", function () { if (!document.hidden && here()) { cancelAnimationFrame(W.raf); W.raf = 0; wake(); } });
+      ["keydown", "mousedown", "pointerdown", "pointerup", "touchend"].forEach(function (k) { window.addEventListener(k, function (e) { if (k === "keydown" && /^Esc/.test(e.key)) return; ears.pressed = true; if (wantsSound() && !audible()) heed(); }, true); });
+      document.addEventListener("visibilitychange", heed);
       function at(e) { var r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
       c.addEventListener("pointerdown", function (e) {
         W.two[e.pointerId] = at(e);
@@ -5622,6 +6362,141 @@
       c.addEventListener("dblclick", function (e) { var q = pickAt.apply(null, at(e).concat(true)); if (q) go(q); });
       c.addEventListener("wheel", function (e) { e.preventDefault(); zoom(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -160, 160) / 260); }, { passive: false });
     }
+    var gp = { on: false, odd: false, who: -1, was: null, holds: false, rests: false, turn: null, up: 0, fast: false, used: false, among: false, upside: false, timer: 0, at: -1e9, line: null, until: 0, hide: 0, aims: false };
+    W.gp = gp; W.look1 = gpRead;
+    function gpFind() {
+      var all = [], known;
+      try { all = typeof navigator !== "undefined" && navigator.getGamepads ? [].filter.call(navigator.getGamepads(), function (p) { return p && p.connected !== false; }) : []; } catch (e) { return null; }
+      known = all.filter(function (p) { return p.mapping === "standard"; });
+      return known.filter(function (p) { return [].some.call(p.buttons, gpDown); })[0] || known.filter(function (p) { return p.index === gp.who; })[0] || known[0] || all[0] || null;
+    }
+    function gpDown(b) { return typeof b === "object" ? !!b.pressed || b.value > 0.5 : b > 0.5; }
+    function gpPull(b) { var v = b ? typeof b === "object" ? b.value : b : 0; return clamp((v - THUMBS.pull) / (1 - THUMBS.pull), 0, 1); }
+    function gpBox() { var q = W.stage && W.stage.parentNode; return q && q.querySelector ? q : null; }
+    function gpScene() { var q = gpBox(); q = q && q.querySelector(".po-scene"); return q && q.byPad ? q : null; }
+    function gpHere() { return !!(W.stage && W.stage.isConnected) && !document.hidden && (!document.hasFocus || document.hasFocus()) && (!kit.away() || !!gpScene()); }
+    function gpTypes() { var a = document.activeElement; return a && (a.isContentEditable || a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit)$/.test(a.type))) ? a : null; }
+    function gpRead() {
+      var p = gpFind(), was = gp.was, field, down, L, R, up, i, chat;
+      gp.at = performance.now();
+      if (!p) { if (gp.on) gpFound(null); return; }
+      if (!gp.on || gp.odd !== (p.mapping !== "standard")) gpFound(p); else if (gp.who !== p.index) gp.was = was = gp.was && gp.was.map(function () { return false; });
+      gp.who = p.index;
+      if (gp.odd) return;
+      field = gpTypes(); chat = field && !field.value && field.closest && field.closest(".tr-box");
+      if (!gpHere() || (field && !chat)) { gpDrop(); return; }
+      down = gp.was = [].map.call(p.buttons, gpDown);
+      if (chat) { gpDrop(); gp.was = down; if (was && down[1] && !was[1]) { gpUse(true); gpShut(chat); } return; }
+      i = gpScene();
+      L = i ? null : thumbed(p.axes[0], p.axes[1]); R = i ? null : thumbed(p.axes[2], p.axes[3]); up = i || !W.fly ? 0 : gpPull(p.buttons[7]) - gpPull(p.buttons[6]);
+      if (up && !gp.up) W.go = null;
+      gp.turn = R; gp.up = up;
+      if (!L) { gp.rests = gp.fast = false; if (gp.holds) { gp.holds = false; W.stick = null; W.dirty = true; } }
+      else if (gp.holds && !W.stick) { gp.holds = gp.fast = false; gp.rests = true; }
+      else if (!gp.rests) { if (!gp.holds) { you.path = null; W.go = null; gpBack(); } gp.holds = true; W.stick = L; }
+      if (gp.holds || R || up) { gpUse(true); W.touched = gp.at; W.dirty = true; kit.hideTip(); }
+      if (was) down.forEach(function (d, k) { if (d && !was[k]) { gpUse(true); gpPress(k); } });
+      gpAim();
+    }
+    function gpLook() {
+      if (performance.now() - gp.at < THUMBS.every - 15) return;
+      gpRead();
+      if (gp.holds || gp.turn || gp.up) kick();
+    }
+    function gpTend() {
+      var on = gp.on && !gp.odd && !document.hidden && !!(W.stage && W.stage.isConnected);
+      if (on && !gp.timer) gp.timer = setInterval(function () { if (W.stage && W.stage.isConnected) gpLook(); else gpTend(); }, THUMBS.every);
+      if (!on && gp.timer) { clearInterval(gp.timer); gp.timer = 0; }
+      if (!on) gpDrop();
+    }
+    function gpDrop() {
+      var held = gp.holds || gp.turn || gp.up;
+      if (gp.holds) W.stick = null;
+      gp.was = gp.turn = null; gp.up = 0; gp.holds = gp.rests = gp.fast = false;
+      if (held) { W.dirty = true; kick(); }
+    }
+    function gpFound(p) {
+      gpDrop();
+      gp.on = !!p; gp.odd = !!p && p.mapping !== "standard"; gp.until = gp.at + THUMBS.shows;
+      if (!p) gpUse(false);
+      gpSay(); gpTend();
+    }
+    function gpUse(on) {
+      var root = document.documentElement, a = document.activeElement;
+      if (gp.used === on) return;
+      gp.used = on; gp.among = false;
+      if (root && root.classList) root.classList.toggle("by-pad", on);
+      if (on && gpKnobs(null).indexOf(a) >= 0) gpStage();
+      gpAim();
+    }
+    function gpAim() {
+      var box = gpBox(), on = gp.used && W.fly && !W.go && !gpLayer();
+      if (on !== gp.aims && box && box.classList) { gp.aims = on; box.classList.toggle("vz-aims", on); }
+    }
+    function gpSay() {
+      var box = gpBox(), left = gp.until - performance.now();
+      clearTimeout(gp.hide);
+      if (gp.line) { gp.line.remove(); gp.line = null; }
+      if (!gp.on || left <= 0 || !box || !box.appendChild) return;
+      gp.line = box.appendChild(h("p", { class: "vz-pad", role: "status" }, gp.odd ? "The browser doesn't know this controller's layout, so it does nothing here. The keys and the mouse work as before." : [h("b", null, "Controller: "), BUTTONS.filter(function (q) { return q[1]; }).map(function (q) { return h("span", null, h("kbd", null, q[0]), " " + q[1]); })]));
+      gp.hide = setTimeout(function () { gp.until = 0; gpSay(); }, left);
+    }
+    function gpShown(e) { return e.checkVisibility ? e.checkVisibility() : e.offsetWidth > 0; }
+    function gpLayer() {
+      var box = gpBox(), all = [], a = document.activeElement, chat = document.querySelector && document.querySelector(".tr-box:not(.hidden)");
+      if (gpScene()) return gpScene();
+      if (box) [".vz-who:not(.hidden)", ".vz-panel:not(.hidden)", ".vz-pitch"].forEach(function (s) { var q = box.querySelector(s); if (q) all.push(q); });
+      if (chat) all.push(chat);
+      all = all.filter(gpShown);
+      return all.filter(function (q) { return q.contains(a); })[0] || all[0] || null;
+    }
+    function gpKnobs(el) {
+      var box = el || gpBox();
+      return !box || !box.querySelectorAll ? [] : [].filter.call(box.querySelectorAll(el ? "button, a[href], summary, input[type=checkbox]" : ".vz-menu button:not(.chip-btn), .vz-reads button, .vz-point button, .po-shop button, .vz-foot button, .vz-wildbox button, .vz-fed button"), function (e) { return !e.disabled && gpShown(e); });
+    }
+    function gpStage() { var box = gpBox(); gp.among = false; if (box && box.focus) box.focus({ preventScroll: true }); }
+    function gpBack() { if (gp.among) gpStage(); }
+    function gpSeen(e, el) { var a = e.getBoundingClientRect(), b = el.getBoundingClientRect(); return a.bottom > Math.max(b.top, 0) + 4 && a.top < Math.min(b.bottom, window.innerHeight) - 4; }
+    function gpHold(e, stay) { if (!e) return; e.focus({ preventScroll: true }); if (!stay && e.scrollIntoView) e.scrollIntoView({ block: "nearest" }); }
+    function gpFirst(el) { var all = gpKnobs(el); return all.filter(function (e) { return !/^Close/.test(e.getAttribute("aria-label") || ""); })[0] || all[0]; }
+    function gpStep(el, by) {
+      var all = gpKnobs(el), at = all.indexOf(document.activeElement), to = all[at + by], b;
+      if (!el) { gpHold(at < 0 ? all[by > 0 ? 0 : all.length - 1] : all[(at + by + all.length) % all.length]); gp.among = all.length > 0; return; }
+      if (at < 0) to = gpFirst(el);
+      b = el.getBoundingClientRect();
+      if (at >= 0 && !gpSeen(all[at], el) && (all[at].getBoundingClientRect().top - b.top) * by > 0) to = all[at];
+      if (to && (Math.abs(to.getBoundingClientRect().top - (by > 0 ? b.bottom : b.top)) < b.height * 0.6 || gpSeen(to, el))) gpHold(to); else el.scrollTop += by * b.height * 0.6;
+    }
+    function gpTap(el) {
+      var a = document.activeElement;
+      if (gpKnobs(el).indexOf(a) < 0) gpHold(gpFirst(el)); else if (!gpSeen(a, el)) gpHold(a); else { a.click(); gpEnter(); }
+    }
+    function gpEnter() { var el = gpLayer(); if (el && !el.byPad && !el.contains(document.activeElement)) gpHold(gpFirst(el), true); }
+    function gpShut(el) { var x = gpKnobs(el), q = x.filter(function (e) { return /^Close/.test(e.getAttribute("aria-label") || ""); })[0] || x[0]; if (q) q.click(); if (!gpLayer()) gpStage(); }
+    function gpOpen() {
+      var c = W.cam, t = W.fly ? null : stoodBefore(W.things, c.x, c.z, c.yaw, W.close && W.close.t);
+      if (him.near && !W.fly && W.onnear) W.onnear(); else if (!W.fly && !sated(W.hunger) && eatHere()) {  } else if (t && t.kind !== "island" && W.onpick) W.onpick({ t: t, at: null }); else press([W.w / 2, W.hh / 2]);
+      gpEnter();
+    }
+    function gpPress(k) {
+      var el = gpLayer(), ok = typeof navigator === "undefined" || !navigator.userActivation || navigator.userActivation.hasBeenActive;
+      if (ok) { ears.pressed = true; if (wantsSound() && !audible()) heed(); }
+      if (el && el.byPad) { if (k < 2) el.byPad(k === 1); return; }
+      if (k === 0) { if (el) gpTap(el); else if (gp.among && gpKnobs(null).indexOf(document.activeElement) >= 0) document.activeElement.click(); else jump(); }
+      else if (k === 1) { if (el) gpShut(el); else gpBack(); }
+      else if (k > 11 && k < 16) gpStep(el, k % 2 ? 1 : -1);
+      else if (k === 2) gpOpen();
+      else if (k === 3) { if (!W.fly) board(!car.on); }
+      else if (k === 4 || k === 5) mode(!W.fly);
+      else if (k === 8) { if (!W.fly) eyes(!W.eyes); }
+      else if (k === 9) { if (W.onbelt) W.onbelt(); }
+      else if (k === 10) gp.fast = gp.holds && !gp.fast;
+    }
+    function controller(kept) {
+      var b = h("button", { type: "button", class: "vz-upside", "aria-pressed": gp.upside ? "true" : "false", on: { click: function () { gp.upside = !gp.upside; b.setAttribute("aria-pressed", gp.upside ? "true" : "false"); kept(gp.upside); } } }, "Invert looking up and down");
+      gp.until = 0; gpSay();
+      return h("section", { class: "vz-pads" }, h("h3", null, "With a controller"), h("p", { class: "small" }, "Plug in an Xbox controller, or pair it by Bluetooth, and press a button: the browser sees it only then."), h("dl", null, BUTTONS.map(function (q) { return [h("dt", null, h("kbd", null, q[0])), h("dd", null, q[2])]; })), b);
+    }
     function eyes(on) { W.eyes = on; feet(); if (W.oneyes) W.oneyes(on); wake(); }
     function zoom(k) {
       var c = W.cam, b = basis();
@@ -5643,6 +6518,7 @@
       var q = pickAt(p[0], p[1], true);
       kit.hideTip();
       if (q && bare() && !q.spot && isNum(q.t.x) && !within(q.t)) { walkTo(q); return; }
+      if (q && q.t.kind === "food" && forage(q.t.plant)) return;
       if (W.onpick) W.onpick(q);
     }
     function go(q) {
@@ -5662,7 +6538,7 @@
         if (W.fly) stare([x + 4 + far * 0.62, 3 + far * 0.44, z + 5 + far * 0.72], [x + 4, 4.6, z + 4]); else stare([x + 15.4, 1.0 + EYE, z + 4.9], [x + 4, 3.6, z + 6.8]);
       } else if (t.kind === "studio") {
         var sx = LANDS.studio[0], sz = LANDS.studio[1] + STUDIO.front, back = clamp(8.6 / W.lens[0], 14, 34);
-        if (W.fly) stare([sx, 12 + back * 0.12, sz + back * 1.25], [sx, 8.6, sz]); else stare([sx, groundAt(sx, sz + back) + EYE, sz + back], [sx, 7.6, sz]);
+        if (W.fly) stare([sx, 12 + back * 0.12, sz + Math.max(back * 1.25, 24.5)], [sx, 4.7, sz]); else stare([sx, groundAt(sx, sz + back) + EYE, sz + back], [sx, 7.6, sz]);
       } else if (t.kind === "dam" || t.kind === "crack" || t.kind === "patch") {
         var one = t.kind !== "dam", a_ = one ? (t.on[0] + t.on[1]) / 2 : 0, y_ = one ? (t.y0 + t.y1) / 2 : 6, off_ = one ? clamp(5.5 / W.lens[0], 9, 20) : clamp(35 / W.lens[0] + DAM.bow, 40, W.fly ? 56 : 48), p_ = onDam(a_, 6, off_), to_ = onDam(a_, y_, 0);
         stare([p_[0], W.fly ? (one ? y_ + 1 : 15 + off_ * 0.16) : groundAt(p_[0], p_[2]) + EYE, p_[2]], to_);
@@ -5686,7 +6562,7 @@
       mount: function (stage, d, o) {
         W.ruler = null;
         if (W.stage !== stage) { W.keys = {}; W.stick = W.drag = null; W.two = {}; }
-        W.stage = stage; W.say = o.say; W.onpick = o.pick; W.onmode = o.mode; W.onfail = o.fail; W.ontalk = o.talk; W.onwatch = o.watch; W.onfoot = o.foot; W.oneyes = o.eyes; W.onplace = o.place; W.read = null; you.told = ""; W.bubble = o.bubble; W.words = o.words; W.tagBox = o.tags; W.labels = []; W.pins = []; W.tagKept = {}; W.named = false; W.seenFrom = null; W.tagged = 0;
+        W.stage = stage; W.say = o.say; W.onpick = o.pick; W.onmode = o.mode; W.onfail = o.fail; W.ontalk = o.talk; W.onwatch = o.watch; W.onfoot = o.foot; W.oneyes = o.eyes; W.onplace = o.place; W.onnear = o.near || o.talk; W.onbelt = o.belt; W.read = null; you.told = ""; W.bubble = o.bubble; W.words = o.words; W.tagBox = o.tags; W.labels = []; W.pins = []; W.tagKept = {}; W.named = false; W.seenFrom = null; W.tagged = 0;
         o.tags.replaceChildren();
         W.phone = Math.min(window.innerWidth, window.innerHeight) < 600;
         var first = !W.canvas;
@@ -5697,6 +6573,10 @@
         stage.insertBefore(W.canvas, stage.firstChild);
         resize();
         if (first) { overview(true); meet(); }
+        if (!meal.timer) { meal.timer = setInterval(stomach, 1000); if (meal.timer.unref) meal.timer.unref(); }
+        if (typeof navigator !== "undefined" && navigator.userActivation && navigator.userActivation.hasBeenActive) ears.pressed = true;
+        heed();
+        gp.aims = false; if (stage.parentNode && stage.parentNode.classList) stage.parentNode.classList.remove("vz-aims"); gpTend(); gpRead(); gpSay();
         wake();
         return true;
       },
@@ -5709,13 +6589,20 @@
       find: function (kind, key) { return W.things.filter(function (t) { return t.kind === kind && (kind === "name" ? t.t === key : kind === "island" ? t.d.key === key : kind === "point" ? t.p.id === key : kind === "side" ? t.who === key : kind === "ship" && key ? t.s.key === key : kind === "farm" && key ? !!t.d && t.d.key === key : true); })[0]; },
       stick: function (v) { W.stick = v; if (v) { you.path = null; W.go = null; } wake(); },
       dress: dress, wardrobe: wardrobe, likeness: likeness,
+      controller: controller, upside: function (on) { gp.upside = !!on; },
       ride: board, beside: beside_, eyes: eyes, jump: jump,
       bare: function (on) { W.bare = on; W.close = null; W.taken = null; kit.hideTip(); [].forEach.call(W.tagBox ? W.tagBox.querySelectorAll(".vz-l-near") : [], function (e) { e.remove(); }); wake(); }, moves: moves,
       events: function (on) { W.quiet = !on; wake(); },
+      music: function (on) { on = !!on; if (on !== ears.music) { ears.music = on; if (!on) fade(); } heed(); },
+      sounds: function (on) { on = !!on; if (on !== ears.sounds) { ears.sounds = on; if (!on) quiet(); } heed(); },
+      heard: function () { return { music: ears.music, sounds: ears.sounds, card: ears.c ? ears.c.state : "none" }; },
       wild: function (on) { on = !!on; if (on !== W.wild) { W.wild = on; W.beasts = null; you.shove = null; W.stood = false; } W.lifeSaid = null; tell(); wake(); },
       purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); },
       crops: function (list, pays) { W.crops = list; W.pays = pays || ""; corn_(); wake(); }, plot: plotBy, inPit: inPit,
-      mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
+      mended: function (how) { mend(W.health, how); tell(); wake(); if (how === "pack") chime(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
+      survival: function (on) { on = !!on; if (on !== W.survival) { W.survival = on; if (!on) { relieve(W.health); tell(); } W.foodSign = null; } W.fedSaid = null; digest(0); wake(); },
+      pause: halt, fed: function (q) { if (q && isNum(q.fed)) { W.hunger.fed = clamp(q.fed, 0, HUNGER.bites); W.hunger.sand = 0; } W.fedSaid = null; digest(0); },
+      bite: function () { bite(W.hunger, W.health); crunch(); tell(); W.fedSaid = null; digest(0); wake(); }, eat: eatHere,
       carry: function (n) { n = clamp(n | 0, 0, 4); if (n === (W.swag || 0)) return; if (!W.swag) swag.at = null; W.swag = n; wake(); },
       group: function (id) { if (W.group === id) return; W.group = id; if (W.gl && !W.lost && W.d) build(); wake(); },
       call: function (on, cover) { him.called = on; him.came = false; him.cover = cover || 0; if (on) him.wait = 16; wake(); },
@@ -5756,10 +6643,13 @@
     }
   };
   window.SystemViz.aviary = aviary;
+  window.SystemViz.sound = { TEMPO: TEMPO, TUNE: TUNE, CHORDS: CHORDS, TOLL: TOLL, score: score, noteHz: noteHz, TREAD: TREAD, ATTACKS: ATTACKS, munch: munch };
   window.SystemViz.packet = packet;
+  window.SystemViz.flight = { glider: glider, WING: WING };
   window.SystemViz.labels = { stoodBefore: stoodBefore, gapTo: gapTo, NAMED: NAMED, LEFT: LEFT };
   window.SystemViz.air = { AIRS: AIRS, airOf: airOf, TURNS: TURNS, BOLT: BOLT, bolt: bolt, HAPPENS: HAPPENS, SLOT: SLOT, lot: lot, canBe: canBe };
   window.SystemViz.land = { relief: relief, landform: landform, rimOf: rimOf, TERRACE: TERRACE, BLUFF: BLUFF, CRAGS: CRAGS, SKIRT: SKIRT, RANGE: RANGE, BAY: BAY, EYES: EYES, KEEP: KEEP, LANDS: LANDS };
-  window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
+  window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, HOUSE: HOUSE, lighthouse: lighthouse, tycoon: tycoon, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
+  Object.assign(window.SystemViz.built, { HUNGER: HUNGER, hunger: hunger, appetite: appetite, starve: starve, relieve: relieve, bite: bite, sated: sated, PLANTS: PLANTS, herb: herb });
   Object.assign(window.SystemViz.built, { LIFE: LIFE, BEASTS: BEASTS, vital: vital, purse: purse, mend: mend, smite: smite, rouse: rouse, trickle: trickle, menagerie: menagerie, beastPose: beastPose, PITCH: PITCH, HAWKS: HAWKS, peddlers: peddlers, peddlerPose: peddlerPose });
 })();

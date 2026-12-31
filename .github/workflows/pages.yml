@@ -33,6 +33,8 @@ jobs:
           python3 prices.py _site/prices.json --old "$OLD" --most 1
       - name: The site
         run: cp OFL.txt clouds.webp data.json demo.css demo.js icon.svg index.html market.js spectral-400.woff2 spectral-400i.woff2 spectral-600.woff2 still-day.jpg still-night.jpg trader.bin water.webp world.js _site/
+      - name: The Singularity tracker, a folder of its own
+        run: cp -r tracker _site/tracker
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

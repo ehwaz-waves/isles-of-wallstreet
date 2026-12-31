@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" class="public">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="How fast AI is getting better at long tasks, against the bills of the companies that build it, and the shocks that could stop it. Every figure with its source. Research, not advice.">
+<title>Singularity Tracker</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/singularity" data-route="singularity"><span class="brand-dot" id="brand-dot"></span><span class="brand-name">Singularity Tracker</span></a>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#/singularity" data-route="singularity">Singularity</a>
+    <a href="#/world" data-route="world">World data</a>
+    <a href="#/crash" data-route="crash">Crash Protection</a>
+    <div class="tab-more hidden" id="tab-more"><button id="more-btn" type="button" aria-expanded="false" tabindex="-1">More</button><div id="more-menu" class="hidden"></div></div>
+  </nav>
+  <div class="topbar-right">
+    <select id="jump" class="hidden" aria-hidden="true" tabindex="-1"><option value=""></option></select>
+    <button id="seaview" class="icon-btn hidden" type="button" aria-pressed="false" aria-label="Clear the screen to see the sea" title="Clear the screen to see the sea"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.5 6c1.6 0 1.6-1.8 3.25-1.8S6.4 6 8 6s1.6-1.8 3.25-1.8S12.9 6 14.5 6M1.5 11c1.6 0 1.6-1.8 3.25-1.8S6.4 11 8 11s1.6-1.8 3.25-1.8S12.9 11 14.5 11"/></svg></button>
+    <button id="theme" class="icon-btn" type="button" aria-label="Switch between light and dark">◐</button>
+    <button id="stylebtn" class="icon-btn hidden" type="button" aria-pressed="false" aria-label="Edgy style" title="Edgy style"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M14 2L7.6 8.4"/><path d="M7.6 8.4c-1.9-.4-3.6.8-3.7 2.7-.1 1.1-.7 1.8-1.9 2 1.6 1.2 4.6 1.4 6-.2.9-1 .7-2.6-.4-4.5z"/></svg></button>
+    <a id="settings-btn" class="hidden" href="#/singularity" data-route="settings" aria-hidden="true" tabindex="-1"></a>
+  </div>
+  <span id="fresh" class="fresh" aria-live="polite"></span>
+</header>
+<div id="getout" class="banner getout hidden" role="alert"></div>
+<div id="banner" class="banner hidden" role="status"></div>
+<main id="main"><p class="loading">Loading…</p></main>
+<footer class="public-foot"><p class="note"><a href="../">The Isles of Wallstreet, the game</a> · Figures of Dec 31, 2026. Research, not advice. Sources are linked on each card. Indeed Hiring Lab data: CC BY 4.0.</p></footer>
+<div id="tip" class="tip hidden" role="tooltip"></div>
+<script src="page.js"></script>
+</body>
+</html>
