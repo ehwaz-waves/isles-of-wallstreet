@@ -1,4 +1,4 @@
-# The Isles of Wallstreet on GitHub Pages, with the share prices of the last finished sessions (prices.py, from Databento). It runs on every push, three times each weekday
+# The Isles of Wall Street on GitHub Pages, with the share prices of the last finished sessions (prices.py, from Databento). It runs on every push, three times each weekday
 # night and morning, and by hand. A run whose prices are already the newest buys nothing: prices.py keeps the file the site has. The key is the repository's secret, never printed.
 name: Pages
 on:
