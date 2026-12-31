@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The share prices of the Isles of Wallstreet: the last finished sessions in steps of five minutes and some six months of closes, for every company in data.json and SPY, in one
+"""The share prices of the Isles of Wall Street: the last finished sessions in steps of five minutes and some six months of closes, for every company in data.json and SPY, in one
 file, prices.json, beside the page. From Databento's US Equities Mini (EQUS.MINI), whose licence lets its prices be shown to anyone without a fee, with the credit "Data Provided by
 Databento". Its history comes the day after, so the page replays the last finished session at the same time of day, and says which day it is.
 
