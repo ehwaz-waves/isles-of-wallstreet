@@ -141,6 +141,24 @@
       });
       return out.sort(function (a, b) { return b.fall - a.fall || (a.t < b.t ? -1 : 1); }).slice(0, n);
     }
+    function since(key, day) {
+      if (!isReal(key) || !F.close.SPY || day < F.days[0]) return null;
+      var i = F.days.length - 1, j, c = F.close[key], s = F.close.SPY;
+      while (i >= 0 && (F.days[i] > day || !c[i] || !s[i])) i--;
+      for (j = F.days.length - 1; j > i && (!c[j] || !s[j]); j--) {  }
+      return i < 0 ? null : { from: F.days[i], then: c[i] / 100, last: F.days[j], now: c[j] / 100, ret: c[j] / c[i] - 1, spy: s[j] / s[i] - 1 };
+    }
+    function corn(ms, r) {
+      var s = stepAt(ms), i = fi(s.day), c = F && F.close[r.fund], move;
+      if (c) {
+        i = i < 0 ? F.days.length - 1 : s.k >= steps(s.day) ? i : i - 1;
+        if (i > 0 && c[i] && c[i - 1] && nextDay(F.days[i - 1]) === F.days[i] && (utc(prevDay(s.day)) - utc(F.days[i])) / DAY <= r.stale) {
+          move = c[i] / c[i - 1] - 1;
+          if (Math.abs(move) <= r.odd) return { pays: cents(r.pays * (1 + move)), move: move, day: F.days[i] };
+        }
+      }
+      return { pays: r.pays, move: null, day: null };
+    }
     function sea(ms) {
       var q = F && F.close.SPY ? rQuote("SPY", ms) : null, i, v, before, move;
       if (!q) return null;
@@ -227,18 +245,19 @@
       return out;
     }
     M = { spec: spec, by: by, names: names, listed: listed, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: last, next: next, quote: quote, level: level, tall: tall, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll, days: function () { return days.slice(); }, regime: function () { return regime.slice(); },
-      isReal: isReal, known: known, replays: replays, ground: ground, sacks: sacks, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
+      isReal: isReal, known: known, replays: replays, ground: ground, sacks: sacks, corn: corn, since: since, sea: sea, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by } : null,
       splits: function () { return F ? (F.splits || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }) : []; }, newest: function () { return F ? F.days[F.days.length - 1] : null; } };
     return M;
   }
 
   function game(M, store) {
     var R = M.spec.rules, S = null, VERSION = 1;
-    function fresh() { return { v: VERSION, given: R.start, packs: [], broke: 0 }; }
-    function load() { var raw = null; try { raw = store.get(); } catch (e) { raw = null; } try { S = raw ? JSON.parse(raw) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); return S; }
-    function save() { if (!S.packs.length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } return; } try { store.set(JSON.stringify(S)); } catch (e) {  } }
+    var C = R.corn, HOUR = 3600000;
+    function fresh() { return { v: VERSION, given: R.start, packs: [], broke: 0, crops: [], corn: { sold: 0, made: 0, spoiled: 0, lost: 0, net: 0 } }; }
+    function load() { var raw = null; try { raw = store.get(); } catch (e) { raw = null; } try { S = raw ? JSON.parse(raw) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); if (!Array.isArray(S.crops) || !S.corn) { S.crops = []; S.corn = fresh().corn; } return S; }
+    function save() { if (!S.packs.length && !S.crops.length && !S.corn.sold && !S.corn.spoiled && !bags().length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } return; } try { store.set(JSON.stringify(S)); } catch (e) {  } }
     function live() { return S.packs.filter(function (p) { return !p.how; }); }
-    function bank() { var b = S.given; S.packs.forEach(function (p) { if (p.over) return; b -= p.paid; if (p.how) b += p.got; }); return Math.round(b * 100) / 100; }
+    function bank() { var b = S.given; S.packs.forEach(function (p) { if (p.over) return; b -= p.paid; if (p.how) b += p.got; }); S.crops.forEach(function (c) { b -= c.paid; }); return Math.round((b + S.corn.net) * 100) / 100; }
     function buyAt(p) { return p + Math.max(R.cent, R.cost * p); }
     function sellAt(p) { return Math.max(p - Math.max(R.cent, R.cost * p), 0); }
     function tierOf(days) { for (var i = 0; i < R.chances.length; i++) if (R.chances[i].days[0] <= days && days <= R.chances[i].days[1]) return R.chances[i].key; return null; }
@@ -274,6 +293,12 @@
       R.chances.forEach(function (q) { if (got[q.key]) whole += q.of; });
       return R.chances.map(function (q) { var n = 0; if (got[q.key]) Object.keys(got[q.key]).forEach(function (s) { n += got[q.key][s].length; }); return { key: q.key, name: q.name, days: q.days, of: q.of, p: got[q.key] ? q.of / whole : 0, n: n }; });
     }
+    function sideOf(key) { return R.sides.filter(function (s) { return s.key === key; })[0] || null; }
+    function cut(got, side) {
+      var out = {}, may = (sideOf(side) || sideOf("surprise")).cps;
+      Object.keys(got).forEach(function (t) { Object.keys(got[t]).forEach(function (cp) { if (may.indexOf(cp) >= 0) (out[t] = out[t] || {})[cp] = got[t][cp]; }); });
+      return out;
+    }
     function draw(seed, got) {
       var here = R.chances.filter(function (q) { return got[q.key]; }), x, kind, sides, rows;
       if (!here.length) return null;
@@ -307,12 +332,15 @@
       var h = hours(ms);
       return h.open ? unpriced(p.name, ms) : h.why;
     }
-    function buy(ms, name, seed) {
+    function none(side) { return "No " + ({ C: "call", P: "put" }[(sideOf(side) || {}).cps] || "contract") + " of a kind it sells is priced over " + R.cheapest + " a share now."; }
+    function buy(ms, name, seed, side) {
       var why = noPack(ms, name);
+      side = side === undefined ? "surprise" : side;
+      if (!sideOf(side)) return { why: "Long, short or a surprise." };
       if (why) return { why: why };
-      var got = shelf(name, ms), c = draw(seed, got);
-      if (!c) return { why: "No contract of a kind it sells is priced over " + R.cheapest + " a share now." };
-      var p = { id: hash(seed + "|" + ms) % 1000000 + 1, name: name, cp: c.cp, strike: c.strike, expiry: c.expiry, tier: c.tier, paid: R.pack, asked: ms, bought: null, sellAsked: null, how: null, ended: null, got: null, soldAt: null };
+      var got = cut(shelf(name, ms), side), c = draw(seed, got);
+      if (!c) return { why: none(side) };
+      var p = { id: hash(seed + "|" + ms) % 1000000 + 1, name: name, cp: c.cp, strike: c.strike, expiry: c.expiry, tier: c.tier, side: side, paid: R.pack, asked: ms, bought: null, sellAsked: null, how: null, ended: null, got: null, soldAt: null };
       if (M.isReal(name)) p.seen = M.newest();
       while (S.packs.some(function (q) { return q.id === p.id; })) p.id++;
       S.packs.push(p); save();
@@ -377,31 +405,74 @@
       out.price = m; out.worth = cents(p.bought.units * 100 * sellAt(m)); out.ret = out.worth / p.paid - 1;
       return out;
     }
+    function stands(c, ms) { var age = (ms - c.at) / HOUR; return age < C.grows ? "growing" : age < C.grows + C.keeps ? "ripe" : "spoiled"; }
+    function inPlot(n) { return S.crops.filter(function (c) { return c.plot === n; })[0] || null; }
+    function noSeed(ms, n) {
+      var c = inPlot(n), have = bank();
+      if (n !== Math.floor(n) || n < 1 || n > C.plots) return "There's no such plot.";
+      if (c && stands(c, ms) !== "spoiled") return "Corn stands there already.";
+      if (have < C.seed) return "A seed costs $" + C.seed + ", and the bank has $" + have.toFixed(2) + ".";
+      return !live().length && have - C.seed < R.pack ? "That would leave less than a pack costs ($" + R.pack + "), and your belt is empty." : null;
+    }
+    function plant(ms, n) {
+      var why = noSeed(ms, n), old = inPlot(n);
+      if (why) return { why: why };
+      if (old) { S.corn.spoiled++; S.corn.net -= old.paid; S.crops.splice(S.crops.indexOf(old), 1); }
+      S.crops.push({ plot: n, at: ms, paid: C.seed }); save();
+      return { plot: n };
+    }
+    function harvest(ms) {
+      var ripe = S.crops.filter(function (c) { return stands(c, ms) === "ripe"; }), q = M.corn(ms, C);
+      if (!ripe.length) return { why: "Nothing of yours is ripe now." };
+      ripe.forEach(function (c) { S.corn.sold++; S.corn.made += q.pays - c.paid; S.corn.net += q.pays - c.paid; });
+      S.crops = S.crops.filter(function (c) { return ripe.indexOf(c) < 0; }); save();
+      return { sold: ripe.length, got: Math.round(ripe.length * q.pays * 100) / 100 };
+    }
+    function farm(ms) {
+      var plots = [], n, c, st;
+      for (n = 1; n <= C.plots; n++) {
+        c = inPlot(n); st = c ? stands(c, ms) : "empty";
+        plots.push({ plot: n, state: st, share: c ? Math.min(1, (ms - c.at) / HOUR / C.grows) : 0, left: c ? Math.max(0, (st === "growing" ? C.grows : C.grows + C.keeps) - (ms - c.at) / HOUR) : 0, ripe_at: c ? c.at + C.grows * HOUR : null, spoils_at: c ? c.at + (C.grows + C.keeps) * HOUR : null, noSeed: noSeed(ms, n) });
+      }
+      var is = function (k) { return plots.filter(function (p) { return p.state === k; }).length; };
+      return { plots: plots, ripe: is("ripe"), counts: C.seed * (is("ripe") + is("growing")), price: M.corn(ms, C), sold: S.corn.sold, made: Math.round(S.corn.made * 100) / 100, spoiled: S.corn.spoiled + is("spoiled"), lost: S.corn.lost, rules: C };
+    }
     function tally() {
       return R.chances.map(function (q) {
         var mine = S.packs.filter(function (p) { return p.tier === q.key; }), ended = mine.filter(function (p) { return p.how && p.how !== "void" && p.how !== "lost"; }), rets = ended.map(function (p) { return p.got / p.paid - 1; });
         return { key: q.key, name: q.name, n: mine.length, ended: ended.length, nothing: ended.filter(function (p) { return p.got < 1; }).length, avg: rets.length ? rets.reduce(function (a, b) { return a + b; }, 0) / rets.length : null, best: rets.length ? Math.max.apply(null, rets) : null };
       });
     }
+    function bySide() {
+      return R.sides.map(function (s) {
+        var mine = S.packs.filter(function (p) { return (p.side || "surprise") === s.key && p.how !== "void"; }), ended = mine.filter(function (p) { return p.how && p.how !== "lost"; }), few = ended.length < R.few;
+        return { key: s.key, name: s.key === "surprise" ? "Coin toss" : s.name, n: mine.length, ended: ended.length, nothing: ended.filter(function (p) { return p.got < 1; }).length, few: few, avg: few ? null : ended.reduce(function (a, p) { return a + p.got / p.paid - 1; }, 0) / ended.length };
+      });
+    }
     function view(ms) {
-      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? q.paid : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms);
-      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, score: Math.round((b + worth) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
-        past: past.slice(0, 20).map(function (p) { return { id: p.id, name: p.name, cp: p.cp, strike: p.strike, expiry: p.expiry, tier: p.tier, paid: p.paid, how: p.how, ended: p.ended, got: p.got, ret: p.got / p.paid - 1 }; }), tally: tally(), kept: S.packs.length > 0 || S.broke > 0 };
+      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? q.paid : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms), F = farm(ms);
+      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, farm: F, score: Math.round((b + worth + F.counts) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
+        past: past.slice(0, 20).map(function (p) { return { id: p.id, name: p.name, cp: p.cp, strike: p.strike, expiry: p.expiry, tier: p.tier, paid: p.paid, how: p.how, ended: p.ended, got: p.got, ret: p.got / p.paid - 1 }; }), tally: tally(), sides: bySide(), kept: S.packs.length > 0 || S.crops.length > 0 || S.corn.sold + S.corn.spoiled + S.broke > 0, stored: S.packs.length + S.crops.length + S.corn.sold + S.corn.spoiled + S.broke + bags().length > 0 };
     }
     function offer(name, ms) {
       var why = noPack(ms, name), got = why && !hours(ms).open ? {} : shelf(name, ms);
-      why = why || (Object.keys(got).length ? null : "No contract of a kind it sells is priced over " + R.cheapest + " a share now.");
-      return { name: name, open: hours(ms).open, can: !why, why: why, chances: chances(got) };
+      why = why || (Object.keys(got).length ? null : none("surprise"));
+      return { name: name, open: hours(ms).open, can: !why, why: why, chances: chances(got), sides: R.sides.map(function (s) { var of = cut(got, s.key), any = Object.keys(of).length > 0; return { key: s.key, name: s.name, can: !why && any, says: why || (any ? null : none(s.key)), chances: chances(of) }; }) };
     }
     function fell(ms) {
-      if (!S.packs.some(function (p) { return !p.over; })) return false;
+      if (!S.packs.some(function (p) { return !p.over; }) && !S.crops.length && !S.corn.net) return false;
+      S.crops.forEach(function (c) { S.corn[stands(c, ms) === "spoiled" ? "spoiled" : "lost"]++; });
+      S.crops = []; S.corn.net = 0;
       S.packs.forEach(function (p) { if (!p.how) { p.how = "lost"; p.ended = ms; p.got = 0; } p.over = true; });
       S.given = R.start; S.falls = (S.falls || 0) + 1; save();
       return true;
     }
+    function bags() { return (S.bags || []).slice(); }
+    function bag(t, day, who) { S.bags = bags().filter(function (b) { return b.who !== who && b.t !== t; }).concat([{ t: t, day: day, who: who }]).slice(-4); save(); }
+    function drop(t) { S.bags = bags().filter(function (b) { return b.t !== t; }); save(); }
     function forget() { S = fresh(); try { store.del(); } catch (e) {  } }
     load();
-    return { rules: R, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
+    return { rules: R, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, bags: bags, bag: bag, drop: drop, plant: plant, harvest: harvest, noSeed: noSeed, farm: farm, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, cut: cut, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
   }
 
   function store(key) {

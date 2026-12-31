@@ -31,7 +31,8 @@ HOST = "https://hist.databento.com/v0/"
 NY = ZoneInfo("America/New_York")
 BELL, CLOSE, HALF, STEP = 9 * 60 + 30, 16 * 60, 13 * 60, 5        # minutes of a New York day
 DAYS, PATHS, BEHIND = 130, 3, 5          # sessions of closes kept; sessions kept in steps of five minutes; the most sessions a file may be behind and be brought up to date
-EXTRA = ("SPY",)                          # the fund of the whole S&P 500, for the sea
+EXTRA = ("SPY", "CORN")                   # the fund of the whole S&P 500, for the sea, and Teucrium's corn fund, for what a crop brings in the game (since Dec 30, 2026)
+NEWER = ("CORN",)                         # a file from before these came in is no longer carried on, but it's what the site keeps if a run fails
 # the usual splits, as how many new shares one old one becomes, each with how near the night's jump must come to it to be taken for one: three for two only very near, as a real
 # fall of a third overnight can happen (StoneX's of Jul 20, 2026 woke at 0.6668 of the night before's, and its fall of Nov 19 was no split)
 RATIOS = ((1.5, 0.01),) + tuple((n, 0.07) for n in (2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100))
@@ -291,7 +292,8 @@ def load(where, names, say=print):
         else:
             with open(where, "rb") as r:
                 raw = r.read()
-        return check(json.loads(raw), names)
+        f = json.loads(raw)
+        return check(f, [t for t in names if t not in NEWER or t in f["close"]])
     except (Failed, OSError, ValueError, urllib.error.URLError) as e:
         say(f"the old file can't be carried on ({str(e)[:160]}): everything is fetched")
         return None
@@ -302,6 +304,9 @@ def update(feed, names, old, most, say=print):
     """The new file, or old as it is when it's up to date."""
     end = feed.end()
     last = newest(end)
+    if old and sorted(old["close"]) != sorted(names):
+        say("the old file is from before a name was added: everything is fetched")
+        old = None
     if old and old["days"][-1] == last.isoformat():
         say(f"up to date: the newest session, {last}, is in the file already. Nothing bought")
         return old

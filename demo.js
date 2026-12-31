@@ -48,6 +48,7 @@
   function pct(v, d) { var r = Math.abs(v * 100).toFixed(d || 0); return (+r === 0 ? "" : v > 0 ? "+" : "\u2212") + r + "%"; }
   function part(v) { return Math.round(v * 100) + "%"; }
   function many(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function count(n) { return String(n >= 10000 ? Math.round(n / 1000) * 1000 : n >= 1000 ? Math.round(n / 100) * 100 : n).replace(/\B(?=(\d{3})+$)/g, ","); }
   function hours(v) { return v < 1 ? Math.max(1, Math.round(v * 60)) + " min" : (v < 10 && v % 1 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " h"; }
   function cash(m) { var a = Math.abs(m); return "$" + (a >= 1e6 ? (a / 1e6).toFixed(2) + " trillion" : a >= 1e5 ? Math.round(a / 1000) + " billion" : a >= 1000 ? (a / 1000).toFixed(1) + " billion" : a + " million"); }
   function lower(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
@@ -86,6 +87,8 @@
         truth: [["Close of " + day(x.day, true), price(x.price)], ["Highest close in six months", price(x.high)], ["Under that high", fall], ["Under its average of 50 sessions", x.under >= 0.005 ? part(x.under) : "less than 1%"]] };
     }) };
   }
+  function lit() { var L = D.lamp; return !L ? "unread" : Date.now() - Date.parse(L.day + "T00:00:00Z") > (L.old + 1) * 864e5 ? "old" : L.on ? "on" : L.most && L.most.length ? "most" : "none"; }
+  function beam() { var now = lit(); return now === "on" ? { names: D.lamp.first.filter(function (e) { return e.times >= D.lamp.lit; }).map(function (e) { return { key: D.companies[e.at].name }; }) } : now === "most" ? { names: D.lamp.most.map(function (e) { return { key: D.companies[e.at].name }; }) } : null; }
   function made() {
     var names = {}, w = D.weather, b = D.balloon, k = D.dam.lake, X = D.exchange, now = Date.now();
     D.islands.forEach(function (x) { ISLE[x.key] = x; });
@@ -96,7 +99,7 @@
     });
     X.companies.forEach(function (c) { names[c.name] = tower(ui.market ? ui.market.tall(c.key, now) : 20, null, "tents", X.key, c.x, c.z); });
     return {
-      today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: null, greed: null,
+      today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: beam(), greed: null,
       districts: D.islands.map(function (x) { return { key: x.key === "middle" ? HOME : x.key, name: x.name, x: x.x, z: x.z, r: x.r, stage: null, month: null }; }).concat([{ key: X.key, name: X.name, x: X.x, z: X.z, r: X.r, stage: X.stage, month: null }]),
       market: { health: { score: w.sun.shine }, vix: null, sea: ui.market ? ui.market.sea(now) : null },
       wave: { high: D.wave.high, pace: { high: D.wave.pace.high } },
@@ -171,9 +174,25 @@
     },
     crack: function (t) { return crackSays(t, "A crack"); },
     patch: function (t) { return crackSays(t, "A repair"); },
-    lamp: function () { return { title: "The lamp", rows: [], texts: ["A spire with a small rat on its tip, 59 m up: more than twice as high as any company's building can be. Its light is out here, so it stands as a building and means nothing."], links: [] }; },
+    lamp: function () {
+      var L = D.lamp, now = lit();
+      if (now === "most") return { title: "The lamp, on the most read", rows: L.most.map(function (e) { return { k: D.companies[e.at].name, v: count(e.week) + " reads, 7 days to " + day(L.day, true) }; }),
+        texts: ["A spire with a small rat on its tip, 59 m up. In its opening weeks, until " + day(L.opening, true) + ", its beam is on the companies whose Wikipedia pages are read most, by count alone: nobody's is read " + L.lit + " times as much as usual yet. From then on it lights only for that.",
+          "It's no sign for a share: people look up bad news as well as good, and big companies are always read more. Wikimedia, CC0."], links: [["Its reads, day by day", L.most[0].url]], also: [[D.companies[L.most[0].at].name, "name", D.companies[L.most[0].at].name]] };
+      var top = L && L.first[0], name = top && D.companies[top.at].name, on = now === "on" ? name : null, to = L && day(L.day, true);
+      return { title: on ? "The lamp: on " + on : "The lamp", rows: L ? [{ k: on ? on + ", lit now" : "Furthest up: " + name, v: top.times.toFixed(1) + " times its usual week" }, { k: "Reads, 7 days to " + to, v: count(top.week) + ", usually " + count(top.usual) },
+          { k: "The next", v: L.first.slice(1).map(function (e) { return D.companies[e.at].name + " " + e.times.toFixed(1); }).join(", ") }] : [],
+        texts: ["A spire with a small rat on its tip, 59 m up: more than twice as high as any company's building can be. " + { on: "Its beam is on the company whose Wikipedia page is read most against its own usual week.", none: "Its light is out: nobody's Wikipedia page is read " + (L && L.lit) + " times as much as usual.",
+            old: "Its light is out: the counts end on " + to + ", and past " + (L && L.old) + " days they're too old to shine by.", unread: "Its light is out: nobody has counted yet who is looked up." }[now],
+          L ? "The usual week is the middle one of the 8 before, for each of " + L.read + " companies. It's no sign for a share: people look up bad news as well as good. Wikimedia, CC0." : null],
+        links: L ? [["Its reads, day by day", top.url]] : [], also: on ? [[on, "name", on]] : [] };
+    },
     studio: function () { return { title: "The big screen", rows: [], texts: ["What this world is made of, a page at a time, in the wave of folded paper that a newsroom has in the full version."], links: [], also: [["Its sources", "sources"]] }; },
-    farm: function () { return { title: "The farm", rows: [], texts: ["Scenery: a house, a barn, a well and four bare fields. Come over the water on the hover bike: no creature follows you here."], links: [] }; },
+    farm: function () { return { title: "The farm", rows: [], texts: ["Scenery: a house, a barn, a well and four bare fields. Come over the water on the hover bike: no creature follows you here. Before its gate lies a small field of the game's, where corn grows."], links: [], also: [["The corn field", "field"]] }; },
+    field: function () { var f = po.g && po.g.farm(Date.now()); return { title: "The corn field", rows: f ? f.plots.map(function (q) { return { k: "Plot " + q.plot, v: { empty: "empty", growing: "ripe in " + coLeft(q.left), ripe: "ripe, keeps " + coLeft(q.left), spoiled: "spoiled" }[q.state] }; }) : [],
+      texts: ["It's a game: pretend money, and it means nothing. On foot, plant a seed of corn" + (f ? " for " + usd(f.rules.seed) : "") + " of the potions' bank. It's ripe at the same time the next day and keeps a day after that."], links: [], also: [["The Futures Market", "pit"], ["Potions", "potions"]] }; },
+    pit: function () { var f = po.g && po.g.farm(Date.now()), q = f && f.price; return { title: "The Futures Market", rows: f ? [{ k: "A ripe crop brings", v: price(q.pays) }, { k: f.rules.fund_name, v: isNum(q.move) ? pct(q.move, 1) + " on " + day(q.day, true) : "no fresh price: the plain sum" }, { k: "Ripe on your field", v: String(f.ripe) }] : [],
+      texts: ["It's a game: your corn is sold here, on foot, for pretend money. The pit is eight-sided, with steps down into it, as the corn pit in Chicago was. No future is traded here.", f ? coRule(f.rules) : null, q && isNum(q.move) ? CREDIT + ": US Equities Mini, a day late or more." : null], links: q && isNum(q.move) ? [["Databento", "https://databento.com"]] : [], also: [["The corn field", "field"], ["Potions", "potions"]] }; },
     desk: function () { return { title: "His desk", rows: [], texts: ["Scenery: where he'd work if he worked here."], links: [] }; },
     him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building. At some he says a line written for this demo, and then what he has read: " + many(D.finds.length, "finding") + ", each with its day and its source. Press what he says to see it. He trades nothing here, and he can't be asked anything."], links: [], also: [["All that he has read", "table"]] }; },
     talk: function () { return { title: "The old stones", rows: [], texts: ["Scenery: a row of stones with an observatory at one end and a crate to stand on at the other."], links: [] }; },
@@ -182,7 +201,7 @@
     bag: function (t) {
       var b = hawkers().people.filter(function (p) { return p.key === t.who; })[0];
       return { title: b.name + " (made up)", rows: (b.truth || []).map(function (x) { return { k: x[0], v: x[1] }; }), texts: ["\u201c" + b.line + "\u201d", b.t ? "In the sack: shares of " + b.t + " (" + b.ticker + ")." : "The sack is empty: " + (ui.market && ui.market.feed ? "no other company fits the rule now." : "this visit has no share prices."), b.t ? "The trick: " + lower(b.trick) + ". " + b.why : null, b.t ? D.bags.note : "A made-up character.", b.t ? CREDIT + ": US Equities Mini, a day late or more." : null],
-        links: b.t ? [["Databento", "https://databento.com"]] : [], also: b.t ? [[b.t, "name", b.t]] : [] };
+        links: b.t ? [["Databento", "https://databento.com"]] : [], also: b.t ? [[b.t, "name", b.t]] : [], act: !b.t || !po.g || po.g.bags().some(function (x) { return x.t === b.ticker; }) ? null : ["Take the bag, for pretend", function () { bagTake(b); }] };
     },
     land: function () { return { title: "The land", rows: [], texts: ["Scenery: it means nothing, and no number moves it."], links: [] }; },
     sea: function () {
@@ -226,6 +245,7 @@
     show("card", h("div", null, h("h2", null, s.title), s.rows.length ? rowsOf(s.rows) : null, s.texts.map(function (x) { return h("p", { class: "small" }, x); }), s.more ? h("details", null, h("summary", null, s.more[0]), h("ul", { class: "list" }, s.more[1])) : null,
       h("div", { class: "vz-links" }, s.links.map(function (l) { return out(l[1], l[0] + " \u2197"); }), (s.also || []).map(function (l) { return button(l[0], function () { if (l[1] === "sources") show("sources", sources()); else if (l[1] === "table") { show("table", words()); ui.panel.querySelector(".vz-finds").scrollIntoView(); } else if (l[1] === "potions") poOpen(""); else visit(l[1], l[2] === "middle" ? HOME : l[2]); }); }),
         /^(sun|wave|creature|bag)$/.test(q.t.kind) ? null : button(/^(sea|land)$/.test(q.t.kind) ? "Go here" : q.t.kind === "him" ? "Go to him" : "Go to it", function () { ui.world.go(q); }),
+        s.act ? button(s.act[0], s.act[1], "first") : null,
         q.t.kind === "car" && !ui.world.state.fly ? button("Get on", function () { show("", null); ui.world.ride(true); ui.stage.focus({ preventScroll: true }); }, "first") : null)));
     if (q.t.kind === "name" || q.t.kind === "ship") setTimeout(function () { if (ui.open === "card") ui.world.reveal(q.t); }, 400);
   }
@@ -322,7 +342,7 @@
       (function () { var c = say({ kind: "dam" }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.slice(0, 1).map(function (x) { return h("p", { class: "small" }, x); }), h("p", { class: "small muted" }, "Weights: " + D.dam.scale.map(function (q) { return q.weight + ", " + q.means; }).join(". ") + ". " + D.dam.times + " times as much on one side makes it cracking or healing."), table([["Part, last " + D.dam.days + " days", function (q) { return q.name; }], ["Cracks", function (q) { return q.cracks; }, true], ["Repairs", function (q) { return q.repairs; }, true]], D.dam.parts), h("details", null, h("summary", null, c.more[0]), h("ul", { class: "list" }, c.more[1]))); })(),
       h("section", { class: "vz-finds" }, h("h2", null, "What the paper trader has read"), h("p", { class: "small" }, "Each was opened at its source before it went in. The day is the figure's own."),
         h("ul", { class: "list" }, D.finds.map(function (f) { return h("li", null, h("span", { class: "muted" }, day(f.day, true) + (aged(f) ? " (" + aged(f) + ")" : "") + ": "), f.says + " ", out(f.url, f.source)); }))),
-      ["sun", "wave", "balloon"].map(function (k) { var c = say({ kind: k }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); })); }));
+      ["sun", "wave", "balloon"].concat(D.lamp ? ["lamp"] : []).map(function (k) { var c = say({ kind: k }); return h("section", null, h("h2", null, c.title), rowsOf(c.rows), c.texts.map(function (x) { return h("p", { class: "small" }, x); })); }));
   }
 
   function board(ctx, w, hh) {
@@ -336,7 +356,7 @@
       ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]],
       ["The Exchange", "twelve invented companies", ["Prices of their own, a new one every five minutes,", "worked out in your browser from the date.", "A tent sells packs of options: pretend money."]]].concat(ui.market && ui.market.feed ? [
       ["Share prices", "a day late, by Databento", ["Each day replays the session before.", "The ground: the price against its average.", "The sea: how much SPY swings."]]] : []).concat([
-      ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0.", "News reports, each with its link."]]]);
+      ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0." + (D.lamp ? " Wikimedia, CC0." : ""), "News reports, each with its link."]]]);
     var p = pages[moves() ? Math.floor(Date.now() / 9000) % pages.length : 0], i;
     ctx.fillStyle = "#12282b"; ctx.fillRect(0, 0, w, hh);
     ctx.fillStyle = "#efe7d6"; ctx.fillRect(34, 34, w - 68, hh - 68);
@@ -359,7 +379,7 @@
   function keyOf(name) { return FAKE[name] ? FAKE[name].key : BY[name]; }
   function nameOf(key) { return STALL[key] ? STALL[key].name : D.companies[key] ? D.companies[key].name : key; }
   function shopAt(name) { var k = keyOf(name); return !!k && !!po.g && po.g.sells(k); }
-  var po = { g: null, tower: null, last: null, riding: false, timer: 0, fresh: 0, first: "", step: "", err: "", quick: false, health: "" };
+  var po = { g: null, tower: null, last: null, riding: false, timer: 0, fresh: 0, first: "", step: "", err: "", quick: false, health: "", pick: null, plot: 0, pit: false, corn: "" };
   function tradeOf(c) { return D.exchange.trades.filter(function (g) { return g.key === c.trade; })[0]; }
   function quoteOf(c) { return ui.market ? ui.market.quote(c.key, Date.now()) : null; }
   function poIndex() { var X = D.exchange, lv = ui.market && ui.market.level(Date.now()); return lv ? h("p", { class: "small" }, h("b", null, X.index.name + ": "), lv.level.toFixed(2) + ", " + pct(lv.change, 1) + " on the day before" + (lv.live ? "" : ", at the close of " + day(lv.day, true)) + ". " + X.index.says) : null; }
@@ -385,6 +405,8 @@
     if (!po.g) return;
     var s = ui.market.last(Date.now());
     po.step = s ? s.day + ":" + s.k : "";
+    coTell(po.g.farm(Date.now()));
+    ui.world.carry(po.g.bags().length);
     poShop(); poHealth();
     po.timer = setInterval(poTick, 500);
   }
@@ -394,6 +416,9 @@
     done.forEach(function (e) { if (e[0] === "gain" || e[0] === "loss") ui.world.mended(e[0]); if (e[0] === "broke") po.err = "Broke with an empty belt: a fresh start, counted."; });
     if (step !== po.step) { po.step = step; poStep(now); moved = true; }
     if (name !== po.tower) { po.tower = name; moved = true; }
+    var plot = ui.world.plot(), pit = ui.world.inPit();
+    if (plot !== po.plot || pit !== po.pit) { po.plot = plot; po.pit = pit; moved = true; }
+    if (coTell(po.g.farm(now))) moved = true;
     if (moved || done.length) poAgain(); else poShop();
     poHealth();
   }
@@ -406,26 +431,76 @@
     ui.world.update(ui.d);
   }
   function poHealth() {
-    var v = po.g.view(Date.now()), s = JSON.stringify([v.kept, v.bank, v.good, v.belt.map(function (b) { return [b.paid, b.worth]; })]);
+    var v = po.g.view(Date.now()), s = JSON.stringify([v.kept, v.bank, v.farm.counts, v.good, v.belt.map(function (b) { return [b.paid, b.worth]; })]);
     if (s === po.health) return;
     po.health = s;
-    ui.world.purse(v.kept ? { start: v.start, bank: v.bank, belt: v.belt.map(function (b) { return { paid: b.paid, worth: b.worth }; }), good: v.good } : null);
+    ui.world.purse(v.kept ? { start: v.start, bank: v.bank + v.farm.counts, belt: v.belt.map(function (b) { return { paid: b.paid, worth: b.worth }; }), good: v.good } : null);
   }
+  function bagTake(b) { po.g.bag(b.ticker, b.day, b.key); ui.world.carry(po.g.bags().length); foot(ui.footed || {}); show("", null); show("bag", bagEl()); }
+  function bagDrop(t) { po.g.drop(t); ui.world.carry(po.g.bags().length); foot(ui.footed || {}); show("", null); if (po.g.bags().length) show("bag", bagEl()); else ui.stage.focus({ preventScroll: true }); }
+  function bagList() {
+    return h("ul", { class: "vz-mybags" }, po.g.bags().map(function (b) {
+      var c = D.companies[b.t], r = ui.market.since(b.t, b.day), who = D.bags.people.filter(function (p) { return p.key === b.who; })[0], gap = r ? r.ret - r.spy : null, name = c ? c.name : b.t;
+      return h("li", null, h("b", null, name), h("div", { class: "small muted" }, "Taken off " + (who ? who.name : "a bagholder") + ", at the close of " + day(b.day, true) + (r ? ", " + price(r.then) : "")),
+        r ? rowsOf([{ k: name + " since", v: pct(r.ret, 1) + ", now " + price(r.now) }, { k: "SPY since", v: pct(r.spy, 1) }, { k: "The bag", v: r.last === r.from ? "no close since you took it" : Math.abs(gap) < 0.0005 ? "level with SPY" : (Math.abs(gap) * 100).toFixed(1) + " points " + (gap < 0 ? "behind" : "ahead of") + " SPY, to " + day(r.last) }]) : h("p", { class: "small" }, ui.market.feed ? "The file of prices no longer goes back to the day you took it." : "This visit has no share prices, so it can't be told."),
+        r && who && Math.abs(gap) >= 0.0005 ? h("p", { class: "small" }, who.name + ": \u201c" + D.bags.after[b.who][gap < 0 ? 0 : 1] + "\u201d") : null, button("Put it down", function () { bagDrop(b.t); }));
+    }));
+  }
+  function bagEl() {
+    return h("div", null, h("h2", null, po.g.bags().length > 1 ? "Your bags " : "Your bag ", h("span", { class: "po-pretend" }, "Pretend")), bagList(), h("p", { class: "small muted" }, "No money and no order: a company and the day you took it, kept in this browser alone, with the game. Close to close, and SPY, the fund of the S&P 500, over the same days. One company over a few days says nothing about what comes next. A creature that catches you leaves you your bags: nobody wants them. " + NOTICE),
+      ui.market.feed ? h("p", { class: "small muted" }, CREDIT + ": US Equities Mini, a day late or more.") : null);
+  }
+  function coLeft(hours) { var m = Math.max(1, Math.ceil(hours * 60)); return m < 60 ? m + " min" : m < 600 && m % 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : Math.round(m / 60) + " h"; }
+  function coSays(q) { return { empty: "An empty plot", growing: "Corn, ripe in " + coLeft(q.left), ripe: "Ripe corn, keeps " + coLeft(q.left), spoiled: "Spoiled corn" }[q.state]; }
+  function coWhen(ms) { var e = ui.market.et(ms); return clockOf(ms) + " New York time on " + day(e.day); }
+  function coPays(f, short) { var q = f.price, R = f.rules; return short ? price(q.pays) + " a crop" : isNum(q.move) ? price(q.pays) + " a crop: " + usd(R.pays) + ", moved by " + R.fund_name + " (" + R.fund + "), " + pct(q.move, 1) + " on " + day(q.day) + ". " + CREDIT : price(q.pays) + " a crop. The corn fund has no fresh price, so it's the plain sum"; }
+  function coTell(f) {
+    var c = f.plots.map(function (q) { return { state: q.state, share: q.share, say: coSays(q) }; }), s = JSON.stringify([c.map(function (q) { return [q.state, Math.ceil(q.share * 20), q.say]; }), f.price.pays]);
+    if (s === po.corn) return false;
+    po.corn = s; ui.world.crops(c, coPays(f, true));
+    return true;
+  }
+  function coPlant(n) { var r = po.g.plant(Date.now(), n); po.err = r.why || ""; if (r.why) poOpen("farm", true); else { coTell(po.g.farm(Date.now())); poHealth(); poAgain(); } }
+  function coSell() { var r = po.g.harvest(Date.now()); po.err = r.why || ""; coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
+  function coAct(f) {
+    var q = po.plot ? f.plots[po.plot - 1] : null, n = f.ripe;
+    if (q && (q.state === "empty" || q.state === "spoiled")) return { text: "Plant corn for " + usd(f.rules.seed), title: q.noSeed || "Pretend money. Ripe at the same time tomorrow", no: !!q.noSeed, go: function () { coPlant(q.plot); } };
+    if (q) return { text: coSays(q), title: "What stands in this plot", no: true, go: function () { poOpen("farm"); } };
+    return po.pit ? { text: n ? "Sell " + (n === 1 ? "your corn" : n + " crops of corn") + " for " + usd(n * f.price.pays) : "Nothing ripe to sell", title: coPays(f), no: !n, go: function () { if (n) coSell(); else poOpen("farm"); } } : null;
+  }
+  function coPic(q) {
+    var k = q.state === "empty" ? 0 : q.state === "growing" ? Math.max(0.12, q.share) : 1, y = 27 - 21 * k, p = [sv("path", { class: "co-soil", d: "M1 27 H27 V31 H1 Z" })];
+    if (k) [7, 14, 21].forEach(function (x) { p.push(sv("path", { class: "co-stalk", d: "M" + x + " 27 V" + Math.round(y) + " M" + x + " " + Math.round(27 - 14 * k) + " l4 -4 M" + x + " " + Math.round(27 - 9 * k) + " l-4 -4" })); if (q.state === "ripe") p.push(sv("ellipse", { class: "co-cob", cx: x + 1.6, cy: 16, rx: 1.7, ry: 3.6 })); });
+    return sv("svg", { class: "co-pic", viewBox: "0 0 28 32", "aria-hidden": "true" }, p);
+  }
+  function coPanel(f) {
+    var n = f.ripe;
+    return h("section", { class: "co" }, h("h3", null, "Your corn"), h("p", { class: "small muted" }, "The slow, safe side: five plots before the farm's gate, sold at the Futures Market."),
+      h("ol", { class: "co-plots" }, f.plots.map(function (q) {
+        var free = q.state === "empty" || q.state === "spoiled";
+        return h("li", { class: "co-" + q.state }, coPic(q), h("div", null, h("b", null, { empty: "Empty", growing: "Growing", ripe: "Ripe", spoiled: "Spoiled" }[q.state]), h("div", { class: "small muted" }, q.state === "growing" ? "ripe at " + coWhen(q.ripe_at) : q.state === "ripe" ? "keeps until " + coWhen(q.spoils_at) : q.state === "spoiled" ? "it brings nothing" : "plot " + q.plot)),
+          free && po.plot === q.plot ? h("button", { type: "button", "data-po": "seed" + q.plot, disabled: q.noSeed ? "" : null, title: q.noSeed || null, on: { click: function () { coPlant(q.plot); } } }, "Plant for " + usd(f.rules.seed)) : null);
+      })), h("p", { class: "small" }, "The Futures Market pays " + coPays(f) + "."),
+      po.pit ? h("button", { type: "button", class: n ? "first" : null, "data-po": "harvest", disabled: n ? null : "", on: { click: coSell } }, n ? "Sell " + n + " for " + usd(n * f.price.pays) : "Nothing ripe to sell") : h("p", { class: "small muted" }, (n ? many(n, "crop") + (n === 1 ? " is" : " are") + " ripe: walk to the Futures Market, west of the farm. " : "") + (po.plot ? "" : "Planting is done on foot, at a plot.")),
+      f.sold || f.spoiled ? h("p", { class: "small muted" }, "Sold so far: " + f.sold + ", " + (f.made < 0 ? "" : "+") + usd(f.made) + " after seeds." + (f.spoiled ? " Spoiled: " + f.spoiled + "." : "")) : null);
+  }
+  function coRule(R) { return "Corn: a seed costs " + usd(R.seed) + ", is ripe at the same time the next day, keeps a day after that, and then spoils. A ripe crop brings " + usd(R.pays) + " at the Futures Market, moved by how much " + R.fund_name + " (" + R.fund + ") rose or fell on its last day; without that price it's " + usd(R.pays) + ". " + R.plots + " plots. A seed that would leave less than a pack costs, with an empty belt, isn't sold. In the score a crop counts at what its seed cost until it's sold."; }
   function poShop() {
-    var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(keyOf(t), now).can, say = [v.belt.length, t, can, ui.open === "potions"].join();
+    var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(keyOf(t), now).can, corn = t ? null : coAct(v.farm), say = [v.belt.length, t, can, ui.open === "potions", corn && corn.text, corn && corn.no].join();
     if (ui.shop.getAttribute("data-say") === say) return;
     var had = ui.shop.contains(document.activeElement) ? document.activeElement.getAttribute("data-panel") || "pack" : null;
     ui.shop.setAttribute("data-say", say);
     ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money (B)", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
     if (t) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + (FAKE[t] ? ", an invented company," : ", on its share price of the day before,") + " for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
+    if (corn) ui.shop.appendChild(h("button", { type: "button", class: corn.no ? "po-buy" : "po-buy po-can", title: corn.title, on: { click: function () { var q = coAct(po.g.farm(Date.now())); if (q) q.go(); } } }, corn.text));
     if (had) (ui.shop.querySelector(had === "pack" ? ".po-buy" : '[data-panel="potions"]') || ui.shop.firstChild).focus({ preventScroll: true });
   }
-  function poOpen(first) { if (!po.g) return; po.err = ""; po.first = first; if (ui.open === "potions") ui.open = ""; show("potions", poPanel()); poShop(); }
+  function poOpen(first, keep) { if (!po.g) return; if (!keep) po.err = ""; po.first = first; if (ui.open === "potions") ui.open = ""; show("potions", poPanel()); poShop(); }
   function poAgain() {
     poShop();
     if (ui.open !== "potions") return;
     var made = poPanel(), y = ui.panel.scrollTop, a = document.activeElement, key = a && ui.panel.contains(a) ? a.getAttribute("data-po") : null, b;
-    if (made.textContent === ui.panel.lastChild.textContent) return;
+    if (made.textContent === ui.panel.lastChild.textContent && made.getAttribute("data-side") === ui.panel.lastChild.getAttribute("data-side")) return;
     ui.panel.lastChild.replaceWith(made);
     ui.panel.scrollTop = y;
     b = key && ui.panel.querySelector('[data-po="' + key + '"]:not([disabled])');
@@ -433,7 +508,7 @@
   }
   function poSeed() { var a = new Uint8Array(12); if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a); else for (var i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 256); return [].map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
   function poBuy(key) {
-    var now = Date.now(), r = po.g.buy(now, key, poSeed());
+    var now = Date.now(), r = po.g.buy(now, key, poSeed(), poSide(key));
     if (r.why) { po.err = r.why; poAgain(); return; }
     po.err = ""; po.fresh = r.pack.id; po.first = "";
     poHealth(); ui.world.mended("pack");
@@ -443,9 +518,9 @@
   function poFell() {
     var lost = !!po.g && po.g.fell(Date.now());
     ui.wakes = lost ? "Caught: your belt is gone, the bank is back to " + usd(po.g.rules.start) : "Caught: you wake somewhere else";
-    if (lost) { po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
+    if (lost) { po.fresh = 0; po.err = ""; coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
   }
-  function poForget() { po.g.forget(); po.fresh = 0; po.err = ""; poHealth(); poAgain(); }
+  function poForget() { po.g.forget(); po.fresh = 0; po.err = ""; ui.world.carry(0); foot(ui.footed || {}); coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
   document.addEventListener("keydown", function (e) {
     if (!po.g || !ui.stage || poS || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.code === "KeyB") { e.preventDefault(); if (ui.open === "potions") shut(); else { poOpen(""); (ui.panel.querySelector("[data-po]:not([disabled])") || ui.panel.querySelector(".vz-x")).focus({ preventScroll: true }); } return; }
@@ -557,24 +632,31 @@
       h("div", { class: "small" }, "Paid " + usd(b.paid) + (b.state === "filling" ? "" : isNum(b.worth) ? ", worth " + usd(b.worth) + " " : ""), poRet(b)),
       b.why ? h("div", { class: "small muted" }, b.why) : b.state === "selling" ? h("div", { class: "small muted" }, "Sold at the first price after you pressed: the next step, within five minutes.") : b.lapsed ? h("div", { class: "small muted" }, "No price came for its sale, so it was called off.") : null), h("div", { class: "po-act" }, h("kbd", { "aria-hidden": "true" }, i + 1), poSellBtn(b)));
   }
+  function poSide(key) { return po.pick && po.pick.at === key ? po.pick.side : "surprise"; }
+  function poSides(o, key, side, name) {
+    return [h("div", { class: "po-side", role: "group", "aria-label": "Which way" }, o.sides.map(function (x) { return h("button", { type: "button", "data-po": "side-" + x.key, "aria-pressed": x.key === side ? "true" : "false", disabled: x.can ? null : "", on: { click: function () { po.pick = { at: key, side: x.key }; poAgain(); } } }, x.name); })),
+      h("p", { class: "small muted" }, "Long: calls alone, it gains if " + name + " rises. Short: puts alone, it gains if it falls. Surprise me: a coin toss. Short here means a put you bought, so the most you can lose is the pack's price."), o.sides.map(function (x) { return x.can ? null : h("p", { class: "small" }, x.says); })];
+  }
   function poChances(o) {
     return h("table", { class: "po-ch" }, h("tbody", null, o.chances.map(function (c) { return h("tr", null, h("td", null, poTier(c.key)), h("td", { class: "muted" }, c.days[1] === 0 ? "expires today" : c.days[0] + " to " + c.days[1] + " days left"), h("td", { class: "num" }, c.n ? part(c.p) : "none today")); })));
   }
   function poPack(now) {
-    var t = po.tower, k = t && keyOf(t), R = po.g.rules, o = k && po.g.offer(k, now), q = k && !FAKE[t] ? ui.market.quote(k, now) : null;
+    var t = po.tower, k = t && keyOf(t), R = po.g.rules, o = k && po.g.offer(k, now), side = k ? poSide(k) : "", x = o && o.sides.filter(function (s) { return s.key === side; })[0], q = k && !FAKE[t] ? ui.market.quote(k, now) : null;
     if (!k) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, "On foot, a tent on the Exchange sells packs: walk up to one." + (ui.market && ui.market.feed ? " So does every real company's building, on its share price of the day before." : " The real companies have no price on this visit.")));
-    return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + (FAKE[t] ? ", an invented company, a call or a put, drawn at random." : ", a call or a put, drawn at random, priced by a formula from its share price" + (q && !q.old ? " of " + day(q.of) + ", replayed," : "") + " and its own swings: no market has this price.") + " Every pack puts " + usd(R.pack) + " in."),
-      o.can ? poChances(o) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : null,
-      h("button", { type: "button", class: "first", "data-po": "buy", disabled: o.can ? null : "", on: { click: function () { poBuy(k); } } }, "Buy it for a pretend " + usd(R.pack)),
+    return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + (FAKE[t] ? ", an invented company, drawn at random." : ", drawn at random, priced by a formula from its share price" + (q && !q.old ? " of " + day(q.of) + ", replayed," : "") + " and its own swings: no market has this price.") + " Every pack puts " + usd(R.pack) + " in."),
+      o.can ? poSides(o, k, side, t) : null, x.can ? poChances(x) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : null,
+      h("button", { type: "button", class: "first", "data-po": "buy", disabled: x.can ? null : "", on: { click: function () { poBuy(k); } } }, "Buy it for a pretend " + usd(R.pack)),
       h("label", { class: "small po-quick" }, h("input", { type: "checkbox", "data-po": "quick", checked: po.quick ? "" : null, on: { change: function (e) { po.quick = e.target.checked; } } }), "Straight to the card"));
   }
   function poTally(v) {
     return h("section", null, h("h3", null, "What became of them"), table([["Rarity", function (q) { return poTier(q.key); }], ["Packs", function (q) { return q.n; }, true], ["Ended", function (q) { return q.ended; }, true], ["At nothing", function (q) { return q.ended ? q.nothing + " of " + q.ended : "\u2013"; }, true],
-      ["Average", function (q) { return isNum(q.avg) ? pct(q.avg, 0) : "\u2013"; }, true], ["Best", function (q) { return isNum(q.best) ? pct(q.best, 0) : "\u2013"; }, true]], v.tally), h("p", { class: "small muted" }, "Your own packs. Under 30 ended of a kind, its average is mostly luck."));
+      ["Average", function (q) { return isNum(q.avg) ? pct(q.avg, 0) : "\u2013"; }, true], ["Best", function (q) { return isNum(q.best) ? pct(q.best, 0) : "\u2013"; }, true]], v.tally), h("p", { class: "small muted" }, "Your own packs. Under " + po.g.rules.few + " ended of a kind, its average is mostly luck."),
+      h("h3", { class: "po-h" }, "Your picks and the coin tosses"), table([["Picked", function (q) { return q.name; }], ["Packs", function (q) { return q.n; }, true], ["Ended", function (q) { return q.ended; }, true], ["At nothing", function (q) { return q.ended ? q.nothing + " of " + q.ended : "\u2013"; }, true], ["Average", function (q) { return q.few ? h("span", { class: "muted" }, "too early") : pct(q.avg, 0); }, true]], v.sides),
+      h("p", { class: "small muted" }, "Too early to tell under " + po.g.rules.few + " ended of a kind. Past that it's still a game: a pack pays its costs whichever way you pick."));
   }
   function poSums(v) {
-    return [h("dl", { class: "po-sums" }, [["Bank", v.bank], ["Belt", Math.round((v.score - v.bank) * 100) / 100], ["Score", v.score]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, usd(x[1]))); })),
-      h("p", { class: "small" }, (v.begun ? "The score: the bank, and the belt at what it would sell for now. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
+    return [h("dl", { class: "po-sums" }, [["Bank", v.bank], ["Belt", Math.round((v.score - v.bank - v.farm.counts) * 100) / 100], v.farm.counts ? ["Corn", v.farm.counts] : null, ["Score", v.score]].filter(Boolean).map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, usd(x[1]))); })),
+      h("p", { class: "small" }, (v.begun ? "The score: the bank, the belt at what it would sell for now, and corn at what its seed cost. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
   }
   function poPast(v) {
     return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back", lost: "Lost: a creature got you" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
@@ -583,17 +665,17 @@
     var R = po.g.rules, c = Math.round(R.cost * 100);
     return h("ul", { class: "small po-rules" }, [R.apart, "On the Exchange the companies, their prices and their options are invented: a new price every five minutes while the market is open, by a rule in this page's own script, and options priced from them by one formula (Black and Scholes). Nothing here could be bought anywhere.",
       "At a real company's building the price is Databento's, a day late: each day replays the session before, step by step at the same time of day, and closes at its close. Its options are priced by the same formula, from that price and from how much the company's own price has swung, so no market has these prices. A split turns a bottle into as many more, at a strike as much lower, worth what it was.",
-      "A pack: first its rarity by the chances on it, then a call or a put, a coin toss, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a tent doesn't have today leaves its part to the others.",
+      "A pack: you pick long (calls alone), short (puts alone) or a surprise, for the same price. Then its rarity is drawn by the chances on it, then a call or a put by a coin toss if you left that open, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a tent, or the side you picked, doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
-      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted. A creature that takes your last point of health takes the belt too, and the bank is back to " + usd(R.start) + ".",
-      "Kept in this browser alone, under one key, from your first pack on; Forget this game wipes it. Whoever reads the script could work out tomorrow's prices, so it's a game against yourself: no leaderboard, no prize. " + NOTICE].map(function (x) { return h("li", null, x); }));
+      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: a fresh " + usd(R.start) + ", and it's counted. A creature that takes your last point of health takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
+      "Kept in this browser alone, under one key, from your first pack, seed or bag on; Forget this game wipes it. Whoever reads the script could work out tomorrow's prices, so it's a game against yourself: no leaderboard, no prize. " + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
     var now = Date.now(), v = po.g.view(now), head = h("h2", null, "Potions ", h("span", { class: "po-pretend" }, "Pretend money")), pack = poPack(now);
     var belt = h("section", null, h("h3", null, "Your belt, " + v.belt.length + " of " + v.size), !v.open && v.belt.length ? h("p", { class: "small muted" }, v.why) : null, v.belt.length ? h("ol", { class: "po-belt" }, v.belt.map(poRow)) : h("p", { class: "small muted" }, "Empty."));
-    return h("div", { class: "po" }, head, po.err ? h("p", { class: "small po-err" }, po.err) : null, po.first === "pack" && po.tower ? [pack, h("section", null, poSums(v)), belt] : [poSums(v), belt, pack],
+    return h("div", { class: "po", "data-side": po.tower ? poSide(keyOf(po.tower)) : "" }, head, po.err ? h("p", { class: "small po-err" }, po.err) : null, po.first === "pack" && po.tower ? [pack, h("section", null, poSums(v)), belt, coPanel(v.farm)] : po.first === "farm" || (po.plot || po.pit) && !po.tower ? [coPanel(v.farm), h("section", null, poSums(v)), belt, pack] : [poSums(v), belt, pack, coPanel(v.farm)],
       v.begun ? poTally(v) : null, v.past.length ? h("details", null, h("summary", null, "The last " + v.past.length + " that ended"), h("div", { class: "tbl" }, poPast(v))) : null, h("details", null, h("summary", null, "The rules"), poRules()),
-      h("p", { class: "small muted" }, v.kept ? ["Kept in this browser alone, under one key, as this page has no server. ", button("Forget this game", poForget)] : "Nothing is kept until your first pack; from then on, in this browser alone, under one key."));
+      h("p", { class: "small muted" }, v.stored ? ["Kept in this browser alone, under one key, as this page has no server. ", button("Forget this game", poForget)] : "Nothing is kept until your first pack, seed or bag; from then on, in this browser alone, under one key."));
   }
 
   function dark() { var t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
@@ -644,6 +726,7 @@
     return h("div", null, h("h2", null, first ? "Who are you in here?" : "You"), h("p", { class: "small muted" }, "How you look, and nothing else." + (first ? " You can change it under You." : "")), ui.world.wardrobe(function () { var now = tones(); if (first && now === was) shut(); was = now; }));
   }
   function foot(q) {
+    ui.footed = q;
     po.riding = !!q.riding;
     if (q.foot && !ui.met) { ui.met = true; show("you", wear(true)); }
     ui.foot.classList.toggle("hidden", !q.foot);
@@ -651,11 +734,12 @@
     ui.foot.replaceChildren(h("button", { type: "button", class: q.beside ? "vz-in" : null, title: "Your hover bike, for land and water (Q)", on: { click: function () { ui.world.ride(!q.riding); ui.stage.focus({ preventScroll: true }); } } }, q.riding ? "Get off" : q.beside ? "Get on" : "Ride"),
       h("button", { type: "button", "aria-pressed": q.eyes ? "true" : "false", title: "See it as you would from there (V)", on: { click: function () { ui.world.eyes(!q.eyes); } } }, "Your eyes"),
       opener("you", "You", function () { return wear(false); }));
+    if (po.g && po.g.bags().length) ui.foot.appendChild(opener("bag", po.g.bags().length > 1 ? "Your bags" : "Your bag", bagEl));
   }
   function places() {
     var s = h("select", { "aria-label": "Go to" }, h("option", { value: "" }, "Go to\u2026"));
     function group(label, list) { s.appendChild(h("optgroup", { label: label }, list.map(function (x) { return h("option", { value: x[0] + ":" + (x[2] || "") }, x[1]); }))); }
-    group("Landmarks", [["road", "The road"], ["dam", "The dam"], ["balloon", "The balloon"], ["lamp", "The lamp"], ["studio", "The big screen"], ["him", "The paper trader"], ["farm", "The farm"]]);
+    group("Landmarks", [["road", "The road"], ["dam", "The dam"], ["balloon", "The balloon"], ["lamp", "The lamp"], ["studio", "The big screen"], ["him", "The paper trader"], ["farm", "The farm"], ["field", "The corn field"], ["pit", "The Futures Market"]]);
     group("Pirate ships", D.ships.map(function (q) { return ["ship", q.name, q.key]; }));
     group("Islands", D.islands.map(function (x) { return ["island", x.name, x.key === "middle" ? HOME : x.key]; }).concat([["island", D.exchange.name + " (invented)", D.exchange.key]]));
     group("Companies", Object.keys(BY).sort(function (a, b) { return a.localeCompare(b); }).map(function (n) { return ["name", n, n]; }).concat(Object.keys(FAKE).sort(function (a, b) { return a.localeCompare(b); }).map(function (n) { return ["name", n + " (invented)", n]; })));

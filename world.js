@@ -7,7 +7,7 @@
   var HOUR = 1.5;
   var EYE = 1.7, FLOOR = -0.5;
   var CHANCE = 0.05;
-  var LANDS = { road: [-10, -235], balloon: [168, -92], farm: [30, 212], river: [-150, 96], swans: [-129, -112], desk: [-58, 12], views: [-18, -62], mine: [-178, 106], studio: [46, -54], dam: [214, -116], canary: [-60, -6] };
+  var LANDS = { road: [-10, -235], balloon: [168, -92], farm: [30, 212], river: [-150, 96], swans: [-129, -112], desk: [-58, 12], views: [-18, -62], mine: [-178, 106], studio: [46, -54], dam: [214, -116], canary: [-60, -6], pit: [-16, 198] };
   var SLUICE = { from: [-9, 6.6, 7], to: [17, 1.6, 7] }, BAR = 1.625, HALF = 1.05;
   var PAPER = "#efe7d6", GREY = "#a9adab";
 
@@ -1024,7 +1024,7 @@
 
   var BAY = 204, SEABED = -2.2, SNOW = 21;
   var RANGE = [[-180, 34], [-162, 44], [-140, 62], [-122, 46], [-110, 9], [-101, 0], [4, 0], [10, 38], [18, 52], [25, 22], [35, 12], [45, 20], [57, 46], [76, 66], [96, 44], [116, 68], [138, 50], [158, 30], [172, 26], [180, 34]];
-  var KEEP = { road: 0, swans: 0, balloon: 22, farm: 27, river: 21, desk: 12, views: 20, mine: 37, studio: 19, dam: 26, canary: 7 }, EYES = [[0, 72, 178], [33, 72, 178], [-8, 80, 184]];
+  var KEEP = { road: 0, swans: 0, balloon: 22, farm: 27, river: 21, desk: 12, views: 20, mine: 37, studio: 19, dam: 26, canary: 7, pit: 13 }, EYES = [[0, 72, 178], [33, 72, 178], [-8, 80, 184]];
   var PAPERS = { sand: "#e6dcc6", low: "#e2dac7", turf: "#ddd5c2", stone: "#d6cfbe", crag: "#cbc4b5", snow: "#f3ede0" };
   function dice(i, j, s) { var n = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 974711)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
   function smooth(x, z, s) { var i = Math.floor(x), j = Math.floor(z), u = ease(x - i), v = ease(z - j); return (dice(i, j, s) * (1 - u) + dice(i + 1, j, s) * u) * (1 - v) + (dice(i, j + 1, s) * (1 - u) + dice(i + 1, j + 1, s) * u) * v; }
@@ -1986,7 +1986,7 @@
     return L;
   }
 
-  var NAMED = 7, LEFT = 9.5, NEARER = 1.5, STANDS = /^(name|lamp|ship|road|balloon|farm|find|mine|studio|dam|canary|desk|side|point|island)$/;
+  var NAMED = 7, LEFT = 9.5, NEARER = 1.5, STANDS = /^(name|lamp|ship|road|balloon|farm|field|pit|find|mine|studio|dam|canary|desk|side|point|island)$/;
   function gapTo(t, x, z) {
     if (t.b) return Math.hypot(Math.max(0, Math.abs(x - t.b.x) - t.b.a), Math.max(0, Math.abs(z - t.b.z) - t.b.c));
     if (t.box) return Math.hypot(Math.max(0, t.box[0] - x, x - t.box[1]), Math.max(0, t.box[4] - z, z - t.box[5]));
@@ -3103,6 +3103,103 @@
       if (n === 2 || n === 0) m.column(x, z, y + tall * 0.72, y + tall * (n ? 0.86 : 1.12), n ? 0.17 : 0.05, rgb(n ? "#e9b13b" : "#d9b765"), { n: 5, foot: n ? 0.10 : 0.07 });
       if (n === 3) m.column(x, z, y + tall * 0.5, y + tall * 1.15, 0.03, rgb("#a5475a"), { n: 4, foot: 0.12 });
     }
+    var FIELD = { at: [-12, -20.2], wide: 2.1, path: 0.35, deep: 3.0, top: 0.42 }, PIT = { floor: 8.2, rim: [6.1, 4.5], post: 7.35, y: 0.42, step: 0.84, top: 13.2 };
+    function plotAt(i) { return LANDS.farm[0] + FIELD.at[0] + (i - 2) * (FIELD.wide + FIELD.path); }
+    function field(m, mid) {
+      var x = LANDS.farm[0] + FIELD.at[0], z = LANDS.farm[1] + FIELD.at[1], y = FIELD.top, a = 6.7, c = 2.45, i, j, k, STONE = rgb("#a59c88"), SOIL = rgb("#6d4c35"), WOOD = rgb("#8a6a48"), TURF = rgb("#93a56b"), COAT = rgb("#4a4238"), PALE = rgb("#efe7d6");
+      function box(M, x0, x1, y0, y1, z0, z1, col) { beam(M, [x0, y0, (z0 + z1) / 2], [x1, y0, (z0 + z1) / 2], z1 - z0, y1 - y0, col); }
+      var rim = cut(a, c, 0.9).map(function (p) { return [x + p[0], z + p[1]]; });
+      m.face(rim.map(function (p) { return [p[0], y, p[1]]; }), TURF, { out: [x, -9, z] });
+      rim.forEach(function (p, n) { var q = rim[(n + 1) % rim.length]; m.face([[p[0], -1.4, p[1]], [q[0], -1.4, q[1]], [q[0], y, q[1]], [p[0], y, p[1]]], STONE, { out: [x, 0, z], shade: [0.4, 0.4, 0.95, 0.95] }); });
+      for (i = -2; i <= 2; i++) W.grid.push([x + i * 2.25, z, y, 2.6]);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { W.grid.push([x + q[0] * 5.5, z + q[1] * 1.3, y, 1.25]); });
+      for (i = 0; i < 5; i++) {
+        var u = plotAt(i), w = FIELD.wide / 2, d = FIELD.deep / 2;
+        box(m, u - w, u + w, y - 0.1, y + 0.07, z - d, z + d, SOIL);
+        for (j = 0; j < 4; j++) mid.face([[u - w + 0.12, y + 0.08, z - d + 0.42 + j * 0.72], [u + w - 0.12, y + 0.08, z - d + 0.42 + j * 0.72], [u + w - 0.12, y + 0.08, z - d + 0.58 + j * 0.72], [u - w + 0.12, y + 0.08, z - d + 0.58 + j * 0.72]], tint(SOIL, 0.66), { out: [u, 0, z] });
+        box(mid, u - 0.05, u + 0.05, y, y + 0.62, z - d - 0.32, z - d - 0.22, WOOD);
+        for (k = 0; k <= i; k++) box(mid, u - 0.14, u + 0.14, y + 0.56 - k * 0.1, y + 0.60 - k * 0.1, z - d - 0.35, z - d - 0.19, PALE);
+      }
+      u = x + a - 0.62; k = z + 0.5;
+      m.column(u, k, y - 0.2, y + 2.3, 0.07, WOOD, { n: 5 }); beam(m, [u, y + 1.62, k - 0.95], [u, y + 1.70, k + 0.95], 0.09, 0.09, WOOD);
+      m.column(u, k, y + 0.75, y + 1.78, 0.17, COAT, { n: 6, foot: 0.40, open: true, thin: 0.2 });
+      [-1, 1].forEach(function (s) { mid.face([[u - 0.02, y + 1.76, k + s * 0.12], [u - 0.02, y + 1.72, k + s * 0.98], [u + 0.05, y + 1.18, k + s * 0.86], [u - 0.02, y + 1.40, k + s * 0.52], [u + 0.03, y + 1.02, k + s * 0.34]], COAT, { thin: 0.35 }); });
+      m.column(u, k, y + 1.80, y + 2.12, 0.13, tint(PALE, 0.9), { n: 6, foot: 0.17 }); m.column(u, k, y + 2.10, y + 2.15, 0.36, COAT, { n: 7 }); m.column(u, k, y + 2.15, y + 2.50, 0.13, COAT, { n: 6, foot: 0.19, tilt: [0.04, 0.05] });
+      W.things.push({ kind: "field", x: x, z: z, r: 5.2, y0: 0, y1: y + 2.4, box: [x - a, x + a, 0, y + 2.0, z - c, z + c] });
+    }
+    function maize(m, x, y, z, k, a, dead) {
+      var tall = dead ? 1.15 + 0.3 * a : 0.12 + (1.55 + 0.3 * a) * k, n = k < 0.15 ? 2 : k < 0.5 ? 4 : 6, long = 0.14 + 0.46 * Math.min(1, k * 1.3), G = rgb(dead ? "#84694a" : k < 0.3 ? "#86a95c" : "#6f9b52"), lean = dead ? 0.35 : 0.06, i, t, h_, c, s;
+      function on(up) { return [x + lean * up * Math.cos(a * 6.28), y + up * (dead ? 0.92 : 1), z + lean * up * Math.sin(a * 6.28)]; }
+      if (k > 0.15 || dead) { var top = on(tall), w = 0.035; for (i = 0; i < 3; i++) { t = a * 6 + i * 2.094; c = Math.cos(t) * w; s = Math.sin(t) * w; m.face([[x - s, y, z + c], [x + s, y, z - c], [top[0], top[1], top[2]]], tint(G, 0.82 + 0.1 * i), { thin: 0.3 }); } }
+      for (i = 0; i < n; i++) {
+        t = a * 6.28 + i * 2.6; c = Math.cos(t); s = Math.sin(t); h_ = on(tall * (0.12 + 0.70 * i / n)); var e = long * (1 - 0.35 * i / n), up_ = dead ? -0.28 : 0.55;
+        var q = [h_[0] + c * e * 0.55, h_[1] + e * up_, h_[2] + s * e * 0.55], f = [h_[0] + c * e, h_[1] + e * (dead ? -1.0 : 0.25), h_[2] + s * e];
+        m.face([[h_[0] + s * 0.02, h_[1], h_[2] - c * 0.02], [q[0] - s * 0.055, q[1], q[2] + c * 0.055], f, [q[0] + s * 0.055, q[1], q[2] - c * 0.055]], tint(G, 0.88 + 0.06 * (i % 3)), { thin: 0.5 });
+      }
+      if (k > 0.72 && !dead) for (i = 0; i < 3; i++) { t = a * 6 + i * 2.1; h_ = on(tall - 0.02); m.face([[h_[0] - 0.012, h_[1], h_[2]], [h_[0] + 0.012, h_[1], h_[2]], [h_[0] + 0.12 * Math.cos(t), h_[1] + 0.24, h_[2] + 0.12 * Math.sin(t)]], rgb("#cdb98a"), { thin: 0.5 }); }
+      if (k > 0.8 && !dead) { t = a * 6.28 + 1; h_ = on(tall * 0.52); c = 0.075 * Math.cos(t); s = 0.075 * Math.sin(t); m.column(h_[0] + c, h_[2] + s, h_[1] - 0.05, h_[1] + 0.25, 0.028, rgb(k < 1 ? "#a9b569" : "#d9a93c"), { n: 5, foot: 0.052 }); if (k >= 1) m.face([[h_[0] + c * 0.4, h_[1] - 0.07, h_[2] + s * 0.4], [h_[0] + c * 1.8 - s * 0.5, h_[1] + 0.05, h_[2] + s * 1.8 + c * 0.5], [h_[0] + c * 1.9, h_[1] + 0.14, h_[2] + s * 1.9]], tint(G, 1.1), { thin: 0.5 }); }
+    }
+    function corn_() {
+      var L = W.crops || [], sign = W.phone + L.map(function (q) { return q.state + (q.state === "growing" ? Math.ceil(q.share * 20) : ""); }).join(), z = LANDS.farm[1] + FIELD.at[1], rows = W.phone ? 3 : 4, cols = W.phone ? 2 : 3;
+      if (!W.gl || W.lost || W.corned === sign) return;
+      W.corned = sign;
+      var m = new Mesh(4096);
+      tag("dull", [m]);
+      L.slice(0, 5).forEach(function (q, i) {
+        var rnd = seeded(77 + i), j, k;
+        if (q.state === "empty") return;
+        for (j = 0; j < rows; j++) for (k = 0; k < cols; k++) maize(m, plotAt(i) + (k - (cols - 1) / 2) * (1.7 / cols) + (rnd() - 0.5) * 0.12, FIELD.top + 0.07, z - FIELD.deep / 2 + 0.5 + j * (2.16 / (rows - 1 || 1)) + (rnd() - 0.5) * 0.1, q.state === "growing" ? Math.max(0.03, Math.ceil(q.share * 20) / 20 * 0.98) : 1, rnd(), q.state === "spoiled");
+      });
+      upload("corn", m);
+      W.gl.bindBuffer(W.gl.ARRAY_BUFFER, null);
+    }
+    function pit(m, mid) {
+      var x = LANDS.pit[0], z = LANDS.pit[1], T = Math.PI / 8, STONE = rgb("#a59c88"), WOOD = rgb("#8a6a48"), DARK = rgb("#4a382c"), SLATE = rgb("#53636b"), PALE = rgb("#efe7d6"), CORN = rgb("#d9b765"), BRASS = rgb("#9c8a5a"), i, k, a, b;
+      function at(r, i, y) { var t = T + i * Math.PI / 4; return [x + r * Math.cos(t), y, z + r * Math.sin(t)]; }
+      function high(q, y) { return [q[0], y, q[2]]; }
+      m.column(x, z, -1.4, PIT.y, PIT.floor, STONE, { n: 8, turn: T, lid: tint(STONE, 1.08), dark: 0.4 }); W.grid.push([x, z, PIT.y, 7.9]);
+      for (i = 0; i < 8; i++) {
+        a = i; b = i + 1;
+        m.face([at(PIT.rim[0], a, PIT.y), at(PIT.rim[0], b, PIT.y), at(PIT.rim[0], b, PIT.step), at(PIT.rim[0], a, PIT.step)], tint(WOOD, 0.95), { out: [x, PIT.y, z], shade: [0.6, 0.6, 0.95, 0.95] });
+        m.face([at(PIT.rim[1], a, PIT.y), at(PIT.rim[1], b, PIT.y), at(PIT.rim[1], b, PIT.step), at(PIT.rim[1], a, PIT.step)], tint(WOOD, 0.8), { shade: [0.5, 0.5, 0.9, 0.9] });
+        m.face([at(PIT.rim[0], a, PIT.step), at(PIT.rim[0], b, PIT.step), at(PIT.rim[1], b, PIT.step), at(PIT.rim[1], a, PIT.step)], tint(WOOD, 1.12), { out: [x, 0, z] });
+        for (k = 0; k < 3; k++) { var g = mix(at(5.35, a, 0), at(5.35, b, 0), (1 + 2 * k) / 6); W.grid.push([g[0], g[2], PIT.step, 0.9]); }
+        var p = at(PIT.post, i, 0);
+        m.column(p[0], p[2], PIT.y, 5.7, 0.17, tint(WOOD, 0.9), { n: 6, foot: 0.24 }); mid.column(p[0], p[2], PIT.y, PIT.y + 0.42, 0.30, tint(STONE, 0.94), { n: 6 });
+        var A = at(PIT.post, a, 0), B = at(PIT.post, b, 0), M_ = mix(A, B, 0.5);
+        [[A, mix(A, B, 0.22)], [B, mix(B, A, 0.22)]].forEach(function (q) {
+          m.face([high(q[0], 3.5), high(q[1], 4.55), high(q[1], 5.7), high(q[0], 5.7)], tint(PALE, 0.86), { out: [x, 4, z], thin: 0.2 });
+          m.face([high(q[1], 4.55), high(M_, 5.35), high(M_, 5.7), high(q[1], 5.7)], tint(PALE, 0.86), { out: [x, 4, z], thin: 0.2 });
+        });
+        m.face([at(8.5, a, 5.5), at(8.5, b, 5.5), at(4.0, b, 7.7), at(4.0, a, 7.7)], tint(SLATE, i % 2 ? 1.06 : 0.96), { out: [x, 5, z], thin: 0.12 });
+        m.face([at(4.0, a, 7.7), at(4.0, b, 7.7), [x, 12.3, z]], tint(SLATE, i % 2 ? 0.98 : 1.08), { out: [x, 6, z], thin: 0.12 });
+        mid.face([at(4.0, a, 7.72), at(4.32, a, 7.62), [x, 12.5, z]], tint(SLATE, 0.7), {});
+      }
+      m.column(x, z, 12.2, 12.45, 0.16, BRASS, { n: 6 }); m.column(x, z, 12.45, 13.15, 0.07, CORN, { n: 7, foot: 0.17 });
+      [0.4, 2.5, 4.6].forEach(function (t) { m.face([[x, 12.4, z], [x + 0.30 * Math.cos(t), 12.75, z + 0.30 * Math.sin(t)], [x + 0.22 * Math.cos(t + 0.5), 12.55, z + 0.22 * Math.sin(t + 0.5)]], rgb("#7fae6a"), { thin: 0.4 }); });
+      m.column(x, z, PIT.y, PIT.y + 0.22, 0.55, STONE, { n: 8 }); m.column(x, z, PIT.y + 0.2, PIT.y + 2.35, 0.08, BRASS, { n: 6, foot: 0.16 });
+      beam(m, [x - 1.25, PIT.y + 2.20, z], [x + 1.25, PIT.y + 2.32, z], 0.09, 0.09, BRASS);
+      [[-1.2, 0.98, CORN], [1.2, 1.12, rgb("#c9a24a")]].forEach(function (q, n) {
+        var y = PIT.y + q[1];
+        mid.column(x + q[0], z, y, y + 0.09, 0.46, BRASS, { n: 9, foot: 0.30 });
+        for (k = 0; k < 3; k++) { var t = k * 2.094 + 0.5; mid.face([[x + q[0] + 0.44 * Math.cos(t), y + 0.08, z + 0.44 * Math.sin(t)], [x + q[0] + 0.44 * Math.cos(t) + 0.02, y + 0.08, z + 0.44 * Math.sin(t)], [x + q[0], PIT.y + 2.22 + 0.05 * n, z]], DARK, {}); }
+        if (n) for (k = 0; k < 4; k++) mid.column(x + q[0] + 0.16 * Math.cos(k * 1.7), z + 0.16 * Math.sin(k * 1.7), y + 0.08, y + 0.14 + 0.05 * k, 0.10, q[2], { n: 7 });
+        else mid.column(x + q[0], z, y + 0.08, y + 0.42, 0.06, q[2], { n: 7, foot: 0.36 });
+      });
+      [[6.75, 0.62], [6.7, 1.5], [6.8, 2.55], [6.7, 3.4]].forEach(function (q, n) {
+        var bx = x + q[0] * Math.cos(q[1]), bz = z + q[0] * Math.sin(q[1]);
+        if (n % 2) { mid.column(bx, bz, PIT.y, PIT.y + 0.55, 0.20, tint(PALE, 0.82), { n: 6, foot: 0.30, turn: n }); mid.column(bx, bz, PIT.y + 0.55, PIT.y + 0.66, 0.15, tint(PALE, 0.95), { n: 5, foot: 0.08 }); }
+        else { mid.column(bx, bz, PIT.y, PIT.y + 0.42, 0.36, WOOD, { n: 8, foot: 0.27 }); mid.column(bx, bz, PIT.y + 0.40, PIT.y + 0.66, 0.10, CORN, { n: 7, foot: 0.32 }); }
+      });
+      W.things.push({ kind: "pit", x: x, z: z, r: 8.0, y0: 0, y1: PIT.top });
+    }
+    function plotBy() {
+      var c = W.cam, x = LANDS.farm[0] + FIELD.at[0], z = LANDS.farm[1] + FIELD.at[1], best = 0, i;
+      if (W.fly || W.go || Math.abs(c.x - x) > 7.4 || Math.abs(c.z - z) > 3.6) return 0;
+      for (i = 1; i < 5; i++) if (Math.abs(plotAt(i) - c.x) < Math.abs(plotAt(best) - c.x)) best = i;
+      return best + 1;
+    }
+    function inPit() { return !W.fly && !W.go && Math.hypot(LANDS.pit[0] - W.cam.x, LANDS.pit[1] - W.cam.z) < PIT.floor + 0.6; }
     function stopped() {
       var c = W.cam, s = W.read || (W.read = { key: null, x: 0, z: 0, at: 0 }), t = clock(), key = null, low = Infinity;
       if (!W.onplace || !W.spots.length) return;
@@ -3190,7 +3287,11 @@
       set = mid.n;
       tag("dull", [m, mid]);
       farm(m, mid);
+      field(m, mid);
       W.near.mid.push([LANDS.farm[0], LANDS.farm[1], set, mid.n - set]);
+      set = mid.n;
+      pit(m, mid);
+      W.near.mid.push([LANDS.pit[0], LANDS.pit[1], set, mid.n - set]);
       set = mid.n;
       desk(m, mid);
       tag(null, [m, mid]);
@@ -3216,6 +3317,7 @@
       W.dots.forEach(function (q, i) { D.set([q[0], q[1], q[2], q[3], q[4], q[5], q[6]], i * 8); E[i * 32 + 28] = q[7][0]; E[i * 32 + 29] = q[7][1]; E[i * 32 + 30] = q[7][2]; E[i * 32 + 31] = clamp(q[8], 0, 1) * 255; });
       fill("dots", D, W.dots.length);
       W.shaded = "";
+      W.corned = null; corn_();
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       tidy();
       if (him.seen) resettle();
@@ -3555,6 +3657,8 @@
         else if (t.kind === "point") t.tops.forEach(function (q) { P.push([q[0], q[2], 0.6]); });
         else if (t.kind === "desk") P.push([t.x, t.z, 2.2]);
         else if (t.kind === "studio") P.push([t.x - 8.6, t.z + 12.6, 0.4], [t.x + 8.6, t.z + 12.6, 0.4]);
+        else if (t.kind === "pit") { P.push([t.x, t.z, 0.6], [t.x - 1.2, t.z, 0.4], [t.x + 1.2, t.z, 0.4]); for (var e_ = 0; e_ < 8; e_++) P.push([t.x + PIT.post * Math.cos((e_ + 0.5) * Math.PI / 4), t.z + PIT.post * Math.sin((e_ + 0.5) * Math.PI / 4), 0.24]); }
+        else if (t.kind === "field") P.push([t.x + 6.08, t.z + 0.5, 0.3]);
         else if (t.kind === "balloon" && t.r < 5) P.push([t.x, t.z, 2.7]);
         else if (t.kind === "farm" && t.r > 10) [[1, 6.4, 2.6], [17, -6, 0.5], [10.6, 3.6, 3.3], [10.6, 5.6, 3.3], [8.2, -6.4, 1.1], [-5.4, 6.6, 1.3], [-13.4, 7.0, 0.8], [-11.8, 7.0, 0.8], [7.7, -0.85, 0.9], [-1.7, -12.4, 0.3], [1.7, -12.4, 0.3]].forEach(function (q) { P.push([t.x + q[0], t.z + q[1], q[2]]); });
         else if (t.kind === "road") for (var x = t.box[0] + 1.4; x < t.box[1] - 0.4; x += 9) P.push([x, t.z, 0.7]);
@@ -3922,6 +4026,18 @@
       });
       return L;
     }
+    var swag = { part: null, y: 0 };
+    function swagPose(t) {
+      var up = [0, 1, 0], P = swag.part, k = 0.86 + 0.10 * W.swag, a = P.sack.at, size = kit.mPut(a[0] * (1 - k), 0, a[2] * (1 - k), k), ground;
+      if (car.on) return [[P.sack, mMul(carBase(), mMul(kit.mPut(-0.20, 0.80, 0.02, 1), size))]];
+      ground = mMul(kit.mPut(W.cam.x, you.y + you.soft, W.cam.z, 1), kit.mTurn(up, -you.turn, [0, 0, 0]));
+      return [[P.sack, mMul(mMul(ground, kit.mPut(0, swag.y, 0, 1)), mMul(kit.mTurn([0, 0, 1], 0.05 * Math.sin(you.step * 6.28318) * you.gait, a), size))], [P.rope, mMul(ground, kit.mPut(0, swag.y * 0.5, 0, 1))]];
+    }
+    function tow(dt) {
+      var s = Math.sin(you.turn), c_ = Math.cos(you.turn), x = W.cam.x + 0.20 * c_ - 0.80 * s, z = W.cam.z + 0.20 * s + 0.80 * c_, to = you.air ? 0 : clamp(Math.max(groundAt(x, z), W.flood - 0.18) - you.y, -0.5, 0.5);
+      swag.y += (to - swag.y) * (dt ? Math.min(1, dt * 12) : 1);
+    }
+    W.swagPose = swagPose;
     W.self = function (g) {
       var gl = W.gl, u = W.prog.main.u.u_m, m, c = W.cam, foot = !W.fly && !(W.go && W.go.far > 3);
       if (!you.part) return;
@@ -3931,7 +4047,12 @@
       function draw_(L) { L.forEach(function (q) { gl.uniformMatrix4fv(u, false, q[1]); gl.drawArrays(gl.TRIANGLES, q[0].first, q[0].n); }); }
       if (car.open > 0.02 && Math.hypot(car.x - W.view.x, car.z - W.view.z) < 260) { g.bind("car"); draw_(carPose(W.t)); }
       if (you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
+      if (W.swag && you.open > 0.5 && you.out > 0.15) {
+        if (!W.buf.swag) { var all = new Mesh(8192), Q = peddlers(all, W.phone), own = new Mesh(1024); swag.part = {}; ["sack", "rope"].forEach(function (k) { swag.part[k] = { first: own.n, n: Q[k].n, at: Q[k].at }; own.copy(all, Q[k].first, Q[k].n); }); upload("swag", own); }
+        tow(g.moving ? g.dt : 0); g.bind("swag"); draw_(swagPose(W.t));
+      }
       if (W.d.canary && bird.part && Math.hypot(LANDS.canary[0] - W.view.x, LANDS.canary[1] - W.view.z) < 300) { g.bind("bird"); draw_(birdPose(W.t)); if (g.moving && kit.sing && W.d.canary.state === "clear") kit.sing(Math.hypot(LANDS.canary[0] - W.view.x, LANDS.canary[1] - W.view.z)); }
+      if (W.n.corn && Math.hypot(LANDS.farm[0] + FIELD.at[0] - W.view.x, LANDS.farm[1] + FIELD.at[1] - W.view.z) < 170) { g.bind("corn"); gl.uniformMatrix4fv(u, false, kit.mPut(0, 0, 0, 1)); gl.drawArrays(gl.TRIANGLES, 0, W.n.corn); }
       if (trail.length) { m = strewn(); if (m.n) { upload("scraps", m); g.bind("scraps"); gl.uniformMatrix4fv(u, false, kit.mPut(0, 0, 0, 1)); gl.drawArrays(gl.TRIANGLES, 0, m.n); } }
       feet();
       stopped();
@@ -4008,7 +4129,7 @@
       return s.t + ": " + (s.kind === "held" ? "I'm " + s.side + (isNum(s.ret) ? ", " + kit.pct(s.ret, 1) : "") + "." : "I'm waiting to go " + s.side + (isNum(s.level) ? " at " + kit.px(s.level) : "") + ".");
     }
 
-    var HAVEN = [[LAMP.x, LAMP.z, 15], [LANDS.farm[0], LANDS.farm[1], 27]], SHALLOWS = 4.5, fate = seeded(90210);
+    var HAVEN = [[LAMP.x, LAMP.z, 15], [LANDS.farm[0], LANDS.farm[1], 27], [LANDS.farm[0] + FIELD.at[0], LANDS.farm[1] + FIELD.at[1], 10], [LANDS.pit[0], LANDS.pit[1], 13]], SHALLOWS = 4.5, fate = seeded(90210);
     W.health = vital(); W.wild = false; W.calm = 0; W.prowl = prowl; W.safe = safe; W.deep = deep;
     function safe(x, z, gap) { return HAVEN.some(function (q) { return Math.hypot(x - q[0], z - q[1]) < q[2] + (gap || 0); }); }
     function deep(x, z, r) { for (var i = 0; i < 9; i++) if (high(i ? x + r * Math.cos(i * 0.7854) : x, i ? z + r * Math.sin(i * 0.7854) : z) > W.flood + 0.02) return false; return true; }
@@ -4610,7 +4731,7 @@
       if (g.roost) { g.x = g.roost.x; g.z = g.roost.z; for (k = 0; k < Math.min(many, g.roost.seats.length); k++) g.list.push({ own: rnd(), turn: rnd() * 6.2832, x: g.roost.seats[k][0], y: g.roost.seats[k][1], z: g.roost.seats[k][2] }); }
       return g;
     }
-    var LOFTY = { balloon: [9, 120], farm: [23, 16], desk: [9, 9], views: [21, 9], mine: [26, 14], canary: [5, 10] };
+    var LOFTY = { balloon: [9, 120], farm: [23, 16], desk: [9, 9], views: [21, 9], mine: [26, 14], canary: [5, 10], pit: [9, 14] };
     function airy(x, y, z, gap) {
       return !W.towers.concat(W.solid).some(function (b) { return Math.abs(x - b.x) < b.a + gap && Math.abs(z - b.z) < b.c + gap && y < b.y1 + gap; }) && y > groundAt(x, z) + 0.4 && !Object.keys(LOFTY).some(function (k) { return y < LOFTY[k][1] + gap && Math.hypot(x - LANDS[k][0], z - LANDS[k][1]) < LOFTY[k][0] + gap; })
         && !(W.fleet || []).some(function (f) { return y < 18 + gap && Math.hypot(x - f.x, z - f.z) < 8 + gap; }) && !(Math.abs(z - LANDS.road[1]) < 8 + gap && Math.abs(x - LANDS.road[0] - 60) < 76);
@@ -5222,7 +5343,7 @@
       var n = t.n;
       return t.kind === "name" ? [t.t, n.held || "", n.held ? "vz-l-held " + n.held : n.sideboard ? "vz-l-side" : "vz-l-name", t.y1 + 1.4] : t.kind === "road" ? [t.step[0], kit.hours(t.step[2]), "vz-l-mark", t.top + 3] : t.kind === "ship" ? [t.s.short, t.s.say || "", "vz-l-mark", 7]
         : t.kind === "farm" && t.d ? [t.d.name, "", "vz-l-mark", t.y1 + 0.6] : t.kind === "balloon" ? [t.b.name || "ANT's balloon", t.b.say || "", "vz-l-mark", 9] : t.kind === "point" ? [t.p.about.charAt(0).toUpperCase() + t.p.about.slice(1), "", "vz-l-name", t.y1 + 0.9] : t.kind === "side" ? [t.who === "site" ? "The site's view" : "His view", "", "vz-l-mark", t.y1 + 0.5] : t.kind === "island" ? [t.d.name, t.d.stage || "", "vz-l-isle", 8]
-        : [{ lamp: "The lamp", balloon: "ANT's balloon", farm: "The farm", find: "The riverbed", mine: "The mine", studio: "The newsroom", dam: "The dam", canary: "The canary", desk: "His desk" }[t.kind], "", "vz-l-mark", Math.min(t.y1 || 5, 9) + 1];
+        : [{ lamp: "The lamp", balloon: "ANT's balloon", farm: "The farm", field: "The corn field", pit: "The Futures Market", find: "The riverbed", mine: "The mine", studio: "The newsroom", dam: "The dam", canary: "The canary", desk: "His desk" }[t.kind], t.kind === "pit" ? W.pays || "" : "", "vz-l-mark", Math.min(t.y1 || 5, 9) + 1];
     }
     function within(t) {
       var s = W.close || {}, q = t.kind === "strikes" ? W.things.filter(function (x) { return x.kind === "name" && x.t === t.t; })[0] : t;
@@ -5276,6 +5397,8 @@
         else if (t.kind === "balloon" && t.r > 5) put(3.2, t.x, t.y1 + 1.5, t.z, t.b.name || "ANT's balloon", "vz-l-mark", t, t.b.say || "");
         else if (t.kind === "farm" && t.d) { if (far < 46) put(3.55 + far / 1000, t.x, t.y1 + 0.6, t.z, t.d.name, "vz-l-mark", t); }
         else if (t.kind === "farm" && t.r > 10) { if (far > 46) put(3.6, t.x, 9, t.z, "The farm", "vz-l-mark", t); }
+        else if (t.kind === "field") { if (far < 90 && far > 9) put(3.61, t.x, t.y1 + 0.8, t.z, "The corn field", "vz-l-mark", t); else if (far <= 9) (W.crops || []).forEach(function (q, i) { if (q.say) put(3.54 + Math.abs(plotAt(i) - c.x) / 1000, plotAt(i), FIELD.top + (q.state === "empty" ? 0.9 : 2.3), t.z, q.say, "vz-l-name", null, "", !W.fly && plotBy() === i + 1); }); }
+        else if (t.kind === "pit") put(3.14, t.x, far < 26 && !high ? 4.6 : t.y1 + 0.7, t.z, "The Futures Market", "vz-l-mark", t, W.pays || "");
         else if (t.kind === "find" && t === W.firstFind) put(3.7, LANDS.river[0], 5, LANDS.river[1], "The riverbed", "vz-l-mark", t);
         else if (t.kind === "mine" && t.first) put(3.15, t.x, 14.5, t.z, "The mine", "vz-l-mark", t, t.d.n.today ? t.d.n.today + (t.d.n.today === 1 ? " find" : " finds") + " today" : "");
         else if (t.kind === "studio") { if (high || far > 48) put(3.12, t.x, t.y1 + 1, t.z, "The newsroom", "vz-l-mark", t, "on air"); }
@@ -5451,7 +5574,7 @@
       }
       c.addEventListener("pointerup", up);
       c.addEventListener("pointercancel", up);
-      c.addEventListener("pointerleave", function () { kit.hideTip(); W.hover = null; });
+      c.addEventListener("pointerleave", function () { kit.hideTip(); });
       c.addEventListener("dblclick", function (e) { var q = pickAt.apply(null, at(e).concat(true)); if (q) go(q); });
       c.addEventListener("wheel", function (e) { e.preventDefault(); zoom(-clamp(e.deltaY * (e.deltaMode ? 18 : 1), -160, 160) / 260); }, { passive: false });
     }
@@ -5546,7 +5669,10 @@
       bare: function (on) { W.bare = on; W.close = null; W.taken = null; kit.hideTip(); [].forEach.call(W.tagBox ? W.tagBox.querySelectorAll(".vz-l-near") : [], function (e) { e.remove(); }); wake(); }, moves: moves,
       events: function (on) { W.quiet = !on; wake(); },
       wild: function (on) { on = !!on; if (on !== W.wild) { W.wild = on; W.beasts = null; you.shove = null; W.stood = false; } W.lifeSaid = null; tell(); wake(); },
-      purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); }, mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
+      purse: function (p) { W.game = !!p; purse(W.health, p); tell(); wake(); },
+      crops: function (list, pays) { W.crops = list; W.pays = pays || ""; corn_(); wake(); }, plot: plotBy, inPit: inPit,
+      mended: function (how) { mend(W.health, how); tell(); wake(); }, calm: function (on) { W.calmed = !!on; }, shoo: shoo,
+      carry: function (n) { n = clamp(n | 0, 0, 4); if (n === (W.swag || 0)) return; W.swag = n; wake(); },
       group: function (id) { if (W.group === id) return; W.group = id; if (W.gl && !W.lost && W.d) build(); wake(); },
       call: function (on, cover) { him.called = on; him.came = false; him.cover = cover || 0; if (on) him.wait = 16; wake(); },
       thinks: function (on) { if (on !== him.thinks) { him.thinks = on; wake(); } },
