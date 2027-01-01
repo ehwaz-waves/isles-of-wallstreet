@@ -1023,91 +1023,6 @@
     limb([[-92, 1.02, 0.56, 0.15], [-80, 1.26, 0.22, 0.15], [-52, 1.24, -0.12, 0.145], [-18, 1.02, -0.42, 0.14], [22, 0.76, -0.68, 0.13], [70, 0.56, -0.90, 0.125], [124, 0.48, -1.08, 0.115], [180, 0.48, -1.26, 0.105], [236, 0.52, -1.44, 0.095], [288, 0.66, -1.62, 0.085], [326, 0.94, -1.72, 0.07], [350, 1.26, -1.58, 0.055], [358, 1.42, -1.28, 0.03]].filter(function (q, i) { return !few || i % 2 === 0; }).map(function (q) { var a = q[0] * Math.PI / 180; return [[q[1] * Math.cos(a), q[2], q[1] * Math.sin(a)], q[3]]; }), few ? 3 : 4, PINK);
   }
 
-  var HOUSE = { x: LAMP.x, z: LAMP.z, r: LAMP.r, deck: 33.75, wide: 9.4, light: 47, top: 54.8, turn: 45.3, foot: -11.55, lean: [0.22, 0.13], hand: [4.5, 1.7, 5.3], boxes: [[2.95, 0, 28], [5.7, 28, 35], [4.75, 35, 54.8]] };
-  function lighthouse(m, g, k, few) {
-    var x = HOUSE.x, z = HOUSE.z, T = Math.PI / 8, stone = rgb("#e6dcc6"), shade = rgb("#c4b89f"), dark = rgb("#74674f"), gold = goldOf(k), i, j, y, rnd = seeded(41);
-    function wide(v) { return 2.35 - 0.5 * clamp((v - 1) / 27, 0, 1); }
-    m.column(x, z, -3.2, 0.55, HOUSE.r, shade, { n: 8, turn: T, dark: 0.3, lid: stone });
-    m.column(x, z, 0.55, 1.0, 2.7, stone, { n: 8, turn: T, dark: 0.7 });
-    for (y = 1, i = 0; y < 28; y += 3, i++) m.column(x, z, y, Math.min(28, y + 3), wide(y + 3), i % 2 ? shade : stone, { n: 8, turn: T, foot: wide(y), dark: 0.8, open: true });
-    for (i = 0; i < 40; i++) {
-      var a0 = T + i * Math.PI / 4, a1 = a0 + Math.PI / 4, ya = 1 + i * 0.675, r0 = wide(ya) - 0.1, r1 = Math.min(HOUSE.r - 0.03, wide(ya) + 0.72), p = [[r0, a0], [r1, a0], [r1, a1], [r0, a1]].map(function (q) { return [x + q[0] * Math.cos(q[1]), z + q[0] * Math.sin(q[1])]; }), c = [x, ya, z];
-      m.face(p.map(function (q) { return [q[0], ya, q[1]]; }), stone, { out: [x, ya - 1, z] });
-      m.face(p.map(function (q) { return [q[0], ya - 0.4, q[1]]; }), dark, { shade: 0.6 });
-      m.face([[p[1][0], ya - 0.4, p[1][1]], [p[2][0], ya - 0.4, p[2][1]], [p[2][0], ya + 0.45, p[2][1]], [p[1][0], ya + 0.45, p[1][1]]], i % 2 ? stone : shade, { out: c });
-      g.face([[p[0][0], ya - 0.4, p[0][1]], [p[1][0], ya - 0.4, p[1][1]], [p[1][0], ya + 0.45, p[1][1]], [p[0][0], ya, p[0][1]]], dark, { shade: 0.8 });
-    }
-    for (y = 4; y < 28; y += 3) for (i = 0; i < 4; i++) {
-      var a = T + Math.PI / 8 + ((i * 2 + Math.floor(y / 3)) % 8) * Math.PI / 4, r = wide(y + 0.5) * Math.cos(Math.PI / 8) + 0.05, ox = Math.cos(a), oz = Math.sin(a);
-      m.face([[-0.2, 0], [0.2, 0], [0.2, 0.75], [0, 1.05], [-0.2, 0.75]].map(function (q) { return [x + ox * r - oz * q[0], y + 0.2 + q[1], z + oz * r + ox * q[0]]; }), rgb("#ffe0a0"), { glow: 0.9, out: [x, y, z] });
-    }
-    m.column(x, z, 28, 29.2, 2.2, shade, { n: 8, turn: T, foot: 1.85, dark: 0.7, open: true });
-    m.column(x, z, 29.2, 32.2, 5.3, dark, { n: 8, turn: T, foot: 2.2, dark: 0.5 });
-    for (i = 0; i < 8; i++) {
-      var b = T + i * Math.PI / 4, c0 = Math.cos(b), s0 = Math.sin(b), w = 0.22, q = [[1.85, 26.4], [5.45, 32.2], [1.9, 32.2]].map(function (v) { return [x + v[0] * c0, v[1], z + v[0] * s0]; });
-      [-w, w].forEach(function (e) { m.face(q.map(function (v) { return [v[0] - s0 * e, v[1], v[2] + c0 * e]; }), stone, { shade: [0.7, 1, 0.8] }); });
-      m.face([[q[0][0] - s0 * w, q[0][1], q[0][2] + c0 * w], [q[0][0] + s0 * w, q[0][1], q[0][2] - c0 * w], [q[1][0] + s0 * w, q[1][1], q[1][2] - c0 * w], [q[1][0] - s0 * w, q[1][1], q[1][2] + c0 * w]], stone, { shade: 0.85 });
-      g.column(x + 4.8 * c0, z + 4.8 * s0, 31.0, 31.7, 0.16, rgb("#ffd890"), { n: 4, glow: 1 });
-    }
-    m.column(x, z, 32.2, 33.0, 5.7, stone, { n: 8, turn: T, foot: 5.4, dark: 0.85 });
-    for (i = 0; i < 16; i++) { a = i * Math.PI / 8; m.column(x + 5.3 * Math.cos(a), z + 5.3 * Math.sin(a), 33.0, 33.95, 0.4, i % 2 ? shade : stone, { n: 4, turn: a + Math.PI / 4, dark: 0.8 }); }
-    m.column(x, z, 33.0, HOUSE.deck, 3.8, shade, { n: 12, foot: 4.2, dark: 0.7, lid: dark });
-    for (i = 0; i < 14; i++) {
-      var h0 = 1.5 + 0.55 * Math.sin(i * 1.9), h1 = 1.5 + 0.55 * Math.sin(((i + 1) % 14) * 1.9), a2 = i / 14 * 6.2832, a3 = (i + 1) / 14 * 6.2832;
-      m.face([[x + 2.93 * Math.cos(a2), 0.56, z + 2.93 * Math.sin(a2)], [x + 2.93 * Math.cos(a3), 0.56, z + 2.93 * Math.sin(a3)], [x + 2.05 * Math.cos(a3), 0.56 + h1, z + 2.05 * Math.sin(a3)], [x + 2.05 * Math.cos(a2), 0.56 + h0, z + 2.05 * Math.sin(a2)]], tint(gold, i % 2 ? 0.78 : 0.92), { out: [x, 0, z], shade: [0.7, 0.7, 1, 1], glow: 0.3 * burn(k) });
-      for (j = 0; j < (few ? 3 : 6); j++) {
-        var u = rnd(), v = 0.29 + rnd() * 0.65, b1 = a2 + (a3 - a2) * u, rr = 2.93 - 0.88 * v, hh = 0.6 + (h0 + (h1 - h0) * u) * v;
-        g.face(ring(x + rr * Math.cos(b1), hh + 0.06, z + rr * Math.sin(b1), 0.24, 6, rnd() * 3, [-0.34 * Math.cos(b1), -0.34 * Math.sin(b1)]), tint(gold, 0.95 + 0.3 * rnd()), { out: [x, 0, z], glow: 0.35 * burn(k) });
-      }
-    }
-  }
-  function tycoon(m, k, on, few) {
-    var gold = goldOf(k), shine = 0.36 * burn(k), rnd = seeded(97), worn = isNum(k) ? clamp((50 - k) / 50, 0, 1) : 0, green = rgb("#4f6a58"), N = few ? 7 : 10, i, j;
-    var FUR = rgb("#8f8478"), PALE = rgb("#d3c8b4"), PINK = rgb("#c4968b"), VEST = rgb("#5a3550"), VEST2 = rgb("#6b405f"), HAT = rgb("#1c1e24"), HAT2 = rgb("#2a2d35"), DARK = rgb("#15120f"), foot = HOUSE.foot, X = [1, 0, 0], Y = [0, 1, 0], hy = foot + 14.4;
-    function tone(v) { var c = tint(gold, v); return worn ? mix(c, green, worn * 0.55 * Math.pow(rnd(), 1.5)) : c; }
-    function loft(rings, n, col, o) {
-      o = o || {};
-      var P = rings.map(function (r) { var u = r[3] || X, v = r[4] || [0, 0, 1], out = []; for (var t = 0; t < n; t++) { var a = 6.28318 * (t + 0.5) / n, c = Math.cos(a) * r[1], q = Math.sin(a) * r[2]; out.push([0, 1, 2].map(function (i) { return r[0][i] + u[i] * c + v[i] * q; })); } return out; });
-      for (var g = 0; g < P.length - 1; g++) for (var t = 0; t < n; t++) {
-        var w = (t + 1) % n, A = P[g][t], B = P[g][w], C = P[g + 1][w], D = P[g + 1][t], c = mix(rings[g][0], rings[g + 1][0], 0.5), k_ = typeof col === "function" ? col(g, 6.28318 * (t + 1) / n) : col;
-        m.face([A, B, C, D], tint(k_, (t + g) % 2 ? 0.95 : 1.03), { out: c, thin: o.thin || 0.15, glow: o.glow, shade: 0.92 });
-      }
-      if (!o.open) { m.face(P[0], typeof col === "function" ? col(0, 0) : col, { out: rings[1][0], glow: o.glow }); m.face(P[P.length - 1], typeof col === "function" ? col(P.length - 2, 0) : col, { out: rings[rings.length - 2][0], glow: o.glow }); }
-    }
-    function limb(pts, n, col, o) { loft(tubed(pts), n, col, o); }
-    function front(a) { return Math.sin(a) > 0.30; }
-    loft([[[0, foot, -0.5], 4.0, 3.7], [[0, foot + 2.2, -0.5], 4.7, 4.5], [[0, foot + 5.4, -0.2], 4.3, 4.3], [[0, foot + 8.6, 0.1], 3.3, 3.3], [[0, foot + 11.0, 0.5], 2.5, 2.4], [[0, foot + 12.6, 0.9], 1.7, 1.7]], N, function (g, a) { return g === 4 ? front(a) ? PALE : FUR : g && front(a) ? (g % 2 ? VEST : VEST2) : FUR; });
-    [-1, 1].forEach(function (x) {
-      loft([[[x * 3.4, foot + 0.1, 0.6], 1.9, 2.7], [[x * 3.7, foot + 2.6, 0.8], 1.8, 2.5], [[x * 3.0, foot + 4.6, 0.6], 0.7, 1.2]], few ? 5 : 7, tint(FUR, 0.94));
-      loft([[[x * 2.6, foot + 0.35, 2.4], 0.9, 0.36, X, Y], [[x * 2.9, foot + 0.35, 4.4], 1.0, 0.34, X, Y], [[x * 3.0, foot + 0.2, 5.6], 0.55, 0.18, X, Y]], 5, PINK);
-    });
-    loft([[[0, hy + 0.3, -1.6], 1.1, 1.2, X, Y], [[0, hy + 0.4, 0.2], 2.35, 2.2, X, Y], [[0, hy, 2.4], 2.0, 1.85, X, Y], [[0, hy - 0.8, 4.6], 1.15, 1.05, X, Y], [[0, hy - 1.15, 6.3], 0.5, 0.45, X, Y]], few ? 6 : 8, function (g, a) { return g > 1 && Math.sin(a) < 0.1 ? PALE : FUR; });
-    m.column(0, 6.5, hy - 1.35, hy - 0.75, 0.42, PINK, { n: 5, foot: 0.5 });
-    [-1, 1].forEach(function (x) {
-      function disc(r, off, col) { var c = [x * 2.75, hy + 1.7, -0.3 + off], out = []; for (i = 0; i < 9; i++) { var a = 6.28318 * i / 9; out.push([c[0] + r * Math.cos(a) * 0.95, c[1] + r * Math.sin(a), c[2] - 0.45 * r * Math.cos(a)]); } m.face(out, col, { thin: 0.5 }); }
-      disc(1.75, 0, FUR); disc(1.25, 0.09, PINK); disc(1.75, -0.06, tint(FUR, 0.85));
-      loft([[[x * 1.55, hy + 0.75, 2.2], 0.20, 0.20, X, Y], [[x * 1.62, hy + 0.75, 2.62], 0.38, 0.42, X, Y], [[x * 1.62, hy + 0.72, 2.95], 0.16, 0.18, X, Y]], 5, DARK);
-      m.face([[x * 1.62 - 0.02, hy + 0.92, 2.98], [x * 1.62 + 0.14, hy + 0.92, 2.98], [x * 1.62 + 0.14, hy + 1.06, 2.92], [x * 1.62 - 0.02, hy + 1.06, 2.92]], rgb("#fff6dc"), { glow: 0.8 });
-      m.face([[x * 0.04, hy - 1.5, 5.75], [x * 0.38, hy - 1.5, 5.7], [x * 0.34, hy - 2.35, 5.85], [x * 0.06, hy - 2.35, 5.88]], rgb("#f6efdc"), { glow: 0.05 });
-      for (j = 0; j < (few ? 2 : 3); j++) m.face([[x * 0.75, hy - 0.95 - j * 0.12, 5.3], [x * 0.75, hy - 1.07 - j * 0.12, 5.3], [x * (3.5 - 0.2 * j), hy - 0.35 - j * 0.75, 4.9]], PALE, { thin: 0.8 });
-    });
-    function tilted(h, r) { return [[0.35 + 0.13 * h, hy + 2.05 + h, 0.05 - 0.04 * h], r, r]; }
-    loft([tilted(0, 3.5), tilted(0.32, 3.55)], few ? 8 : 12, HAT2);
-    loft([tilted(0.32, 2.2), tilted(2.4, 2.1), tilted(HOUSE.top - HOUSE.turn - hy - 2.05, 2.65)], few ? 8 : 12, function (g) { return g ? HAT : HAT2; });
-    loft([tilted(0.34, 2.32), tilted(1.55, 2.26)], few ? 8 : 12, tone(1.05), { open: true, glow: shine });
-    var L = HOUSE.hand, hand = [L[0], L[1] + 2.75, L[2]];
-    limb([[[2.3, foot + 10.4, 0.9], 1.0], [[4.7, foot + 10.2, 2.7], 0.8], [[hand[0], hand[1] - 0.1, hand[2] - 0.6], 0.55]], few ? 5 : 6, function (g) { return g ? FUR : tint(FUR, 0.95); });
-    limb([[[-2.3, foot + 10.4, 0.9], 1.0], [[-4.7, foot + 7.6, 2.2], 0.8], [[-2.5, foot + 6.6, 4.3], 0.5]], few ? 5 : 6, FUR);
-    [hand, [-2.2, foot + 6.6, 4.6]].forEach(function (h) { m.column(h[0], h[2], h[1] - 0.45, h[1] + 0.4, 0.5, PINK, { n: 5 }); });
-    for (i = 0; i < 9; i++) { var t = i / 8, cx = -2.0 + 4.1 * t, cy = foot + 5.5 + Math.pow(2 * t - 1, 2), cz = 4.95 - 0.13 * cx * cx, e = 0.36; m.face(i % 2 ? [[cx - e, cy, cz], [cx, cy - e * 0.7, cz], [cx + e, cy, cz], [cx, cy + e * 0.7, cz]] : [[cx - e * 0.5, cy - e, cz], [cx + e * 0.5, cy - e, cz], [cx + e * 0.5, cy + e, cz], [cx - e * 0.5, cy + e, cz]], tone(1.15), { glow: shine * 1.2, out: [cx, cy, 0] }); }
-    loft([[[2.35, foot + 5.2, 4.05], 0.78, 0.78, X, Y], [[2.42, foot + 5.2, 4.42], 0.82, 0.82, X, Y]], 8, tone(1.05), { glow: shine });
-    [[7.6, 0.264], [8.8, 0], [4.0, 1.0]].forEach(function (q) { loft([[[0, foot + q[0], 3.45 + q[1]], 0.32, 0.32, X, Y], [[0, foot + q[0], 3.75 + q[1]], 0.27, 0.27, X, Y]], 6, tone(1.2), { glow: shine }); });
-    m.column(L[0], L[2], L[1] - 1.35, L[1] - 1.05, 1.15, tone(0.9), { n: 6, glow: shine }); m.column(L[0], L[2], L[1] + 1.05, L[1] + 1.95, 0.22, tone(1.0), { n: 6, foot: 1.25, glow: shine }); m.column(L[0], L[2], L[1] + 1.95, L[1] + 2.75, 0.07, tone(0.8), { n: 4, glow: shine });
-    m.column(L[0], L[2], L[1] - 1.05, L[1] + 1.05, 0.80, on ? rgb("#ffe9b8") : tint(gold, 0.35), { n: 6, glow: on ? 1 : 0, open: true, dark: 0.95 });
-    for (i = 0; i < 6; i++) { var a = i * Math.PI / 3; m.column(L[0] + 0.98 * Math.cos(a), L[2] + 0.98 * Math.sin(a), L[1] - 1.05, L[1] + 1.05, 0.09, tone(0.95), { n: 3, open: true, glow: shine }); }
-    limb([[[0.5, foot + 0.8, -3.6], 0.72], [[2.2, foot + 0.55, -5.4], 0.6], [[4.4, foot + 0.35, -5.2], 0.52], [[6.4, foot - 0.4, -3.4], 0.45], [[7.1, foot - 2.6, -1.2], 0.36], [[6.9, foot - 5.0, 0.6], 0.28], [[6.3, foot - 6.6, 2.2], 0.2], [[6.9, foot - 6.9, 3.6], 0.08]], few ? 4 : 5, PINK);
-  }
-
   var BAY = 204, SEABED = -2.2, SNOW = 21;
   var RANGE = [[-180, 34], [-162, 44], [-140, 62], [-122, 46], [-110, 9], [-101, 0], [4, 0], [10, 38], [18, 52], [25, 22], [35, 12], [45, 20], [57, 46], [76, 66], [96, 44], [116, 68], [138, 50], [158, 30], [172, 26], [180, 34]];
   var KEEP = { road: 0, swans: 0, balloon: 22, farm: 27, river: 21, desk: 12, views: 20, mine: 37, studio: 19, dam: 26, canary: 7, pit: 13 }, EYES = [[0, 72, 178], [33, 72, 178], [-8, 80, 184]];
@@ -2839,8 +2754,8 @@
       draw_("flame", I(q.x, y + 0.80, q.z, 0.7 + 0.8 * burn_, f, 0.7 + 0.8 * burn_));
     }
     function lamp(m, mid, fine, eyes, greed) {
-      var here = ((eyes && eyes.names) || []).filter(function (e) { return W.d.names[e.key]; }), to = eyes && (eyes.names || []).map(function (e) { return [e, W.d.names[e.key]]; }).filter(function (e) { return e[1]; })[0], k = greed ? greed.value : null, was = [mid.n, fine.n], C = new Mesh(2048), L = W.lamp;
-      if (L === HOUSE) { lighthouse(m, mid, k, W.phone); tycoon(C, k, !!to, W.phone); } else { spire(m, mid, fine, k, !!to, W.phone); rat(C, W.phone); }
+      var here = ((eyes && eyes.names) || []).filter(function (e) { return W.d.names[e.key]; }), to = eyes && (eyes.names || []).map(function (e) { return [e, W.d.names[e.key]]; }).filter(function (e) { return e[1]; })[0], k = greed ? greed.value : null, was = [mid.n, fine.n], C = new Mesh(2048), L = LAMP;
+      spire(m, mid, fine, k, !!to, W.phone); rat(C, W.phone);
       W.near.mid.push([L.x, L.z, was[0], mid.n - was[0]]); W.near.fine.push([L.x, L.z, was[1], fine.n - was[1]]);
       upload("rat", C);
       var b = { x: L.x, z: L.z, a: L.r, c: L.r, wide: L.wide + 0.5, y0: 0, y1: L.top, boxes: L.boxes.map(function (q) { return [L.x - q[0], L.x + q[0], q[1], q[2], L.z - q[0], L.z + q[0]]; }) };
@@ -2866,19 +2781,15 @@
         var out = Math.sin(Math.PI * clamp(e, 0, 1));
         far = from.far + (legs[i].far - from.far) * e + 70 * out; y = from.y + (legs[i].y - from.y) * e; sure = i === legs.length - 1 ? ease((k - 0.6) / 0.3) : 0;
       } else if (moves()) yaw += 0.006 * Math.sin(t * 2.1) * Math.sin(t * 0.7);
-      var L = W.lamp;
+      var L = LAMP;
       return { yaw: yaw, lean: clamp(Math.atan2(L.turn - y, far) * L.lean[0], 0.02, L.lean[1]), to: [L.x + Math.sin(yaw) * far, y, L.z + Math.cos(yaw) * far], sure: sure };
     }
-    function turned(a) { var L = W.lamp; return mMul(kit.mPut(L.x, L.turn, L.z, 1), mMul(kit.mTurn([0, 1, 0], a.yaw, [0, 0, 0]), kit.mTurn([1, 0, 0], a.lean, [0, L.foot, 0]))); }
-    function lightAt(a) {
-      var L = W.lamp, p = L.hand, m = p && turned(a);
-      return p ? [0, 1, 2].map(function (i) { return m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]; }) : [L.x, L.light, L.z];
-    }
+    function turned(a) { var L = LAMP; return mMul(kit.mPut(L.x, L.turn, L.z, 1), mMul(kit.mTurn([0, 1, 0], a.yaw, [0, 0, 0]), kit.mTurn([1, 0, 0], a.lean, [0, L.foot, 0]))); }
     function shine(common, only) {
       var a = W.aim, c = W.view, gl = W.gl, P = [];
       if (!a || !a.to || W.rise < 0.98) return;
       function one(p, v, ink) { P.push([p, v, ink]); }
-      var s = lightAt(a), hung = !!W.lamp.hand, d = vsub(a.to, s), side = vnorm(vcross(d, vsub([c.x, c.y, c.z], s))), day = 1 - W.night, f = basis(), i;
+      var s = [LAMP.x, LAMP.light, LAMP.z], d = vsub(a.to, s), side = vnorm(vcross(d, vsub([c.x, c.y, c.z], s))), day = W.d.penned ? 1 : 1 - W.night, f = basis(), i;
       function out(k, w) { return s.map(function (v, i) { return v + d[i] * k + side[i] * w; }); }
       function stroke(p, q, wide, k) {
         var n = vnorm(vcross(vsub(q, p), vsub([c.x, c.y, c.z], p))), e = [p, q].map(function (o) { var w = wide * W.lens[1] / W.hh * Math.max(vdot(vsub(o, [c.x, c.y, c.z]), f.f), 1); return [-1, 1].map(function (z) { return o.map(function (v, i) { return v + n[i] * w * z; }); }); });
@@ -2898,15 +2809,15 @@
       }); });
       if (day > 0.02) {
         [1, -1].forEach(function (k) { for (i = 0; i < 9; i++) { var u = 0.05 + 0.95 * (i + 0.10 * dice(i, k, 5)) / 9, v = 0.05 + 0.95 * (i + 0.80 + 0.16 * dice(i, k, 6)) / 9; stroke(out(u, k * (2.1 + 2.5 * u)), out(v, k * (2.1 + 2.5 * v)), 1.1 + 0.6 * dice(i, k, 7), 1); } });
-        if (hung) rays(s, 2.4, 4.4, 16, 1, true); else rays(s, 4.7, 7.2, 18, 1);
-        rays(a.to, 6.2, 8.4, 15, a.sure, true);
+        rays(s, 4.7, 7.2, 18, 1); rays(a.to, 6.2, 8.4, 15, a.sure, true);
       }
       [[s, 5.5, 0.8], [a.to, 6.5, (0.5 - 0.36 * day) * a.sure]].forEach(function (q) {
         if (q[2] > 0.01) for (var i = 0; i < 14; i++) [null, i, i + 1].forEach(function (j) { var w = j / 14 * 6.2832; one(j === null ? q[0] : q[0].map(function (v, n) { return v + (f.r[n] * Math.cos(w) + f.u[n] * Math.sin(w)) * q[1]; }), j === null ? q[2] : 0); });
       });
-      var F = new Float32Array(P.length * 4), C = new Uint8Array(F.buffer), light = mix([255, 188, 72], [255, 226, 160], W.night);
+      var F = new Float32Array(P.length * 4), C = new Uint8Array(F.buffer), light = mix([255, 188, 72], [255, 226, 160], 1 - day);
       P.forEach(function (p, i) { F.set(p[0], i * 4); C.set((p[2] ? [44, 36, 42] : light).concat(p[1] * 255), i * 16 + 12); });
       common(W.prog.rays);
+      if (W.d.penned) gl.uniform1f(W.prog.rays.u.u_night, 0);
       fill("beam", F, P.length);
       only(2);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
@@ -3693,7 +3604,7 @@
     }
     function build() {
       var d = W.d, m = new Mesh(1 << 18), mid = new Mesh(1 << 16), fine = new Mesh(1 << 16), rays = [];
-      W.built = d; W.lamp = d.lighthouse ? HOUSE : LAMP;
+      W.built = d;
       W.keep = { all: [m, mid, fine], at: {} };
       W.things = []; W.towers = []; W.grid = []; W.dots = []; W.hub = null; W.looks = []; W.near = { mid: [], fine: [] }; W.solid = []; W.rocks = []; W.high = null; W.parts = []; W.pieces = []; W.talk = null; W.spoke = null; W.ore = []; W.spots = []; W.plots = [];
       shapes(d);
@@ -6217,7 +6128,7 @@
         W.taken = [].map.call(document.querySelectorAll(".vz-menu > *, .vz-read, .vz-say, .vz-panel:not(.hidden), .vz-bubble:not(.hidden), .vz-words:not(.hidden), .vz-pad, .vz-point > *, .vz-stick, .vz-jump, .vz-foot > *, .vz-who:not(.hidden), .vz-life:not(.hidden), .vz-wildbox, .tr-btn, .tr-box:not(.hidden)"), function (e) { var q = e.getBoundingClientRect(); return [q.left - o.left - 4, q.top - o.top - 4, q.right - o.left + 4, q.bottom - o.top + 4]; });
         W.taken.at = now;
       }
-      var used = W.taken.slice(), L_ = W.lamp, mid = W.solid.length && project(L_.x, (L_.deck + L_.top) / 2, L_.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (L_.top - L_.deck) / 2;
+      var used = W.taken.slice(), L_ = LAMP, mid = W.solid.length && project(L_.x, (L_.deck + L_.top) / 2, L_.z), big = mid && W.hh / (2 * W.lens[1] * mid[2]), up_ = big * (L_.top - L_.deck) / 2;
       if (mid && up_ > 5 && up_ < W.hh * 0.6) used.push([mid[0] - big * L_.wide, mid[1] - up_, mid[0] + big * L_.wide, mid[1] + up_]);
       var list = [], most = W.phone ? 16 : 34, calm = moves() && !W.go, kept = W.tagKept, next = W.tagKept = {};
       (W.rise < 0.7 ? [] : wanted()).map(function (q) {
@@ -6649,7 +6560,7 @@
   window.SystemViz.labels = { stoodBefore: stoodBefore, gapTo: gapTo, NAMED: NAMED, LEFT: LEFT };
   window.SystemViz.air = { AIRS: AIRS, airOf: airOf, TURNS: TURNS, BOLT: BOLT, bolt: bolt, HAPPENS: HAPPENS, SLOT: SLOT, lot: lot, canBe: canBe };
   window.SystemViz.land = { relief: relief, landform: landform, rimOf: rimOf, TERRACE: TERRACE, BLUFF: BLUFF, CRAGS: CRAGS, SKIRT: SKIRT, RANGE: RANGE, BAY: BAY, EYES: EYES, KEEP: KEEP, LANDS: LANDS };
-  window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, HOUSE: HOUSE, lighthouse: lighthouse, tycoon: tycoon, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
+  window.SystemViz.built = { deer: deer, bird_: bird_, BIRDS: BIRDS, DEER: DEER, sewer: sewer, etch: etch, sway: sway, songbird: songbird, songPose: songPose, CAGE: CAGE, walker: walker, fleece: fleece, blazer: blazer, WEAR: WEAR, SKINS: SKINS, HAIRS: HAIRS, worn: worn, sewYou: sewYou, portrait: portrait, hoverbike: hoverbike, LIFT: LIFT, FOOT: FOOT, LIP: LIP, FEET: FEET, LEGS: LEGS, strideOf: strideOf, gait: gait, leg: leg_, Mesh: Mesh, raise: raise, pad: pad, shortCol: shortCol, wallCol: wallCol, ship: ship, berth: berth, lane: lane, LANE: LANE, BEACH: BEACH, SIDE: SIDE, BUOYS: BUOYS, rigOf: rigOf, BULK: BULK, LAMP: LAMP, spire: spire, rat: rat, goldOf: goldOf, burn: burn, SHIELD: SHIELD, shell: shell, window_: window_, archOf: archOf };
   Object.assign(window.SystemViz.built, { HUNGER: HUNGER, hunger: hunger, appetite: appetite, starve: starve, relieve: relieve, bite: bite, sated: sated, PLANTS: PLANTS, herb: herb });
   Object.assign(window.SystemViz.built, { LIFE: LIFE, BEASTS: BEASTS, vital: vital, purse: purse, mend: mend, smite: smite, rouse: rouse, trickle: trickle, menagerie: menagerie, beastPose: beastPose, PITCH: PITCH, HAWKS: HAWKS, peddlers: peddlers, peddlerPose: peddlerPose });
 })();
