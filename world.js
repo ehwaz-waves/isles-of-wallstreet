@@ -6266,7 +6266,7 @@
       if (kit.others) {
         kit.others.list().forEach(function (o) {
           var q = mates[o.id], far = Math.hypot(o.x - c.x, o.z - c.z), says = o.said && far < 60;
-          if (q && far <= 90) out.push({ rank: (says ? 0.45 : 1.2) + far / 1000, x: o.x, y: q.tag.y, z: o.z, text: says ? o.said : o.nick, cls: says ? "vz-l-said" : "vz-l-name vz-l-mate", t: null, sub: says ? o.nick : o.muted ? "muted" : "", keep: true, walks: q.tag });
+          if (q && far <= 160) out.push({ rank: (says ? 0.2 : 0.3) + far / 1000, x: o.x, y: q.tag.y, z: o.z, text: says ? o.said : o.nick, cls: says ? "vz-l-said" : "vz-l-name vz-l-mate", t: null, sub: says ? o.nick : o.muted ? "muted" : "", keep: true, walks: q.tag });
         });
         var mine = kit.others.mine(); if (mine) out.push({ rank: 0.44, x: myTalk.x, y: myTalk.y, z: myTalk.z, text: mine, cls: "vz-l-said", t: null, sub: "", keep: true, walks: myTalk });
         kit.others.signs().forEach(function (q) { var far = Math.hypot(q.x - c.x, q.z - c.z); if (far < 70) put(3.5 + far / 1000, q.x, groundAt(q.x, q.z) + 2.2, q.z, q.t, "vz-l-name vz-l-sign", null, q.nick); });

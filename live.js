@@ -1,11 +1,12 @@
 "use strict";
 (function (root) {
   var ADDRESS = "wss://a27o2hy3frcszdznwxviqcl6ny.appsync-realtime-api.us-east-2.amazonaws.com/event/realtime", T = root.Tournament;
-  var K = { epoch: 600000, send: 1000, still: 30000, gone: 75000, idle: 300000, said: 8000, early: 100000, cell: 64, span: 10, greet: 5000, signs: 60000 };
-  var L = { want: false, on: false, as: null, chat: false, why: "", hooks: null, conns: [], tickets: {}, others: {}, signs: [], signsAt: 0, muted: {}, sent: null, last: 0, greet: 0, touched: Date.now(), where: null, lag: 0, asking: false, retry: 0, timer: 0, mine: null, drew: 0, self: null };
+  var K = { epoch: 600000, send: 1000, still: 30000, gone: 75000, idle: 300000, said: 8000, early: 100000, cell: 64, span: 10, greet: 5000, signs: 60000, crowd: 50 };
+  var L = { want: false, on: false, as: null, chat: false, why: "", hooks: null, conns: [], tickets: {}, others: {}, signs: [], signsAt: 0, muted: {}, sent: null, last: 0, greet: 0, touched: Date.now(), where: null, lag: 0, asking: false, retry: 0, timer: 0, mine: null, drew: 0, self: null, nick: null };
 
   function b64u(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function now() { return Date.now() + L.lag; }
+  function seen() { return L.as === "play" || L.as === "visit"; }
   function epochOf(t) { return Math.floor(t / K.epoch); }
   function cellOf(x, z) { var f = function (v) { return Math.max(0, Math.min(2 * K.span, Math.floor(v / K.cell) + K.span)); }; return f(x) + "-" + f(z); }
   function around(cell) { var q = cell.split("-").map(Number), out = [], i, j; for (i = -1; i <= 1; i++) for (j = -1; j <= 1; j++) if (q[0] + i >= 0 && q[1] + j >= 0 && q[0] + i <= 2 * K.span && q[1] + j <= 2 * K.span) out.push((q[0] + i) + "-" + (q[1] + j)); return out; }
@@ -46,7 +47,7 @@
     if (ns === "talk") { if (o && typeof e.t === "string") o.said = { text: e.t.slice(0, 80), until: t + K.said }; return; }
     if (e.q === 1) { delete L.others[e.i]; return; }
     if (typeof e.n !== "string" || ![e.x, e.y, e.z, e.r].every(num)) return;
-    if (L.as === "play" && (!o || cellOf(o.to.x, o.to.z) !== cellOf(e.x, e.z))) L.greet = 1;
+    if (seen() && (!o || cellOf(o.to.x, o.to.z) !== cellOf(e.x, e.z))) L.greet = 1;
     if (!o) o = L.others[e.i] = { id: e.i, nick: e.n.slice(0, 20), cur: { x: e.x, y: e.y, z: e.z, r: e.r }, v: [0, 0], said: null };
     else if (Math.hypot(e.x - o.to.x, e.z - o.to.z) > 40) { o.v = [0, 0]; o.cur = { x: e.x, y: e.y, z: e.z, r: e.r }; }
     else if (t > o.at) { o.v = [(e.x - o.to.x) / Math.max(0.2, (t - o.at) / 1000), (e.z - o.to.z) / Math.max(0.2, (t - o.at) / 1000)]; if (Math.hypot(o.v[0], o.v[1]) > 30) o.v = [0, 0]; }
@@ -66,9 +67,9 @@
     L.conns.forEach(function (q) { if (q.ready && L.where && q.at !== cellOf(L.where.x, L.where.z)) join(q); });
     Object.keys(L.others).forEach(function (id) { if (t - L.others[id].at > K.gone) delete L.others[id]; });
     c = L.conns.filter(function (q) { return q.t.e === e && q.ready && !q.dead; })[0];
-    if (L.as === "play" && c && p) {
+    if (seen() && c && p) {
       var s = L.sent, moved = !s || Math.hypot(p.x - s.x, p.z - s.z) > 0.3 || Math.abs(p.y - s.y) > 0.3 || Math.abs(angle(p.r - s.r)) > 0.12 || p.m !== s.m;
-      if (moved && t - L.last >= K.send || t - L.last >= K.still || L.greet && t - L.last >= K.greet) { send(c, p, 0); L.sent = p; L.last = t; L.greet = 0; }
+      if (moved && t - L.last >= K.send * (Object.keys(L.others).length > K.crowd ? 2 : 1) || t - L.last >= K.still || L.greet && t - L.last >= K.greet) { send(c, p, 0); L.sent = p; L.last = t; L.greet = 0; }
     }
     if (t - L.signsAt > K.signs) { L.signsAt = t; T.signs().then(function (v) { L.signs = v && v.live ? v.signs : []; }, function () {  }); }
   }
@@ -77,7 +78,7 @@
   function ask() {
     L.asking = true;
     (T.who() && !L.watching ? T.live() : T.watch()).then(function (t) {
-      L.asking = false; L.why = ""; L.lag = t.now - Date.now(); L.as = t.as; L.chat = !!t.chat; L.mine = t.id || null; L.tickets[t.e] = t;
+      L.asking = false; L.why = ""; L.lag = t.now - Date.now(); L.as = t.as; L.chat = !!t.chat; L.mine = t.id || null; L.nick = t.nick || null; L.tickets[t.e] = t;
       if (L.want && !L.conns.some(function (q) { return q.t.e === t.e && !q.dead; })) open(t);
       Object.keys(L.tickets).forEach(function (k) { if (ends(L.tickets[k]) < now()) delete L.tickets[k]; });
     }, function (x) {
@@ -88,11 +89,12 @@
   }
   function leave(why) {
     var e = epochOf(now()), c = L.conns.filter(function (q) { return q.t.e === e && q.ready && !q.dead; })[0];
-    if (c && L.as === "play" && L.where) send(c, L.where, 1);
+    if (c && seen() && L.where) send(c, L.where, 1);
     L.conns.forEach(function (q) { setTimeout(function () { shut(q); }, 300); });
     L.conns = []; L.tickets = {}; L.others = {}; L.on = false; L.sent = null; L.self = null;
     if (typeof why === "string") { L.want = false; L.why = why; clearInterval(L.timer); L.timer = 0; }
   }
+  root.addEventListener("pagehide", function () { leave(); });
   function back() { L.touched = Date.now(); }
   ["keydown", "pointerdown", "touchstart", "wheel"].forEach(function (k) { root.addEventListener(k, back, { passive: true }); });
 
@@ -109,11 +111,11 @@
 
   root.Live = {
     world: { list: list, signs: function () { return L.on ? L.signs : []; }, mine: function () { return L.self && L.self.until > Date.now() ? L.self.text : null; }, mute: function (id) { if (L.others[id]) { if (L.muted[id]) delete L.muted[id]; else L.muted[id] = true; } return !!L.muted[id]; } },
-    start: function (hooks) { if (L.as === "watch" && T.who()) { L.tickets = {}; L.conns.forEach(shut); L.conns = []; L.as = null; }
+    start: function (hooks) { if (L.as && (L.as === "play") !== !!T.who()) { leave(); L.as = null; }
       L.hooks = hooks; L.want = true; L.watching = false; L.touched = Date.now(); L.why = ""; L.retry = 0; L.signsAt = 0; if (!L.timer) L.timer = setInterval(tick, 250); tick(); },
     stop: function () { leave("off"); },
     again: function () { L.tickets = {}; L.conns.forEach(shut); L.conns = []; L.retry = 0; },
-    state: function () { return { on: L.on, as: L.as, chat: L.chat, near: Object.keys(L.others).length, why: L.why, at: L.where ? cellOf(L.where.x, L.where.z) : null }; },
+    state: function () { return { on: L.on, as: L.as, nick: L.nick, chat: L.chat, near: Object.keys(L.others).length, why: L.why, at: L.where ? cellOf(L.where.x, L.where.z) : null }; },
     say: function (text) {
       if (!L.on || !L.chat || !L.where) return Promise.reject(new Error("You can't chat here now."));
       return T.say(text, cellOf(L.where.x, L.where.z)).then(function (v) { L.self = { text: v.said, until: Date.now() + K.said }; return v; });
