@@ -28,20 +28,21 @@
   function mark() { var a = new Uint8Array(12); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
   function fail(why, status) { var e = new Error(why); e.status = status; return e; }
   var OPEN = { board: 1, watch: 1, signs: 1 }, tab = null;
-  function ask(path, body) {
+  function ask(path, body, last) {
     if (answer() !== true && !(answer() === null && OPEN[path] === 1)) return Promise.reject(fail("You can't enter the tournament.", 0));
     var init = { method: body ? "POST" : "GET", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error" };
     if (body) init.body = JSON.stringify(body);
+    if (last) init.keepalive = true;
     return fetch(HOME + path, init).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (v) { if (r.ok) return v; throw fail(v && typeof v.why === "string" ? v.why : "The tournament answered " + r.status + ".", r.status); });
     }, function () { throw fail("The tournament can't be reached now. The game here goes on.", 0); });
   }
-  function signed(path, more) {
+  function signed(path, more, last) {
     var k = kept(), b;
     if (!k) return Promise.reject(fail("You haven't entered the tournament in this browser.", 401));
     b = { key: k.key };
     Object.keys(more || {}).forEach(function (x) { b[x] = more[x]; });
-    return ask(path, b).catch(function (e) { if (e.status === 401) forget(); throw e; });
+    return ask(path, b, last).catch(function (e) { if (e.status === 401) forget(); throw e; });
   }
   function twice(path, more) { return signed(path, more).catch(function (e) { if (e.status !== 0) throw e; return signed(path, more); }); }
   root.Tournament = {
@@ -60,6 +61,7 @@
     watch: function () { tab = tab || mark(); return ask("watch", { tab: tab }); },
     say: function (text, cell) { return signed("say", { text: text, cell: cell }); },
     sign: function (pack, x, z) { return signed("sign", { pack: pack, x: x, z: z }); },
-    signs: function () { return ask("signs"); }
+    signs: function () { return ask("signs"); },
+    trade: function (what, more, last) { var b = { do: what }; Object.keys(more || {}).forEach(function (x) { b[x] = more[x]; }); return signed("trade", b, last); }
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

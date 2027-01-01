@@ -327,7 +327,7 @@
   function most() { var best = null, top = -1; Object.keys(D.companies).forEach(function (t) { if (height(t) > top) { top = height(t); best = D.companies[t].name; } }); return best; }
   function key() {
     return h("div", null, h("h2", null, "How to read it"), h("dl", { class: "vz-key" }, D.key.map(function (k) { return [h("dt", null, h("span", { class: "vz-k vz-k-" + k.mark, "aria-hidden": "true" }), k.name), h("dd", null, k.here, k.full ? h("i", null, "In the full version: " + k.full + ".") : null)]; })),
-      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries in Fly or on the bike, and sprints on foot and Space jumps. In Fly you ride a glider, seen from behind, and Walk sets you down under it, or at the nearest shore. On foot, Q unfolds the hover bike and folds it up again, V looks through your own eyes, and beside the paper trader E shows where what he says is from. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is. Music plays a tune of our own once you press it, and Sounds are the steps, the bike, the glider, the splashes, the creatures, a chime for each pack and a crunch for each bite. With Survival on, E eats the plant or the ripe corn you stand at, and P pauses the game."),
+      h("h3", null, "Getting about"), h("p", { class: "small" }, "W A S D or the arrows move you, R and F go up and down, Shift hurries in Fly or on the bike, and sprints on foot and Space jumps. In Fly you ride a glider, seen from behind, and Walk sets you down under it, or at the nearest shore. On foot, Q unfolds the hover bike and folds it up again, V looks through your own eyes, and beside the paper trader E shows where what he says is from. On a phone, the ring in the corner walks and the round button jumps. Labels off: walk up to a thing to see what it is. The speaker opens the volume, with Music, a tune of our own once you press it, and Sounds: the steps, the bike, the glider, the splashes, the creatures, a chime for each pack and a crunch for each bite. On a phone More, in the bar, holds the rest of the buttons over the world. With Survival on, E eats the plant or the ripe corn you stand at, and P pauses the game."),
       ui.d ? ui.world.controller(function (on) { ui.upside = on; keepEars(); }) : null,
       h("p", { class: "small muted" }, "The full version is private and lives on prices that may not be passed on. This one is made of free public figures, and of share prices a day late that Databento lets be shown."));
   }
@@ -544,12 +544,12 @@
   }
   function coRule(R) { return "Corn: a seed costs " + usd(R.seed) + ", is ripe at the same time the next day, keeps a day after that, and then spoils. A ripe crop brings " + usd(R.pays) + " at the Futures Market, moved by how much " + R.fund_name + " (" + R.fund + ") rose or fell on its last day; without that price it's " + usd(R.pays) + ". " + R.plots + " plots. A seed that would leave less than a pack costs isn't sold. In the score, and when you're broke, a crop counts at what its seed cost until it's sold. With Survival on, a ripe crop can be eaten in its plot instead, for a bite: then it brings nothing."; }
   function poShop() {
-    var now = Date.now(), v = po.g.view(now), t = po.tower, can = !!t && po.g.offer(BY[t], now).can, corn = t ? null : coAct(v.farm), eat = !t && coEats(v.farm), tour = tnOn() && !!window.Tournament.who(), say = [v.belt.length, t, can, ui.open === "potions", corn && corn.text, corn && corn.no, eat, tour, ui.open === "tour"].join();
+    var now = Date.now(), v = po.g.view(now), t = po.tower, may = poMay(), o = t ? po.g.offer(BY[t], now) : null, can = !!o && (o.can || o.ask), corn = t ? null : coAct(v.farm), eat = !t && coEats(v.farm), tour = tnOn() && !!window.Tournament.who(), say = [v.belt.length, t, can, ui.open === "potions", corn && corn.text, corn && corn.no, eat, tour, ui.open === "tour", may].join();
     if (ui.shop.getAttribute("data-say") === say) return;
     var had = ui.shop.contains(document.activeElement) ? document.activeElement.getAttribute("data-panel") || "pack" : null;
     ui.shop.setAttribute("data-say", say);
     ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money (B)", "data-pad": "Menu", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
-    if (t) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", on its share price of the day before, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
+    if (t && may !== false) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", on its share price of the day before, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
     if (corn) ui.shop.appendChild(h("button", { type: "button", class: corn.no ? "po-buy" : "po-buy po-can", title: corn.title, on: { click: function () { var q = coAct(po.g.farm(Date.now())); if (q) q.go(); } } }, corn.text));
     if (eat) ui.shop.appendChild(h("button", { type: "button", class: "po-buy", "data-po": "eat", title: "Survival: a bite, and this crop isn't sold (E)", on: { click: function () { coEat(po.plot); } } }, "Eat it, for a bite"));
     if (t && tour) ui.shop.appendChild(h("button", { type: "button", "data-panel": "tour", "aria-expanded": ui.open === "tour" ? "true" : "false", title: "A pack for the tournament, drawn and filled by its server at the next close", on: { click: function () { if (ui.open === "tour") shut(); else show("tour", tnPanel()); } } }, "Tournament pack at " + t));
@@ -559,11 +559,11 @@
   function poAgain() {
     poShop();
     if (ui.open !== "potions") return;
-    var made = poPanel(), y = ui.panel.scrollTop, a = document.activeElement, key = a && ui.panel.contains(a) ? a.getAttribute("data-po") : null, b;
+    var made = poPanel(), y = ui.panel.scrollTop, a = document.activeElement, on = a && ui.panel.contains(a) ? a.getAttribute("data-po") ? "data-po" : a.getAttribute("data-tn") ? "data-tn" : null : null, key = on && a.getAttribute(on), b;
     if (made.textContent === ui.panel.lastChild.textContent && made.getAttribute("data-side") === ui.panel.lastChild.getAttribute("data-side")) return;
     ui.panel.lastChild.replaceWith(made);
     ui.panel.scrollTop = y;
-    b = key && ui.panel.querySelector('[data-po="' + key + '"]:not([disabled])');
+    b = key && ui.panel.querySelector("[" + on + '="' + key + '"]:not([disabled])');
     if (b) b.focus({ preventScroll: true }); else if (key) ui.panel.querySelector(".vz-x").focus({ preventScroll: true });
   }
   function poSeed() { var a = new Uint8Array(12); if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a); else for (var i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 256); return [].map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
@@ -576,6 +576,7 @@
   }
   function poSell(id) { var r = po.g.sell(Date.now(), id); po.err = r.why || ""; poAgain(); }
   function poFell() {
+    if (typeof trLive === "function" && trLive()) trCancel("creature");
     var lost = !!po.g && po.g.fell(Date.now());
     ui.wakes = lost ? "Caught: your belt is gone, the bank is back to " + usd(po.g.rules.start) : "Caught: you wake somewhere else";
     if (lost) { po.fresh = 0; po.err = ""; coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
@@ -592,7 +593,7 @@
     if (ui.open === "potions") { shut(); return; }
     var first = po.tower ? "pack" : po.plot || po.pit ? "farm" : "";
     poOpen(first);
-    ((first && ui.panel.querySelector(first === "pack" ? '.po-side [aria-pressed="true"]:not([disabled])' : '[data-po^="seed"]:not([disabled]), [data-po="harvest"]:not([disabled])')) || ui.panel.querySelector(".vz-x")).focus({ preventScroll: true });
+    ((first && ui.panel.querySelector(first === "pack" ? '.po-side [aria-pressed="true"]:not([disabled]), [data-tn="month"]' : '[data-po^="seed"]:not([disabled]), [data-po="harvest"]:not([disabled])')) || ui.panel.querySelector(".vz-x")).focus({ preventScroll: true });
   }
   var poS = null, PO_TIMES = { up: 0.7, tear: 0.55, out: 0.9, turn: 0.55 };
   function poScene(b) {
@@ -701,7 +702,8 @@
   function poRow(b, i) {
     return h("li", { class: "po-b" + (po.fresh === b.id ? " po-new" : ""), "data-n": String(i + 1) }, poBottle(b, i), h("div", null, h("b", null, poName(b)), h("div", { class: "small" }, poTier(b.tier), h("span", { class: "muted" }, " \u00b7 " + poLeft(b))),
       h("div", { class: "small" }, "Paid " + usd(b.paid) + (b.state === "filling" ? "" : isNum(b.worth) ? ", worth " + usd(b.worth) + " " : ""), poRet(b)),
-      b.why ? h("div", { class: "small muted" }, b.why) : b.state === "selling" ? h("div", { class: "small muted" }, "Sold at the first price after you pressed: the next step, within five minutes.") : b.lapsed ? h("div", { class: "small muted" }, "No price came for its sale, so it was called off.") : null), h("div", { class: "po-act" }, h("kbd", { "aria-hidden": "true" }, i + 1), poSellBtn(b)));
+      b.why ? h("div", { class: "small muted" }, b.why) : b.state === "selling" ? h("div", { class: "small muted" }, "Sold at the first price after you pressed: the next step, within five minutes.") : b.lapsed ? h("div", { class: "small muted" }, "No price came for its sale, so it was called off.") : null,
+      b.trade ? h("div", { class: "small muted" }, "On a trade: it can't be sold till that's over.") : b.came ? h("div", { class: "small muted" }, "It came by a trade: paid by the one who drew it.") : null), h("div", { class: "po-act" }, h("kbd", { "aria-hidden": "true" }, i + 1), poSellBtn(b)));
   }
   function poSide(key) { return po.pick && po.pick.at === key ? po.pick.side : "surprise"; }
   function poSides(o, key, side, name) {
@@ -711,8 +713,25 @@
   function poChances(o) {
     return h("table", { class: "po-ch" }, h("tbody", null, o.chances.map(function (c) { return h("tr", null, h("td", null, poTier(c.key)), h("td", { class: "muted" }, c.days[1] === 0 ? "expires today" : c.days[0] + " to " + c.days[1] + " days left"), h("td", { class: "num" }, c.n ? part(c.p) : "none today")); })));
   }
+  var poAge = { month: "", year: "", err: "" }, poAsked = null;
+  function poMay() { return window.Login ? window.Login.may() : window.Tournament ? window.Tournament.may() : poAsked; }
+  function poBorn(month, year) {
+    var n = new Date();
+    if (window.Login) return window.Login.born(month, year);
+    if (window.Tournament) return window.Tournament.born(month, year);
+    if (poAsked === null) poAsked = (n.getFullYear() - year) * 12 + (n.getMonth() + 1 - month) > 13 * 12;
+    return poAsked;
+  }
+  function poAged(month, year) {
+    var b;
+    poBorn(month, year); poAgain();
+    b = ui.open === "potions" && ui.panel.querySelector(poMay() === true ? '.po-side [aria-pressed="true"]:not([disabled]), [data-po="buy"]:not([disabled])' : ".vz-x");
+    if (b) b.focus({ preventScroll: true });
+  }
   function poPack(now) {
-    var t = po.tower, k = t && BY[t], R = po.g.rules, o = k && po.g.offer(k, now), side = k ? poSide(k) : "", x = o && o.sides.filter(function (s) { return s.key === side; })[0], q = k ? ui.market.quote(k, now) : null, near = k ? null : poNear();
+    var t = po.tower, k = t && BY[t], R = po.g.rules, may = poMay(), o = k && po.g.offer(k, now), side = k ? poSide(k) : "", x = o && o.sides.filter(function (s) { return s.key === side; })[0], q = k ? ui.market.quote(k, now) : null, near = k ? null : poNear();
+    if (may === false) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small" }, "You can't buy packs here. Potions you already have can still be sold, or run to their end."));
+    if (k && may !== true) return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), bornAsk(poAge, poAgain, poAged));
     if (!k) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, ui.market && ui.market.feed ? "Every company's building sells packs, on its share price of the day before: walk up to one on foot." + (near ? " The nearest: " + near + "." : "") : "The shop is shut: this visit has no share prices. Your belt is kept, and nothing on it is settled until they're back."));
     return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + ", drawn at random, priced by a formula from its share price" + (q && !q.old ? " of " + day(q.of) + ", replayed," : "") + " and its own swings: no market has this price. Every pack puts " + usd(R.pack) + " in."),
       o.can ? poSides(o, k, side, t) : null, x.can ? poChances(x) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : null,
@@ -730,7 +749,7 @@
       h("p", { class: "small" }, (v.begun ? "The score: the bank, the belt at what it would sell for now, and corn at what its seed cost. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
   }
   function poPast(v) {
-    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "No price came: dollars back", gone: "It left the game: dollars back", lost: "Lost: a creature got you" }[q.how]; }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
+    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return ({ sold: "Sold", expired: "Expired", void: "No price came: dollars back", gone: "It left the game: dollars back", lost: "Lost: a creature got you", traded: "Traded away" }[q.how] || "") + (q.came ? " (it came by a trade)" : ""); }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
   }
   function poRules() {
     var R = po.g.rules, c = Math.round(R.cost * 100);
@@ -892,13 +911,13 @@
   function lvOn() { return !!window.Live && tnOn(); }
   function lvGo(b) {
     if (!lvOn() || window.Tournament.may() === false || !ui.world) return;
-    (b ? Promise.resolve(b) : window.Tournament.board()).then(function (x) { if (x && x.open) window.Live.start({ where: function () { return ui.world.state.here(); } }); else window.Live.stop(); lvShow(); }, function () {  });
+    (b ? Promise.resolve(b) : window.Tournament.board()).then(function (x) { if (x && x.open) window.Live.start({ where: function () { return ui.world.state.here(); }, trade: trHeard }); else window.Live.stop(); lvShow(); }, function () {  });
   }
   function lvCan() { var q = lvOn() && window.Live.state(); return !!q && q.on && q.chat && q.as === "play"; }
   function lvSignable() { var q = lvOn() && window.Live.state(), at = q && q.on && q.as === "play" && ui.world && ui.world.state.here(); return !!at && at.m === 0 && !!at.dry; }
   function lvPanel(me) {
     var q = window.Live.state(), T = window.Tournament;
-    return h("section", { class: "lv-who" }, h("p", { class: "small" }, !q.on ? (q.why || "Nobody else is in the world with you now.") : q.as === "play" ? "In the world with the others: " + many(q.near, "player") + " near you." + (q.chat ? " Enter, or Say, speaks to them; a click on one mutes them for you." : "") : q.as === "visit" ? "In the world with the others as " + q.nick + ": " + many(q.near, "player") + " near you. Players who've entered talk and put up signs." : "You watch the players near you. Players who've entered talk and put up signs."),
+    return h("section", { class: "lv-who" }, h("p", { class: "small" }, !q.on ? (q.why || "Nobody else is in the world with you now.") : q.as === "play" ? "In the world with the others: " + many(q.near, "player") + " near you." + (q.chat ? " Enter, or Say, speaks to them; a click on one gives Trade and Mute." : "") : q.as === "visit" ? "In the world with the others as " + q.nick + ": " + many(q.near, "player") + " near you. Players who've entered talk and put up signs." : "You watch the players near you. Players who've entered talk and put up signs."),
       me && me.thirteen === false && !T.quiet() ? button("Chat with the players near", function () { tn.twice = true; tnDraw(); }) : me && me.thirteen === false ? h("p", { class: "small muted" }, "Chat stays shut in this browser.") : null);
   }
   function lvBar() {
@@ -915,7 +934,7 @@
     lv.line = h("div", { class: "lv-line hidden" }, lv.input, h("button", { type: "button", class: "first", on: { click: send } }, "Say"), lv.err);
     lv.say = h("button", { type: "button", class: "lv-say hidden", "aria-label": "Say something to the players near", on: { click: function () { if (lv.open) lvClose(); else lvOpen(); } } }, "Say");
     lv.bar = h("div", { class: "lv-bar" }, lv.say, lv.line, lv.note);
-    setInterval(lvShow, 1000);
+    setInterval(lvShow, 1000); setInterval(trTick, 500);
     return lv.bar;
   }
   function lvShow() { if (!lv.bar) return; var can = lvCan(); lv.say.classList.toggle("hidden", !can || lv.open); if (!can && lv.open) lvClose(); }
@@ -926,6 +945,155 @@
     lv.note.textContent = m ? t.nick + " is muted for you. A click on them again, and you hear them." : "You hear " + t.nick + " again.";
     lv.note.classList.remove("hidden");
     clearTimeout(lv.timer); lv.timer = setTimeout(function () { lv.note.classList.add("hidden"); }, 4000);
+  }
+
+  var tr = { t: null, ask: null, them: null, nick: "", err: "", said: "", busy: false, polled: 0, lost: 0, done: null, owed: null, gone: false, started: false, shown: null, sent: 0 };
+  var TRADE = { near: 6, away: 14, lost: 12000, every: 3000, wait: 30000 };
+  function trOn() { var q = lvOn() && !tr.gone && window.Live.state(); return !!q && q.on && q.as === "play" && q.chat && q.trades && !!po.g; }
+  function trLive() { return !!tr.t && /^(asked|open|sure)$/.test(tr.t.state); }
+  function trCall(what, more, last) { var q = window.Live.state(), m = { cell: q.at || undefined }; Object.keys(more || {}).forEach(function (k) { m[k] = more[k]; }); return window.Tournament.trade(what, m, last); }
+  function trWords(list) {
+    return list.length ? list.map(function (p) { return poName(p) + " to " + day(p.expiry) + " (" + po.g.rules.chances.filter(function (q) { return q.key === p.tier; })[0].name.toLowerCase() + ")"; }).join(", ") : "nothing";
+  }
+  function trMate(t, keep) {
+    if (!keep) tr.err = "";
+    if (ui.open === "mate") ui.open = "";
+    var may = trOn(), visitor = /^Visitor \d{4}$/.test(t.nick), far = may ? window.Live.far(t.id) : null, why = !may ? null : visitor ? "A visitor who hasn't entered the tournament doesn't trade." : trLive() ? "You're in a trade already." : far === null ? "They're out of sight." : far > TRADE.near ? "Walk up to them first: they're " + Math.round(far) + " m away." : null;
+    show("mate", h("div", { class: "tr" }, h("h2", null, t.nick), may && !visitor ? h("p", { class: "small" }, "Trade potions with them: each of you puts potions from your belt on your half, both Accept, both confirm, and it's done for both at once. Pretend money, and never on a board.") : null,
+      tr.err ? h("p", { class: "small po-err", role: "alert" }, tr.err) : null,
+      h("p", { class: "ac-line" }, may ? h("button", { type: "button", class: "first", "data-tr": "ask", disabled: why || tr.busy ? "" : null, on: { click: function () { trAsk(t); } } }, "Trade") : null,
+        h("button", { type: "button", "data-tr": "mute", on: { click: function () { lvMute(t); trMate(t); ui.panel.querySelector('[data-tr="mute"]').focus({ preventScroll: true }); } } }, window.Live.muted(t.id) ? "Hear them again" : "Mute")),
+      why ? h("p", { class: "small muted" }, why) : window.Live.muted(t.id) ? h("p", { class: "small muted" }, "Muted for you, on this visit: you don't see what they say, nor their asks to trade.") : null));
+  }
+  function trAsk(t) {
+    tr.busy = true; tr.err = ""; tr.said = ""; tr.them = t.id; tr.nick = t.nick; tr.sent = Date.now();
+    trCall("ask", { to: t.id }).then(function (v) { tr.busy = false; trGot(v); trOpen(); }, function (x) { tr.busy = false; tr.err = x.message; if (x.status === 404) tr.gone = true; trMate(t, true); });
+  }
+  function trLook() { tr.polled = Date.now(); tr.busy = true; return trCall("look").then(function (v) { tr.busy = false; trGot(v); }, function (x) { tr.busy = false; if (x.status === 404) tr.gone = true; }); }
+  function trGot(v) {
+    if (!v || typeof v !== "object") return;
+    if (v.trade) { tr.t = v.trade; tr.them = v.trade.them || tr.them; tr.nick = v.trade.with || tr.nick; }
+    else if ("trade" in v && (trLive() || v.ended)) trEnd(v.ended && v.ended.why || "");
+    if (v.ask !== undefined) trAskBar(v.ask);
+    if (tr.t && tr.t.state === "off") trEnd(tr.t.why);
+    if (tr.t && tr.t.state === "done") trSwap();
+    if (trLive() && tr.t.state !== "asked") {
+      var want = tr.t.mine.map(function (p) { return p.id; }).sort().join(), now = po.g.state().packs.filter(function (p) { return p.trade === tr.t.id && !p.how; }).map(function (p) { return p.id; }).sort().join();
+      if (want !== now) po.g.hold(tr.t.id, tr.t.mine.map(function (p) { return p.id; }), Date.now());
+    } else if (!trLive() && po.g.release()) poAgain();
+    trPoint(); trDraw();
+  }
+  function trEnd(why) {
+    po.g.release(tr.t ? tr.t.id : undefined);
+    tr.t = null; tr.lost = 0; tr.said = "The trade is off. " + (why || ""); tr.err = "";
+    if (ui.open !== "trade") lvTell(tr.said);
+    poAgain();
+  }
+  function trSwap() {
+    var t = tr.t;
+    if (!t) return;
+    if (tr.done !== t.id) { tr.done = t.id; po.g.swap(t.id, t.mine, t.theirs, Date.now()); tr.said = "Done. You gave " + trWords(t.mine) + ", and got " + trWords(t.theirs) + "."; if (ui.open !== "trade") lvTell(tr.said); }
+    tr.owed = t.id; tr.t = null;
+    trCall("got", { id: t.id }).then(function () { tr.owed = null; }, function () {  });
+    poAgain(); poShop();
+  }
+  function trPut(ids) {
+    var t = tr.t, put = po.g.hold(t.id, ids, Date.now()), give;
+    if (put.why) { tr.err = put.why; trDraw(); return; }
+    give = po.g.state().packs.filter(function (p) { return ids.indexOf(p.id) >= 0 && !p.how; }).map(po.g.offered);
+    trStep("put", { give: give });
+  }
+  function trStep(what, more) {
+    var t = tr.t, m = { v: t.v };
+    Object.keys(more || {}).forEach(function (k) { m[k] = more[k]; });
+    tr.busy = true; tr.err = ""; trDraw();
+    trCall(what, m).then(function (v) { tr.busy = false; trGot(v); }, function (x) { tr.busy = false; tr.err = x.message; trLook(); });
+  }
+  function trCancel(why, last) {
+    if (!trLive()) return;
+    var p = trCall("cancel", { why: why }, last);
+    if (last) { p.catch(function () {  }); return; }
+    tr.busy = true;
+    p.then(function (v) { tr.busy = false; trGot(v); }, function (x) { tr.busy = false; tr.err = x.message; trLook(); });
+  }
+  function trAskBar(a) {
+    if (a && window.Live.muted(a.by)) { trCall("answer", { id: a.id, yes: false }).catch(function () {  }); a = null; }
+    if (a && tr.ask && tr.ask.id === a.id) return;
+    if (a) a.until = Date.now() + TRADE.wait;
+    tr.ask = a || null; tr.shown = null;
+    trPoint();
+  }
+  function trPoint() {
+    var box = ui.stage && ui.stage.querySelector(".vz-point"), a = tr.ask, back = !a && trLive() && ui.open !== "trade", key = a ? "ask" + a.id : back ? "back" : "";
+    if (!box || tr.shown === key) return;
+    tr.shown = key; box.replaceChildren();
+    if (a) add(box, h("div", { class: "tr-ask", role: "status" }, h("span", null, a.from + " asks to trade potions with you."), h("span", { class: "tr-two" }, h("button", { type: "button", class: "first", "data-tr": "yes", on: { click: function () { trAnswer(true); } } }, "Trade"), h("button", { type: "button", "data-tr": "no", on: { click: function () { trAnswer(false); } } }, "No"))));
+    else if (back) add(box, h("div", { class: "tr-ask" }, h("button", { type: "button", class: "first", "data-tr": "back", on: { click: trOpen } }, "Back to the trade" + (tr.nick ? " with " + tr.nick : ""))));
+  }
+  function trAnswer(yes) {
+    var a = tr.ask;
+    if (!a) return;
+    trAskBar(null); tr.them = a.by; tr.nick = a.from; tr.err = ""; tr.said = "";
+    trCall("answer", { id: a.id, yes: yes }).then(function (v) { trGot(v); if (yes) trOpen(); }, function (x) { lvTell(x.message); });
+    ui.stage.focus({ preventScroll: true });
+  }
+  function trHeard() { if (tr.busy) tr.polled = 0; else trLook(); }
+  function trTick() {
+    var now = Date.now(), far;
+    trPoint();
+    if (!tr.started && trOn()) { tr.started = true; trLook(); }
+    if (tr.owed && !tr.busy && now - tr.polled > 30000) trLook();
+    if (tr.ask && now > tr.ask.until) trAskBar(null);
+    if (!trLive() && !tr.ask || tr.busy) return;
+    if (trLive() && tr.t.state !== "asked" && tr.them) {
+      far = window.Live.far(tr.them);
+      if (far === null) { tr.lost = tr.lost || now; if (now - tr.lost > TRADE.lost) { tr.lost = 0; trCancel("away"); return; } } else tr.lost = 0;
+      if (far !== null && far > TRADE.away) { trCancel("away"); return; }
+    }
+    if (now - tr.polled > TRADE.every) trLook();
+  }
+  function trOpen() { if (ui.open !== "trade") show("trade", h("div", { class: "po tr" })); trPoint(); trDraw(); }
+  function trDraw() {
+    if (ui.open !== "trade") return;
+    var el = ui.panel.querySelector(".tr"), a = document.activeElement, had = a && el && el.contains(a) ? a.getAttribute("data-tr") : null, b;
+    if (!el) return;
+    el.replaceChildren(); add(el, trBody());
+    b = had && el.querySelector('[data-tr="' + had + '"]:not([disabled])');
+    if (b) b.focus({ preventScroll: true });
+  }
+  function trBody() {
+    var t = tr.t, now = Date.now(), v = po.g.view(now), R = po.g.rules, head = h("h2", null, "Trade" + (t && t.with ? " with " + t.with : tr.nick ? " with " + tr.nick : "") + " ", h("span", { class: "po-pretend" }, "Pretend money")), off = button("Call it off", function () { trCancel("off"); });
+    var err = tr.err ? h("p", { class: "small po-err", role: "alert" }, tr.err) : null;
+    if (!t) return [head, h("p", { class: "lead" }, tr.said || "No trade now."), h("p", { class: "ac-line" }, button("Close", shut, "first"), button("Your potions", function () { poOpen(""); }))];
+    if (t.state === "asked") return [head, h("p", { class: "lead" }, "Waiting for " + (t.with || tr.nick) + " to say yes\u2026"), h("p", { class: "small muted" }, "They have " + Math.max(0, Math.round((TRADE.wait - (now - (tr.sent || now))) / 1000)) + " seconds to answer."), err, h("p", { class: "ac-line" }, off)];
+    var mine = t.mine, theirs = t.theirs, ids = mine.map(function (p) { return p.id; }), room = v.belt.length - mine.length + theirs.length, full = room > R.belt, says = h("p", { class: "small tr-state", role: "status" }, trState(t));
+    if (t.state === "sure") return [head, h("p", { class: "lead" }, "Check the whole trade once more."),
+      h("dl", { class: "tr-words" }, h("dt", null, "You give"), h("dd", null, trWords(mine)), h("dt", null, "You get"), h("dd", null, trWords(theirs))),
+      h("p", { class: "small muted" }, "Nothing else changes hands. It's done for both of you at once, or not at all. What you get is yours to keep, sell or trade on, " + acWhere() + ". Pretend money, and never on the tournament's board."), says, err,
+      h("p", { class: "ac-line" }, h("button", { type: "button", class: "first", "data-tr": "confirm", disabled: tr.busy || t.sure.me ? "" : null, on: { click: function () { trStep("confirm"); } } }, t.sure.me ? "Confirmed" : "Confirm"), off)];
+    return [head, h("div", { class: "tr-halves" }, trHalf("You give", mine, "back"), trHalf("You get", theirs, null)),
+      h("section", null, h("h3", null, "From your belt"), v.belt.some(function (b) { return ids.indexOf(b.id) < 0; }) ? h("ol", { class: "po-belt" }, v.belt.filter(function (b) { return ids.indexOf(b.id) < 0; }).map(function (b, i) { return trRow(b, i, "add"); })) : h("p", { class: "small muted" }, "Nothing more on it.")),
+      says, full ? h("p", { class: "small" }, "Your belt would hold " + room + ", and it takes " + R.belt + ": give more, or ask for less.") : null, err,
+      h("p", { class: "ac-line" }, h("button", { type: "button", class: "first", "data-tr": "accept", disabled: tr.busy || t.ok.me || full || !mine.length && !theirs.length ? "" : null, on: { click: function () { trStep("accept"); } } }, t.ok.me ? "Accepted" : "Accept"), off),
+      h("p", { class: "small muted" }, "Any change takes away both Accepts. Walk away, meet a creature or shut the page, and it's off.")];
+  }
+  function trState(t) {
+    var who = t.with || "They";
+    if (t.state === "sure") return (t.sure.me ? "You confirmed. " : "") + (t.sure.them ? who + " confirmed." : "Waiting for " + who + " to confirm.");
+    return t.ok.me && t.ok.them ? "Both accepted." : t.ok.me ? "You accepted. Waiting for " + who + "." : t.ok.them ? who + " accepted." : "Nobody has accepted yet.";
+  }
+  function trHalf(title, list, act) { return h("section", { class: "tr-half" }, h("h3", null, title), list.length ? h("ol", { class: "po-belt" }, list.map(function (p, i) { return trRow(p, i, act); })) : h("p", { class: "small muted" }, "Nothing yet.")); }
+  function trRow(p, i, act) {
+    var now = Date.now(), t = tr.t, key = (act || "theirs") + i, b = act === "add" ? p : po.g.bottle(Object.assign({ sellAsked: null }, p, { id: p.id || i + 1 }), now), why = null, ids = t.mine.map(function (q) { return q.id; });
+    if (act === "add") why = po.g.noGive(po.g.state().packs.filter(function (q) { return q.id === p.id; })[0], now, t.id) || (ids.length >= po.g.rules.belt ? "A half holds " + po.g.rules.belt + "." : null);
+    return h("li", { class: "po-b" }, poBottle(Object.assign({}, b, { id: key }), key), h("div", null, h("b", null, poName(b)), h("div", { class: "small" }, poTier(b.tier), h("span", { class: "muted" }, " \u00b7 to " + day(b.expiry))), h("div", { class: "small" }, isNum(b.worth) ? "Worth " + usd(b.worth) + " now" : "Paid " + usd(b.paid)), why ? h("div", { class: "small muted" }, why) : null),
+      act ? h("div", { class: "po-act" }, h("button", { type: "button", "data-tr": act + "-" + i, disabled: why || tr.busy || t.state !== "open" ? "" : null, "aria-label": (act === "add" ? "Put on your half: " : "Take back: ") + poName(b), on: { click: function () { trPut(act === "add" ? ids.concat([p.id]) : ids.filter(function (id) { return id !== p.id; })); } } }, act === "add" ? "Add" : "Take back")) : null);
+  }
+  window.addEventListener("pagehide", function () { if (trLive()) trCancel("closed", true); else if (tr.ask) trCall("answer", { id: tr.ask.id, yes: false }, true).catch(function () {  }); });
+  function lvTell(text) {
+    if (!lv.note) return;
+    lv.note.textContent = text; lv.note.classList.remove("hidden");
+    clearTimeout(lv.timer); lv.timer = setTimeout(function () { lv.note.classList.add("hidden"); }, 6000);
   }
 
   var ac = { el: null, anew: true, month: "", year: "", err: "", sure: 0, out: false, shown: false };
@@ -1008,10 +1176,44 @@
     return h("button", { type: "button", class: "vz-names", "aria-pressed": on ? "true" : "false", title: "Names over everything, or only on what you stand before", on: { click: function () { ui.bare = !ui.bare; ui.world.bare(ui.bare); ui.names.replaceChildren(labels()); ui.names.firstChild.focus(); } } }, "Labels");
   }
   function events() { return h("button", { type: "button", class: "vz-haps", "aria-pressed": ui.quiet ? "false" : "true", title: "Fog, shooting stars, northern lights, blown leaves and the animals: they come by lot and mean nothing", on: { click: function () { ui.quiet = !ui.quiet; ui.world.events(!ui.quiet); ui.haps.replaceChildren(events()); ui.haps.firstChild.focus(); } } }, "Events"); }
-  function music() { return h("button", { type: "button", class: "vz-tune", "aria-pressed": ui.music ? "true" : "false", title: ui.music ? "Stop the tune" : "A tune of our own, dark and whimsical: it starts as you press this", on: { click: function () { ui.music = !ui.music; ui.world.music(ui.music); keepEars(); ui.tunes.replaceChildren(music()); ui.tunes.firstChild.focus(); } } }, "Music"); }
-  function sounds() { return h("button", { type: "button", class: "vz-fx", "aria-pressed": ui.sounds ? "true" : "false", title: "Steps, the hover bike, splashes, the creatures as they strike, and a chime for each pack", on: { click: function () { ui.sounds = !ui.sounds; ui.world.sounds(ui.sounds); keepEars(); ui.noises.replaceChildren(sounds()); ui.noises.firstChild.focus(); } } }, "Sounds"); }
-  function keepEars() { if (po.g && (ui.music || !ui.sounds || ui.upside || po.g.prefs())) po.g.prefs({ music: ui.music, sounds: ui.sounds, upside: ui.upside }); }
-  function creatures() { return h("button", { type: "button", class: "vz-wild", "aria-pressed": ui.tame ? "false" : "true", title: "Creatures: a game that means nothing: sharks in deep water, four kinds on land, and the bagholders. On land they come for you only while you walk; a shark bites on the hover bike too", on: { click: function () { ui.tame = !ui.tame; ui.world.wild(!ui.tame); ui.beasts.replaceChildren(creatures()); ui.beasts.firstChild.focus(); } } }, "Creatures"); }
+  function music() { return h("button", { type: "button", class: "vz-tune", "aria-pressed": ui.music ? "true" : "false", title: ui.music ? "Stop the tune" : "A tune of our own, dark and whimsical: it starts as you press this", on: { click: function () { ui.music = !ui.music; ui.world.music(ui.music); keepEars(); ui.tunes.replaceChildren(music()); ui.tunes.firstChild.focus(); if (ui.ears) earsSay(); } } }, "Music"); }
+  function sounds() { return h("button", { type: "button", class: "vz-fx", "aria-pressed": ui.sounds ? "true" : "false", title: "Steps, the hover bike, splashes, the creatures as they strike, and a chime for each pack", on: { click: function () { ui.sounds = !ui.sounds; ui.world.sounds(ui.sounds); keepEars(); ui.noises.replaceChildren(sounds()); ui.noises.firstChild.focus(); if (ui.ears) earsSay(); } } }, "Sounds"); }
+  function keepEars() { if (po.g && (ui.music || !ui.sounds || ui.upside || ui.vol < 1 || po.g.prefs())) po.g.prefs({ music: ui.music, sounds: ui.sounds, upside: ui.upside, volume: ui.vol }); }
+  function speaker(k, note) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    [["viewBox", note ? "0 0 32 24" : "0 0 24 24"], ["width", note ? "27" : "20"], ["height", "20"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { svg.setAttribute(a[0], a[1]); });
+    function line(d, cls) { var q = document.createElementNS(NS, "path"); q.setAttribute("d", d); q.setAttribute("class", cls); svg.appendChild(q); }
+    line("M3 9h4l5-4.5v15L7 15H3z", "vz-body");
+    if (!k) line("M15.5 9l5.5 6M21 9l-5.5 6", "vz-wave");
+    if (k > 0) line("M15 9a4 4 0 0 1 0 6", "vz-wave");
+    if (k > 1) line("M17.8 6.2a8 8 0 0 1 0 11.6", "vz-wave");
+    if (note) line("M28.5 3.5v9.2a2.3 2.3 0 1 1-1.4-2.1V3.5z", "vz-body");
+    return svg;
+  }
+  function earsSay() {
+    var on = ui.vol > 0 && (ui.music || ui.sounds), k = !on ? 0 : ui.vol > 0.5 ? 2 : 1, said = !(ui.music || ui.sounds) ? "off" : !ui.vol ? "silent" : [ui.music ? "music on" : "music off", ui.sounds ? "sounds on" : "sounds off", "volume " + Math.round(ui.vol * 100) + "%"].join(", ");
+    ui.ears.icon.replaceChildren(speaker(k, ui.music && on));
+    ui.ears.icon.setAttribute("aria-label", "Sound: " + said); ui.ears.icon.title = "Sound: " + said;
+    ui.ears.word.textContent = !ui.vol ? "Silent" : Math.round(ui.vol * 100) + "%";
+    ui.ears.slide.setAttribute("aria-valuetext", !ui.vol ? "silent" : Math.round(ui.vol * 100) + "%");
+  }
+  function earsOpen(on) {
+    var e = ui.ears, had = e.pop.contains(document.activeElement);
+    e.open = !!on; e.pop.classList.toggle("hidden", !on); e.icon.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { moreOpen(false); e.slide.focus({ preventScroll: true }); } else if (had) e.icon.focus({ preventScroll: true });
+  }
+  function volSet(v) { ui.vol = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100; ui.world.volume(ui.vol, true); keepEars(); earsSay(); }
+  function earsBox() {
+    var e = { open: false };
+    e.icon = h("button", { type: "button", class: "vz-vol", "aria-expanded": "false", "aria-controls": "vz-vol", on: { click: function () { earsOpen(!e.open); } } });
+    e.slide = h("input", { type: "range", min: "0", max: "100", step: "5", value: String(Math.round(ui.vol * 100)), "aria-label": "Volume", on: { input: function () { volSet(+e.slide.value / 100); } } });
+    e.word = h("span", { class: "vz-vol-at" });
+    e.pop = h("div", { class: "vz-vol-pop hidden", id: "vz-vol", role: "group", "aria-label": "Sound", on: { keydown: function (ev) { if (ev.key === "Escape") { ev.stopPropagation(); earsOpen(false); } } } },
+      h("label", { class: "vz-vol-row" }, h("span", null, "Volume"), e.slide, e.word), h("div", { class: "vz-vol-sw" }, ui.tunes, ui.noises));
+    e.el = h("span", { class: "vz-ears" }, e.icon, e.pop);
+    return e;
+  }
+  function creatures() { return h("button", { type: "button", class: "vz-wild", "aria-pressed": ui.tame ? "false" : "true", title: "Creatures: a game that means nothing: sharks in deep water, five kinds on land, and the bagholders. On land they come for you only while you walk; a shark bites on the hover bike too", on: { click: function () { ui.tame = !ui.tame; ui.world.wild(!ui.tame); ui.beasts.replaceChildren(creatures()); ui.beasts.firstChild.focus(); } } }, "Creatures"); }
   function healthBar() { return h("div", { class: "vz-life hidden", role: "status" }, h("span", { class: "sr-only" }), h("div", { class: "vz-hp", "aria-hidden": "true" }, h("b", null, "Health"), h("span", { class: "vz-pips" }, h("i")), h("b", { class: "vz-of" }), h("span", { class: "vz-pretend" }, "game")), fedRow(), h("p", { class: "hidden", "aria-hidden": "true" })); }
   function survival() { return h("button", { type: "button", class: "vz-food", "aria-pressed": ui.fed && !ui.fed.on ? "false" : "true", title: "Survival: a game that means nothing. Three bites every 30 minutes while this page is open: plants on the islands, or your corn", on: { click: function () { ui.world.survival(!(ui.fed && ui.fed.on)); ui.food.replaceChildren(survival()); ui.food.firstChild.focus(); } } }, "Survival"); }
   function fedRow() {
@@ -1047,6 +1249,7 @@
     setTimeout(function () { if (ui.lived) health(ui.lived); }, 2600);
   }
   function health(q) {
+    if (ui.lived && q.now < ui.lived.now && trLive()) trCancel("creature");
     var el = ui.life, hp = el.children[1], pips = hp.children[1], way = { ahead: "\u2191", behind: "\u2193 behind you.", left: "\u2190", right: "\u2192" }[q.side] || "", f = ui.fed && ui.fed.on ? ui.fed : null;
     el.classList.toggle("hidden", !q.show && !f); hp.classList.toggle("hidden", !q.show);
     if (q.woke) {
@@ -1097,6 +1300,22 @@
     return s;
   }
   function touch() { return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches); }
+  var FOLD = "(max-width: 700px), (pointer: coarse) and (max-height: 540px)";
+  function folded() { return !!(window.matchMedia && window.matchMedia(FOLD).matches); }
+  function moreOpen(on) {
+    if (!ui.more) return;
+    var had = ui.fold.contains(document.activeElement) && !on;
+    ui.fold.classList.toggle("vz-open", !!on); ui.more.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { earsOpen(false); var first = ui.fold.querySelector("button, select, a[href]"); if (first) first.focus({ preventScroll: true }); } else if (had && ui.folded) ui.more.focus({ preventScroll: true });
+  }
+  function lay() {
+    var f = folded(), menu = ui.fold.parentNode;
+    ui.folded = f;
+    if (f) { menu.insertBefore(ui.ears.el, ui.fold); ui.fold.insertBefore(ui.src, ui.fold.firstChild); }
+    else { ui.fold.insertBefore(ui.ears.el, ui.food.nextSibling); ui.more.parentNode.insertBefore(ui.src, ui.more); moreOpen(false); }
+    ui.more.classList.toggle("hidden", !f);
+    ui.stage.classList.toggle("vz-folded", f);
+  }
   function leap() {
     if (!touch() || typeof ui.world.jump !== "function") return null;
     return h("button", { type: "button", class: "vz-jump hidden", on: { pointerdown: function (e) { e.preventDefault(); ui.world.jump(); }, click: function (e) { if (!e.detail) ui.world.jump(); } } }, "Jump");
@@ -1127,30 +1346,45 @@
     ui.foot = h("div", { class: "vz-foot hidden" }); ui.shop = h("div", { class: "po-shop" });
     ui.names = h("span"); ui.haps = h("span"); ui.beasts = h("span"); ui.tunes = h("span"); ui.noises = h("span"); ui.food = h("span"); ui.life = healthBar();
     var kept = po.g ? po.g.prefs() : null;
-    if (kept) { ui.music = kept.music; ui.sounds = kept.sounds; ui.upside = kept.upside; }
+    if (kept) { ui.music = kept.music; ui.sounds = kept.sounds; ui.upside = kept.upside; ui.vol = kept.volume; }
+    if (!isNum(ui.vol)) ui.vol = 1;
+    ui.ears = earsBox();
     ui.world = window.SystemViz({ h: kitH, mMul: mMul, mPut: mPut, mTurn: mTurn, mLook: mLook, mLens: mLens, mFlat: mFlat, isDark: dark, moves: moves, away: function () { return false; }, tipContent: tipContent, showTip: showTip, hideTip: hideTip, hours: hours, pct: pct, px: String,
-      model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board, others: window.Live ? window.Live.world : null });
+      model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board, others: window.Live ? window.Live.world : null, knobs: function () { return ui.more ? [ui.more] : []; } });
     var him = ui.world.state.him;
     talk.foot = bubble.lastChild; talk.touch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     bubble.addEventListener("click", function () { if (him.near) source(); });
     Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
-      h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, ui.food, ui.tunes, ui.noises, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
-        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
+      h("div", { class: "vz-menu" }, seg, ui.names, ui.fold = h("div", { class: "vz-fold", id: "vz-fold" }, ui.haps, ui.beasts, ui.food, ui.ears.el, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
+        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); })))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
     modes(seg); add(ui.names, labels()); add(ui.haps, events()); add(ui.beasts, creatures()); add(ui.tunes, music()); add(ui.noises, sounds());
-    document.getElementById("bar").replaceChildren.apply(document.getElementById("bar"), [opener("hello", "About", hello), opener("sources", "Sources", sources), acOn() ? h("span", { class: "ac-bar" }, acButtons()) : null, tnOn() ? opener("tour", tnLabel(), tnPanel) : null].filter(Boolean).concat([h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0")]));
+    ui.src = opener("sources", "Sources", sources);
+    ui.more = h("button", { type: "button", class: "vz-more-btn hidden", "aria-expanded": "false", "aria-controls": "vz-fold", title: "Everything else over the world", on: { click: function () { moreOpen(!ui.fold.classList.contains("vz-open")); } } }, "More");
+    document.getElementById("bar").replaceChildren.apply(document.getElementById("bar"), [opener("hello", "About", hello), ui.src, ui.more, acOn() ? h("span", { class: "ac-bar" }, acButtons()) : null, tnOn() ? opener("tour", tnLabel(), tnPanel) : null].filter(Boolean).concat([h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0")]));
     ui.stage.world = ui.world;
     ui.world.state.more = signs;
     ui.world.state.onlife = health; ui.world.state.onfed = fed; ui.world.state.onate = ate; ui.world.state.onfell = poFell; ui.world.state.onpitch = pitch; ui.world.state.reading = function () { return ui.open; };
     var failed = function () { document.getElementById("bar").replaceChildren(); flat("Your browser can't draw this world: it needs WebGL."); };
     var ok = ui.world.mount(view, d, { say: say, tags: tags, bubble: bubble, words: slip, foot: foot, fail: failed, near: function () { if (reading()) shut(); else source(); }, belt: poByPad, mode: function () { modes(seg); }, watch: function () { show("sources", sources()); },
-      pick: function (q) { if (q && q.t.kind === "mate") lvMute(q.t); else if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
+      pick: function (q) { if (q && q.t.kind === "mate") trMate(q.t); else if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
     if (!ok) return;
     ui.d = d;
-    ui.world.upside(ui.upside); ui.world.dress(); ui.world.wild(true); ui.world.music(ui.music); ui.world.sounds(ui.sounds);
+    ui.world.upside(ui.upside); ui.world.dress(); ui.world.wild(true); ui.world.music(ui.music); ui.world.sounds(ui.sounds); ui.world.volume(ui.vol);
+    earsSay(); lay();
+    if (window.matchMedia) window.matchMedia(FOLD).addEventListener("change", lay);
+    document.addEventListener("pointerdown", function (e) {
+      if (ui.fold.classList.contains("vz-open") && !ui.fold.contains(e.target) && !ui.more.contains(e.target)) moreOpen(false);
+      if (ui.ears.open && !ui.ears.el.contains(e.target)) earsOpen(false);
+    }, true);
+    ui.fold.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("button, a[href]");
+      if (ui.folded && b && !/\bvz-(haps|wild|food)\b/.test(b.className) && !ui.ears.el.contains(b)) moreOpen(false);
+    });
+    ui.stage.addEventListener("focus", function (e) { if (e.target === ui.stage) { moreOpen(false); earsOpen(false); } });
     var fedKept = po.g && po.g.survival();
     ui.world.survival(!fedKept || fedKept.on); if (fedKept) { ui.world.fed(fedKept); ui.world.pause(fedKept.paused); }
     ui.food.replaceChildren(survival());
@@ -1160,7 +1394,7 @@
     window.addEventListener("resize", function () { ui.world.resize(); });
     if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { ui.world.wake(); });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && ui.open) shut();
+      if (e.key === "Escape" && ui.fold.classList.contains("vz-open")) moreOpen(false); else if (e.key === "Escape" && ui.ears.open) earsOpen(false); else if (e.key === "Escape" && ui.open) shut();
       if (e.key === "Enter" && lvCan() && !lv.open && (e.target === document.body || e.target === ui.stage)) { e.preventDefault(); lvOpen(); }
       if (e.code === "KeyE" && him.near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (reading()) shut(); else source(); }
     });
@@ -1173,7 +1407,7 @@
   function prices() { return fetch("prices.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   Promise.all([fetch("data.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), prices()]).then(function (got) {
     D = got[0];
-    if (window.Market) { ui.market = window.Market.open({ rules: D.rules }, got[1]); po.g = window.Market.game(ui.market, window.Market.store("isles-potions")); }
+    if (window.Market) { ui.market = window.Market.open({ rules: D.rules }, got[1]); po.g = window.Market.game(ui.market, window.Market.store("isles-potions"), poMay); }
     if (window.SystemViz) open(); else flat("The world's script didn't load.");
   }).catch(function (e) {
     if (window.console) console.error("the demo didn't start: " + e.message);

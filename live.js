@@ -2,7 +2,7 @@
 (function (root) {
   var ADDRESS = "wss://a27o2hy3frcszdznwxviqcl6ny.appsync-realtime-api.us-east-2.amazonaws.com/event/realtime", T = root.Tournament;
   var K = { epoch: 600000, send: 1000, still: 30000, gone: 75000, idle: 300000, said: 8000, early: 100000, cell: 64, span: 10, greet: 5000, signs: 60000, crowd: 50 };
-  var L = { want: false, on: false, as: null, chat: false, why: "", hooks: null, conns: [], tickets: {}, others: {}, signs: [], signsAt: 0, muted: {}, sent: null, last: 0, greet: 0, touched: Date.now(), where: null, lag: 0, asking: false, retry: 0, timer: 0, mine: null, drew: 0, self: null, nick: null };
+  var L = { want: false, on: false, as: null, chat: false, trades: false, why: "", hooks: null, conns: [], tickets: {}, others: {}, signs: [], signsAt: 0, muted: {}, sent: null, last: 0, greet: 0, touched: Date.now(), where: null, lag: 0, asking: false, retry: 0, timer: 0, mine: null, drew: 0, self: null, nick: null };
 
   function b64u(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function now() { return Date.now() + L.lag; }
@@ -44,6 +44,7 @@
   function got(ns, e) {
     if (typeof e.i !== "string" || !/^[0-9a-f]{16}$/.test(e.i) || e.i === L.mine) return;
     var o = L.others[e.i], t = Date.now();
+    if (ns === "talk" && e.x === "trade") { if (e.to === L.mine && L.hooks && L.hooks.trade) L.hooks.trade(e.i); return; }
     if (ns === "talk") { if (o && typeof e.t === "string") o.said = { text: e.t.slice(0, 80), until: t + K.said }; return; }
     if (e.q === 1) { delete L.others[e.i]; return; }
     if (typeof e.n !== "string" || ![e.x, e.y, e.z, e.r].every(num)) return;
@@ -78,7 +79,7 @@
   function ask() {
     L.asking = true;
     (T.who() && !L.watching ? T.live() : T.watch()).then(function (t) {
-      L.asking = false; L.why = ""; L.lag = t.now - Date.now(); L.as = t.as; L.chat = !!t.chat; L.mine = t.id || null; L.nick = t.nick || null; L.tickets[t.e] = t;
+      L.asking = false; L.why = ""; L.lag = t.now - Date.now(); L.as = t.as; L.chat = !!t.chat; L.trades = t.trades === true; L.mine = t.id || null; L.nick = t.nick || null; L.tickets[t.e] = t;
       if (L.want && !L.conns.some(function (q) { return q.t.e === t.e && !q.dead; })) open(t);
       Object.keys(L.tickets).forEach(function (k) { if (ends(L.tickets[k]) < now()) delete L.tickets[k]; });
     }, function (x) {
@@ -115,7 +116,9 @@
       L.hooks = hooks; L.want = true; L.watching = false; L.touched = Date.now(); L.why = ""; L.retry = 0; L.signsAt = 0; if (!L.timer) L.timer = setInterval(tick, 250); tick(); },
     stop: function () { leave("off"); },
     again: function () { L.tickets = {}; L.conns.forEach(shut); L.conns = []; L.retry = 0; },
-    state: function () { return { on: L.on, as: L.as, nick: L.nick, chat: L.chat, near: Object.keys(L.others).length, why: L.why, at: L.where ? cellOf(L.where.x, L.where.z) : null }; },
+    state: function () { return { on: L.on, as: L.as, nick: L.nick, chat: L.chat, trades: L.trades, mine: L.mine, near: Object.keys(L.others).length, why: L.why, at: L.where ? cellOf(L.where.x, L.where.z) : null }; },
+    far: function (id) { var o = L.others[id]; return o && L.where && Date.now() - o.at < K.gone ? Math.hypot(o.to.x - L.where.x, o.to.z - L.where.z) : null; },
+    heard: function (id) { var o = L.others[id]; return o ? Date.now() - o.at : null; },
     say: function (text) {
       if (!L.on || !L.chat || !L.where) return Promise.reject(new Error("You can't chat here now."));
       return T.say(text, cellOf(L.where.x, L.where.z)).then(function (v) { L.self = { text: v.said, until: Date.now() + K.said }; return v; });

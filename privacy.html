@@ -15,12 +15,12 @@
 <main class="doc">
 <h1>Privacy</h1>
 <p class="small muted">Last changed Jan 1, 2027.</p>
-<p class="lead">No cookies, no ads and no tracking: the page loads nothing from anywhere but its own folder, and the tournament's server: while players can see each other, as soon as the world is up, so that you see who's there and they see you; for the rest of it, once you've opened the tournament and answered its first question (an account asks the same one, and one answer does for both), and the accounts' server and sign-in once you've gone to make an account or log in. The sign-in's own pages, which are Amazon's, set cookies to log you in. The game you play alone stays in your browser, and in your account too if you make one. The tournament keeps a nickname and your moves on its own server until you delete them.</p>
+<p class="lead">No cookies, no ads and no tracking: the page loads nothing from anywhere but its own folder, and the tournament's server: while players can see each other, as soon as the world is up and before any question, so that you see who's there and they see you; for the rest of it, once you've opened the tournament and answered its first question (an account asks the same one, and one answer does for both), and the accounts' server and sign-in once you've gone to make an account or log in. The sign-in's own pages, which are Amazon's, set cookies to log you in. The game you play alone stays in your browser, and in your account too if you make one. The tournament keeps a nickname and your moves on its own server until you delete them.</p>
 
 <h2>In your browser</h2>
 <ul>
-<li><b>The game alone:</b> your pretend bank, potions, corn and the switches you set (music, sounds, survival), from your first pack, seed or bag on, so that it's there when you come back. It's sent nowhere, unless you make an account: then your account has a copy. <b>Forget this game</b>, under Potions, wipes it.</li>
-<li><b>The tournament:</b> once you've entered, your key and nickname. Before that, only whether you may enter: a no stands for 30 days, a yes until you press Delete my entry or clear this browser's data. When you were born is never sent or kept: your browser works out the answer and forgets the month and year.</li>
+<li><b>The game alone:</b> your pretend bank, potions, corn and the switches you set (music, sounds, the volume, survival), from your first pack, seed or bag on, so that it's there when you come back. It's sent nowhere, unless you make an account: then your account has a copy of all of it but the volume, which stays with this browser. <b>Forget this game</b>, under Potions, wipes it. Before your first pack it asks when you were born, the tournament's own question, and only the answer is kept, as the tournament keeps it, and it does for both: a no shuts the packs in this browser for 30 days, and potions you already have can still be sold.</li>
+<li><b>The tournament:</b> once you've entered, your key and nickname. Before that, only whether you may enter, which is also whether you may buy packs: a no stands for 30 days, a yes until you press Delete my entry or clear this browser's data. When you were born is never sent or kept: your browser works out the answer and forgets the month and year.</li>
 <li><b>An account:</b> while you're logged in, what keeps you so for 30 days and which save your game here is. Before that, only whether you may have one, by the same question as the tournament's.</li>
 
 <li><b>The singularity tracker</b> beside the game keeps only how you set it to look: light or dark, charts or tables.</li>
@@ -39,15 +39,27 @@
 <li><b>Its logs:</b> a line when something fails, which request and why, and the daily run's counts: never an address, a key or a nickname. AWS deletes them after 14 days, sometimes up to three days later; a line that says a spend stop acted, after 90.</li>
 </ul>
 
-<h2>When other players are in the world</h2>
-<p>Only while the tournament is open and players can see each other, whether you've entered or not. If you've answered its first question and may not enter, none of this happens: you're alone in the world, and nothing is sent.</p>
+<h2>Visitors and players in the world</h2>
+<p>While the tournament is open and players can see each other, everybody in the world sees who's near them, from the moment the world is up and before anybody is asked anything. If you only look around, without entering the tournament, the others near you see you as "Visitor" and a number, and you see them: players under their nicknames, other visitors as "Visitor" and a number. A visitor can't chat, can't see the chat and can't put up a sign. Those are for players who've entered, and chat only for players who've said they're 13 or older.</p>
+<p>After a no to the tournament's first question the page asks its server for nothing more. A ticket it already has still runs to the end of its ten minutes, and of the next ten if that one had come: till then the others near go on seeing you. After that you're alone in the world and nothing is sent, and on a later visit you are from the start, for as long as the no stands.</p>
 <ul>
-<li><b>Where you are</b> goes to the players and visitors near you, once a second while you move and now and then while you stand, rounded, under your nickname if you've entered and as "Visitor" with a number if you haven't. The number is made from one your browser makes up when the page opens, and the next time you open it it's another. Where you are isn't kept anywhere. A hidden tab, or five minutes without a key or a touch, takes you out of the world.</li>
-<li><b>What you say</b> goes to the tournament's server, which checks it and sends it on to the players near you who've said they're 13 or older, and keeps none of it. It counts your lines for the day, to hold you to its limits, and deletes the count the next day.</li>
-<li><b>Signs</b> you put up, with a bottle's ticker and your nickname, stand for everybody to see until the bottle is sold or ends, or you press Delete my entry.</li>
-<li><b>Tickets:</b> each connection needs a ticket from the server, good for ten minutes. The server counts how many are out for those ten minutes, and for visitors, which numbers and how many from one scrambled address; it deletes them after the day.</li>
-<li><b>Who carries it:</b> AppSync, at AWS, in the same region. Like any server it gets your internet address with each connection.</li>
+<li><b>Where you are</b> goes to the players and visitors near you, once a second while you move and now and then while you stand: the spot, rounded to a tenth of a metre, which way you face, whether you're on foot, on the bike or on the glider, and which of the three figures you wear. It goes under your nickname if you've entered and joined this month's season, and as "Visitor" with a number if not. The number is made from one your browser makes up when the page opens and keeps nowhere, so the next time you open it it's another, and nobody who sees it can tell which browser it was. Where you are isn't kept anywhere. A hidden tab, or five minutes without a key or a touch, takes you out of the world.</li>
+<li><b>What players say</b> goes to the tournament's server, which checks that the one saying it has entered and said they're 13 or older, sends it on to the players near who've said so too, and keeps none of it. The live channel lets nobody else hear it, so a visitor never gets a line. The server counts each player's lines for the day, to hold them to its limits, and deletes the count the next day.</li>
+<li><b>Signs</b> go up only from a player's belt, with a bottle's ticker and the player's nickname, and stand for everybody to see, visitors too, until the bottle is sold or ends, or the player presses Delete my entry.</li>
+<li><b>Tickets:</b> each connection needs a ticket from the server, good for ten minutes. The server counts how many are out for those ten minutes, which players and which visitors' numbers have one, and how many visitors come from one address, scrambled as above with the day's salt; it deletes them within a day.</li>
+<li><b>Who carries it:</b> AppSync, at AWS, in the same region. Like any server it gets your internet address with each connection, and the tournament's server gets it with each ticket, a visitor's too.</li>
 <li>Muting a player is kept in this browser's page alone, and forgotten when you leave it.</li>
+</ul>
+
+<h2>Trading potions with another player</h2>
+<p>Only between two players who've entered and said they're 13 or older, as chat is, while players can see each other. A trade carries potions and nothing else: no words, no sum typed in, and no name but the nicknames the world already shows over you. It's pretend money, it never counts on the tournament's board, and the tournament's own bottles can't be traded.</p>
+<ul>
+<li><b>While a trade is on,</b> the tournament's server keeps the two nicknames, the potions each of you puts on your half (the company, call or put, strike, expiry, rarity, what it cost and what it was bought at), who has accepted and confirmed, and when each of you was last heard from. A trade that ends without a swap is deleted once you've both seen why, and otherwise within a day; a done one once both browsers have taken their halves, and otherwise at the first clean-up a day after it was done.</li>
+<li><b>A mark of each potion you gave away,</b> a scrambled fingerprint of it under the number the live channel knows you by, so that you can't give the same potion twice. It's kept until the day after the potion's expiry.</li>
+<li><b>How many trades you asked for</b> in the hour, to hold you to ten an hour. The count is deleted within a day.</li>
+<li><b>On the live channel</b> each change goes to the other player's page as who changed it and for whom, with no potion and no word in it, and their page then asks the server.</li>
+<li><b>In your browser</b> what you got and what you gave go into the game like everything else of it, with the trade's number, and a potion on a trade is marked there, so that another tab can't sell it meanwhile. Forget this game wipes it.</li>
+<li>Muting a player stops their asks to trade too.</li>
 </ul>
 
 <h2>In your account</h2>
@@ -70,14 +82,14 @@
 <h2>Deleting it</h2>
 <ul>
 <li><b>Forget this game</b>, under Potions, wipes the game kept in this browser.</li>
-<li><b>Delete my entry</b>, in the tournament's panel, deletes you on the server at once: your nickname, every order and note, your places on the boards, your signs, and the key in this browser. The scrambled address and the day's count of lines go the next day, as everybody's do.</li>
+<li><b>Delete my entry</b>, in the tournament's panel, deletes you on the server at once: your nickname, every order and note, your places on the boards, your signs, the marks of the potions you gave away, and the key in this browser; a trade you're in is called off, and goes as any that ends without a swap. The scrambled address and the day's count of lines go the next day, as everybody's do, and the hour's count of trades within a day.</li>
 <li><b>Delete my account</b>, under Your save, deletes your save, your email address and your password at once. The game in this browser stays, until you press Forget this game. You can have a tournament entry and an account, and each is deleted by itself.</li>
 
 <li>Lost the key, in another browser or by clearing this one? Without it the server can't tell which player is you: the old one stays, and a new entry starts afresh.</li>
 </ul>
 
 <h2>Children</h2>
-<p>The tournament isn't for children under 13, and neither are the accounts.</p>
+<p>The tournament isn't for children under 13, and neither are the accounts, and the game you play alone sells its packs only after a yes to the same question, asked before the first one. The rest of that game, the world, the corn and the creatures, is open to everybody. But the world comes before that question: while players can see each other, a child who was never asked is in it as a visitor, like anybody else. The others near see them as "Visitor" and a number, and the tournament's server and AppSync get their internet address, as above. A visitor can't chat, see the chat or put up a sign, and after a no to the question they're alone in the world once the ticket already there runs out, as above.</p>
 <h2>Questions</h2>
 <p>Write to <a href="mailto:ehwaz.isles.of.wallstreet@gmail.com">ehwaz.isles.of.wallstreet@gmail.com</a>: with your nickname if your key is lost, or with a child's if a child under 13 has entered, and what's kept for it will be deleted by hand.</p>
 <p class="small muted">When the game keeps something new, this page changes with it, and so does its date.</p>

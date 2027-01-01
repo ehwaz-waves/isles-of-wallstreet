@@ -648,7 +648,7 @@
   window.addEventListener("hashchange", route);
   function chrome() {
     styleBtn.classList.toggle("hidden", !EDGY_OK);
-    freshEl.replaceChildren(h("span", { class: "fresh-t" }, h("span", null, "Figures of Dec 31, 2026")));
+    freshEl.replaceChildren(h("span", { class: "fresh-t" }, h("span", null, "Figures of Jan 1, 2027")));
   }
   jumpEl.addEventListener("change", function () {
     var t = jumpEl.value;
