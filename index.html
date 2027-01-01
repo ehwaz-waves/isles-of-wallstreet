@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://clo4hdyiysxrhs3z5bfq3zl3240bogtv.lambda-url.us-east-2.on.aws; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://clo4hdyiysxrhs3z5bfq3zl3240bogtv.lambda-url.us-east-2.on.aws wss://a27o2hy3frcszdznwxviqcl6ny.appsync-realtime-api.us-east-2.amazonaws.com https://iy5fx6cz46p5omtlb24gsnfmlu0umujv.lambda-url.us-east-2.on.aws https://isles-of-wall-street.auth.us-east-2.amazoncognito.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>The Isles of Wall Street: where the sharks wear ties</title>
 <meta name="description" content="A world drawn in pen on old paper, made of figures anyone can look up: a building for each company, an island for each story about AI and money. A demo, not investment advice.">
@@ -15,11 +15,13 @@
 <main id="main">
 <p class="loading" id="loading">Unfolding the paper…</p>
 <noscript><div class="flat"><picture><source srcset="still-night.jpg" media="(prefers-color-scheme: dark)"><img src="still-day.jpg" width="1280" height="720" alt="Islands of folded paper in a blue sea, with small castles, tents and towers on them, a spire in the middle, three black pirate ships and a dam"></picture>
-<p>This world is drawn by a script, and your browser has scripts turned off, so here is a picture of it. A demo, not investment advice.</p></div></noscript>
+<p>This world is drawn by a script, and your browser has scripts turned off, so here is a picture of it. A demo, not investment advice. <a href="privacy.html">Privacy</a></p></div></noscript>
 </main>
 <script src="world.js" defer></script>
 <script src="market.js" defer></script>
 <script src="tournament.js" defer></script>
+<script src="live.js" defer></script>
+<script src="login.js" defer></script>
 <script src="demo.js" defer></script>
 </body>
 </html>

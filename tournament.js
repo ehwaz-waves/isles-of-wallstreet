@@ -8,14 +8,22 @@
     if (may === null) { try { var v = KEPT && JSON.parse(KEPT.get() || "null"); if (v && v.may === true) may = true; else if (v && v.may === false && Date.now() - v.on < SHUT) may = false; } catch (e) { may = null; } }
     return may;
   }
+  function old(month, year) { var n = new Date(); return (n.getFullYear() - year) * 12 + (n.getMonth() + 1 - month) > OLD * 12; }
   function born(month, year) {
     if (answer() !== null) return answer();
-    var n = new Date();
-    may = (n.getFullYear() - year) * 12 + (n.getMonth() + 1 - month) > OLD * 12;
+    may = old(month, year);
     if (KEPT) KEPT.set(JSON.stringify(may ? { may: true } : { may: false, on: Date.now() }));
     return may;
   }
   function keep(v) { if (KEPT) KEPT.set(JSON.stringify({ at: HOME, key: v.key, nick: v.nick })); }
+  function quiet() { var k = kept(); return !!(k && k.quiet && Date.now() - k.quiet < SHUT); }
+  function again(month, year) {
+    var k = kept();
+    if (!k) return Promise.reject(fail("You haven't entered the tournament in this browser.", 401));
+    if (quiet()) return Promise.resolve(false);
+    if (!old(month, year)) { if (KEPT) KEPT.set(JSON.stringify({ at: HOME, key: k.key, nick: k.nick, quiet: Date.now() })); return Promise.resolve(false); }
+    return signed("thirteen", { yes: true }).then(function () { return true; });
+  }
   function forget() { if (KEPT) KEPT.del(); }
   function mark() { var a = new Uint8Array(12); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
   function fail(why, status) { var e = new Error(why); e.status = status; return e; }
@@ -40,11 +48,17 @@
     may: answer,
     born: born,
     board: function () { return ask("board"); },
-    enter: function (nick) { return ask("enter", { nick: nick }).then(function (v) { keep(v); return v; }); },
+    enter: function (nick) { return ask("enter", { nick: nick, thirteen: true }).then(function (v) { keep(v); return v; }); },
     mine: function () { return signed("me"); },
     join: function () { return signed("join"); },
     buy: function (name, side) { return twice("buy", { name: name, side: side, nonce: mark() }); },
     sell: function (pack) { return twice("sell", { pack: pack, nonce: mark() }); },
-    leave: function () { return signed("leave").then(function (v) { forget(); return v; }); }
+    leave: function () { return signed("leave").then(function (v) { forget(); return v; }); },
+    again: again, quiet: quiet,
+    live: function () { return signed("live"); },
+    watch: function () { return ask("watch", {}); },
+    say: function (text, cell) { return signed("say", { text: text, cell: cell }); },
+    sign: function (pack, x, z) { return signed("sign", { pack: pack, x: x, z: z }); },
+    signs: function () { return ask("signs"); }
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

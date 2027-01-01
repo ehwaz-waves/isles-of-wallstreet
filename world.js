@@ -19,7 +19,8 @@
     tree: "#3a3632", wood: "#8f8674",
     page: [[0.935, 0.905, 0.835], [0.500, 0.495, 0.530]], pen: [[0.115, 0.105, 0.125], [0.040, 0.038, 0.052]]
   };
-  var TILE = 32, ROOM = 8.5;
+  var TILE = 32, ROOM = 11.5, NIB = 8.5;
+  var SLANT = (function (v) { var l = Math.hypot(v[0], v[1], v[2]); return v.map(function (x) { return (x / l).toFixed(4); }).join(", "); })([0.36, 0.92, 0.14]);
 
   var HEAD = [
     "#extension GL_OES_standard_derivatives : enable",
@@ -99,17 +100,20 @@
     "  vec3 n = mat3(u_m[0].xyz, u_m[1].xyz, u_m[2].xyz) * a_nrm.xyz, al = is(8.0) ? mix(dot(a_col.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.16, 1.08, 0.92) + 0.06, a_col.rgb, 0.60) : a_col.rgb; float t = length(u_eye - w.xyz), nl = dot(n, u_sun), warm = 0.0;",
     "  for (int i = 0; i < 6; i++) { float r = u_lamps[i].w; if (r > 0.0) { vec3 d = u_lamps[i].xyz - w.xyz; float l = max(length(d), 0.01), f = clamp(1.0 - l / r, 0.0, 1.0); warm += (0.45 + 0.55 * abs(dot(n, d)) / l) * f * sqrt(f); } }",
     "  warm = min(warm, 1.0) * (is(4.0) ? 0.30 : 1.0);",
-    "  float data = is(1.0) || is(5.0) || is(7.0) ? 1.0 : 0.0, hue = max(al.r, max(al.g, al.b)) - min(al.r, min(al.g, al.b)), bare = 1.0 - smoothstep(0.0, 0.75, a_col.a);",
-    "  vec3 c = al * mix(vec3(1.0), u_page / vec3(0.935, 0.905, 0.835) * (data > 0.5 ? 1.45 : 1.0), u_night * (1.0 - 0.75 * warm)) * mix(u_lit, 1.0, is(1.0) || is(5.0) ? 0.65 : 0.9 * warm);",
+    "  float data = is(1.0) || is(7.0) ? 1.0 : 0.0, hue = max(al.r, max(al.g, al.b)) - min(al.r, min(al.g, al.b)), bare = 1.0 - smoothstep(0.0, 0.75, a_col.a);",
+    "  vec3 c = al * mix(vec3(1.0), u_page / vec3(0.935, 0.905, 0.835) * (data > 0.5 ? 1.45 : 1.0), u_night * (1.0 - 0.75 * warm)) * mix(u_lit, 1.0, is(1.0) ? 0.65 : 0.9 * warm);",
     "  c = mix(c, c * 0.55 + vec3(0.46, 0.368, 0.198), 0.75 * warm * (hue > 0.22 ? 0.40 : 1.0));",
     "  v_c = vec4(mix(al * mix(1.02, 1.08, u_night), c, bare), bare);",
-    "  vec3 run = u_sun - n * nl; float rl = length(run); run = rl > 0.12 ? run / rl : normalize(cross(n, vec3(0.3, 0.9, 0.2))); vec3 acr = cross(n, run);",
-    "  float plain = is(1.0) ? 0.90 - 0.50 * smoothstep(40.0, 150.0, t) : is(5.0) ? 0.55 : is(4.0) ? 0.45 : is(7.0) ? 0.30 : is(9.0) ? 0.50 : is(3.0) ? 0.5 : 1.0;",
-    "  v_h = vec4(dot(w.xyz, acr), dot(w.xyz, run), plain, plain * (is(5.0) ? 0.3 : is(7.0) ? 0.0 : is(1.0) ? 0.62 : 1.0));",
+    "  vec3 run = u_sun - n * nl; float rl = length(run); run = rl > 0.12 ? run / rl : normalize(cross(n, vec3(0.3, 0.9, 0.2))); vec3 acr = cross(n, run), at = w.xyz;",
+    "  mat4 d_ = u_m - mat4(1.0); float own = step(1e-5, dot(abs(d_[0]) + abs(d_[1]) + abs(d_[2]) + abs(d_[3]), vec4(1.0)));",
+    "  if (own > 0.5) { vec3 s = vec3(length(u_m[0].xyz), length(u_m[1].xyz), length(u_m[2].xyz)), o = normalize(a_nrm.xyz / max(s, vec3(1e-4))), k = vec3(" + SLANT + "); run = k - o * dot(o, k); rl = length(run);",
+    "    run = rl > 0.12 ? run / rl : normalize(cross(o, vec3(0.9, 0.2, 0.3))); acr = cross(o, run); at = a_pos * s; }",
+    "  float plain = is(1.0) ? 0.90 - 0.50 * smoothstep(40.0, 150.0, t) : is(5.0) ? 0.0 : is(4.0) ? 0.45 : is(7.0) ? 0.30 : is(9.0) ? 0.50 : is(3.0) ? 0.5 : 1.0;",
+    "  v_h = vec4(dot(at, acr), dot(at, run), plain, plain * (is(5.0) ? 0.0 : is(7.0) ? 0.0 : is(1.0) ? 0.62 : 1.0));",
     "  float bank = u_fog.x < 0.004 || t < 14.0 ? 0.0 : u_fog.x * (1.0 - smoothstep(u_fog.y - 90.0, u_fog.y, dot(w.xz, vec2(0.7071)))) * (1.0 - exp(-t * 0.024)) * smoothstep(14.0, 42.0, t) * exp(-max(w.y - 3.0, 0.0) * 0.06) * (is(1.0) ? 0.34 : 0.92);",
     "  v_how = vec4(max(bank, t < 25.0 ? 0.0 : (1.0 - exp(-pow(t * 0.0021, 1.9))) * smoothstep(25.0, 60.0, t) * (is(1.0) ? 0.62 : a_misc.z < 0.5 || is(8.0) ? 0.55 : 0.90)), is(2.0) || is(6.0) ? 1.0 : 0.0, is(3.0) ? 0.30 : 9.0, exp(-t * 0.010));",
     "  v_w = vec4(w.xyz, warm);",
-    "  v_n = vec4(n, max(a_nrm.w, 0.0));",
+    "  v_n = vec4(n, max(a_nrm.w, 0.0) + 2.0 * own);",
     "  float k_ = mod(a_misc.x, 4.0), k = floor(a_misc.x / 4.0 + 0.01);",
     "  vec3 fold = vec3(mod(k, 2.0), mod(floor(k / 2.0), 2.0), floor(k / 4.0));",
     "  v_b = vec4(vec3(k_ < 0.5 ? 1.0 : 0.0, abs(k_ - 1.0) < 0.5 ? 1.0 : 0.0, k_ > 1.5 ? 1.0 : 0.0) + 2.0 * (1.0 - fold), a_misc.y / 255.0);",
@@ -119,16 +123,17 @@
     "uniform vec2 u_fold; varying vec4 v_w, v_n, v_b, v_c, v_h, v_how;",
     "void main() {",
     "  vec3 n = normalize(v_n.xyz); if (dot(n, u_eye - v_w.xyz) < 0.0) n = -n;",
-    "  float nl = dot(n, u_sun), lit = open_(v_w.xyz + n * 0.06);",
-    "  float tone = (0.52 + 0.48 * n.y) * v_n.w * mix(0.46, 0.33, u_gloom) + lit * (max(nl, 0.0) * mix(0.86, 0.50, u_gloom) + 0.16 * v_b.w * max(-nl, 0.0));",
+    "  float own = step(1.5, v_n.w), nl = dot(n, u_sun), lit = open_(v_w.xyz + n * 0.06);",
+    "  nl = mix(nl, 0.36 + 0.5 * nl, own);",
+    "  float tone = (0.52 + 0.48 * n.y) * (v_n.w - 2.0 * own) * mix(0.46, 0.33, u_gloom) + lit * (max(nl, 0.0) * mix(0.86, 0.50, u_gloom) + 0.16 * v_b.w * max(-nl, 0.0));",
     "  tone = min(tone * mix(1.0, 0.74, u_night) + 0.62 * v_w.w * mix(0.30 * u_gloom, 1.0, u_night), v_how.z);",
-    "  vec3 w = 1.0 - smoothstep(vec3(0.26, 0.10, 0.02), vec3(0.66, 0.36, 0.20), vec3(tone));",
-    "  vec2 h = hatch(v_h.xy, vec2(0.05 + 0.22 * w.x, 0.24 * w.y), " + ROOM.toFixed(1) + ") * v_h.zw; h.x *= smoothstep(0.02, 0.25, w.x);",
+    "  vec3 w = 1.0 - smoothstep(vec3(mix(0.22, 0.26, u_night), 0.10, 0.02), vec3(mix(0.48, 0.66, u_night), 0.36, 0.20), vec3(tone));",
+    "  vec2 h = hatch(v_h.xy, vec2(0.05 + 0.22 * w.x, 0.24 * w.y) * " + (NIB / ROOM).toFixed(4) + ", " + ROOM.toFixed(1) + ") * v_h.zw; h.x *= smoothstep(0.02, 0.25, w.x);",
     "  float ink = (h.x + h.y - h.x * h.y) * 0.78;",
     "  vec4 page = paper(); vec3 f = fwidth(v_b.xyz), e = v_b.xyz / max(f, vec3(1e-5));",
     "  float pen = u_px * u_fold.x * (0.45 + page.a), fold = (1.0 - smoothstep(pen - 0.5, pen + 0.8, min(e.x, min(e.y, e.z)))) * (1.0 - smoothstep(0.05, 0.16, max(f.x, max(f.y, f.z)))) * v_how.w;",
     "  float shore = v_how.y * (1.0 - smoothstep(0.8, 2.4, abs(v_w.y - u_flood - 0.03) / max(fwidth(v_w.y), 1e-4)));",
-    "  vec3 c = mix(v_c.rgb * (1.0 - v_c.a * (0.11 * w.x + 0.14 * w.z)), u_pen, v_c.a * max(ink, max(fold * u_fold.y, shore * 0.85)));",
+    "  vec3 c = mix(v_c.rgb * (1.0 - v_c.a * (0.11 * w.x + 0.14 * w.z) * (1.9 - 0.9 * step(0.001, v_h.z + v_h.w))), u_pen, v_c.a * max(ink, max(fold * u_fold.y, shore * 0.85)));",
     "  if (v_w.y < u_flood) c = mix(c, waterC(0.35) * 0.85, 1.0 - exp((v_w.y - u_flood) * 1.6));",
     "  gl_FragColor = vec4(mix(c, mist(), v_how.x) * page.rgb, 1.0);",
     "}"].join("\n");
@@ -209,17 +214,17 @@
     "  vec4 l = T(p + way - vec2(r, 0.0)), g = T(p + way + vec2(r, 0.0)), u = T(p + way + vec2(0.0, r)), w = T(p + way - vec2(0.0, r));",
     "  float zl = D(l), zg = D(g), zu = D(u), zw = D(w), top = max(max(z, max(zl, zg)), max(max(zu, zw), 1e-5)), dist = 0.25 / top;",
     "  float jump = smoothstep(0.05, 0.16, max(abs(zl + zg - 2.0 * z), abs(zu + zw - 2.0 * z)) / top), turn = smoothstep(0.10, 0.30, max(length(l.ba - g.ba), length(u.ba - w.ba))) * step(1e-4, min(min(zl, zg), min(zu, zw)));",
-    "  ink = max(jump * mix(0.45, 1.0, exp(-dist * 0.0065)), turn * 0.72 * exp(-dist * 0.016));",
+    "  ink = max(jump * mix(0.45, 1.0, exp(-dist * 0.0065)), turn * 0.72 * exp(-dist * 0.016)); float loose = smoothstep(5.0, 12.0, dist);",
     "  c = T(p - 1.5 * way); z = D(c); r = u_px * 0.6 * (0.45 + 1.15 * nib.y); l = T(p - 1.5 * way + vec2(r, r)); g = T(p - 1.5 * way - vec2(r, r)); zl = D(l); zg = D(g); top = max(z, max(zl, max(zg, 1e-5))); dist = 0.25 / top;",
-    "  ink = max(ink, 0.55 * max(smoothstep(0.05, 0.16, abs(zl + zg - 2.0 * z) / top) * mix(0.45, 1.0, exp(-dist * 0.0065)), smoothstep(0.10, 0.30, length(l.ba - g.ba)) * step(1e-4, min(zl, zg)) * 0.72 * exp(-dist * 0.016)));",
-    "  ink = clamp(ink * (0.80 + 0.35 * noise(q / 6.0 + 50.0)), 0.0, 1.0) * 0.92; gl_FragColor = vec4(u_pen * ink, ink);",
+    "  ink = max(ink, 0.55 * smoothstep(5.0, 12.0, dist) * max(smoothstep(0.05, 0.16, abs(zl + zg - 2.0 * z) / top) * mix(0.45, 1.0, exp(-dist * 0.0065)), smoothstep(0.10, 0.30, length(l.ba - g.ba)) * step(1e-4, min(zl, zg)) * 0.72 * exp(-dist * 0.016)));",
+    "  ink = clamp(ink * (0.80 + 0.35 * mix(0.55, noise(q / 6.0 + 50.0), loose)), 0.0, 1.0) * 0.92; gl_FragColor = vec4(u_pen * ink, ink);",
     "}"].join("\n");
   var STAIN_FS = HEAD + "\n" + [
     "void main() {",
-    "  vec2 p = gl_FragCoord.xy / u_px, e2 = min(gl_FragCoord.xy, u_res - gl_FragCoord.xy) / u_px, r = vec2(p.x * 0.83 + p.y * 0.56, p.y * 0.83 - p.x * 0.56) + 95.0 * vec2(noise(p / 120.0), noise(p / 120.0 + 23.0));",
-    "  float fib = noise(p * vec2(0.42, 0.09)) * 0.6 + noise(p * 0.36 + 40.0) * 0.4 - 0.5, blot = noise(r / 230.0 + 3.7) * 0.62 + noise(r / 83.0 + 11.0) * 0.28 + noise(p / 21.0) * 0.10, tide = smoothstep(0.018, 0.0, abs(blot - 0.60));",
+    "  vec2 p = gl_FragCoord.xy / u_px, e2 = min(gl_FragCoord.xy, u_res - gl_FragCoord.xy) / u_px;",
+    "  float fib = noise(p * vec2(0.42, 0.09)) * 0.6 + noise(p * 0.36 + 40.0) * 0.4 - 0.5;",
     "  float e = min(e2.x, e2.y) + (noise(p / 46.0 + 7.0) - 0.5) * 26.0 + (noise(p / 11.0 + 2.0) - 0.5) * 9.0;",
-    "  vec3 c = 1.0 + 0.055 * fib - 0.050 * smoothstep(0.52, 0.70, blot) * vec3(0.5, 0.9, 1.5) - 0.055 * tide * vec3(0.6, 1.0, 1.5);",
+    "  vec3 c = vec3(1.0 + 0.055 * fib);",
     "  c *= 1.0 - 0.20 * smoothstep(26.0, 0.0, e) * vec3(0.7, 0.9, 1.2);",
     "  gl_FragColor = vec4(c * 0.9, noise(p / 19.0));",
     "}"].join("\n");
@@ -1378,7 +1383,7 @@
   function sewer(m) {
     var P = {};
     return { parts: P,
-      part: function (name, at, draw) { var from = m.n; draw(); P[name] = { first: from, n: m.n - from, at: at }; },
+      part: function (name, at, draw) { var from = m.n, was = m.tag, k = was >> 16 & 255; if (/(^|\.)head$/.test(name) && (!k || k === KIND.cloth)) m.tag = was & ~(255 << 16) | KIND.skin << 16; draw(); m.tag = was; P[name] = { first: from, n: m.n - from, at: at }; },
       limb: function (a, b, wa, wb, col, thin) {
         function box(c, w) { return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) { return [c[0] + k[0] * w, c[1], c[2] + k[1] * w]; }); }
         var A = box(a, wa), B = box(b, wb), c = mix(a, b, 0.5), i;
@@ -1390,6 +1395,20 @@
         var R = rows.map(function (q) { var out = []; for (var i = 0; i < n; i++) { var a = (i + 0.5) / n * 6.28318; out.push([q[1] * Math.cos(a), q[0], (q[3] || 0) + q[2] * Math.sin(a)]); } return out; }), i, k;
         for (k = 0; k < R.length - 1; k++) for (i = 0; i < n; i++) m.face([R[k][i], R[k][(i + 1) % n], R[k + 1][(i + 1) % n], R[k + 1][i]], tint(col, i % 2 ? 0.88 : 1.02), { out: [0, (rows[k][0] + rows[k + 1][0]) / 2, rows[k][3] || 0], thin: o.thin || 0.3, glow: o.glow });
         m.face(R[R.length - 1], col, { out: [0, rows[0][0], 0], glow: o.glow }); if (!o.open) m.face(R[0], tint(col, 0.7), { out: [0, rows[rows.length - 1][0], 0] });
+      },
+      rings: function (R, col, o) {
+        o = o || {};
+        var n = R[0].length, k, i, one = typeof col[0] === "number";
+        function mid(r) { return r.reduce(function (c, p) { return [c[0] + p[0] / n, c[1] + p[1] / n, c[2] + p[2] / n]; }, [0, 0, 0]); }
+        for (k = 0; k < R.length - 1; k++) {
+          var c = mix(mid(R[k]), mid(R[k + 1]), 0.5), cl = one ? col : col[k];
+          for (i = 0; i < n; i++) m.face([R[k][i], R[k][(i + 1) % n], R[k + 1][(i + 1) % n], R[k + 1][i]], o.alt && i % 2 ? tint(cl, 1 - o.alt) : cl, { out: c, thin: o.thin || 0.3, plain: !!o.plain });
+        }
+        if (o.low) m.face(R[0], one ? col : col[0], { out: mid(R[1]), plain: !!o.plain });
+        if (o.high) m.face(R[R.length - 1], one ? col : col[col.length - 1], { out: mid(R[R.length - 2]), plain: !!o.plain });
+      },
+      bone: function (a, b, rows, n, col, o, k) {
+        this.rings(rows.map(function (r) { var p = mix(a, b, r[0]); return oval_(p[1], r[1], r[2], r[3], r[4], n, p[0] + (r[5] || 0) * (k || 1), p[2] - (r[6] || 0)); }), col, o);
       },
       slab: function (x0, x1, y0, y1, z0, z1, col, o) {
         var c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], v = function (i) { return [i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0]; };
@@ -1417,173 +1436,268 @@
     }
     return { hip: t, knee: b, up: up };
   }
-  function walker(m) {
-    var S = sewer(m), coat = rgb("#3f6f55"), legs = rgb("#cdbf9f"), boot = rgb("#5b4430"), skin = rgb("#efdcc0"), straw = rgb("#dcb866"), band = rgb("#2c4d3d"), pack = rgb("#8a6a48"), leaf = [rgb("#7fae54"), rgb("#9cc568")], cream = rgb(PAPER);
-    [["R", 1], ["L", -1]].forEach(function (q) {
-      var k = q[1];
-      S.part("thigh" + q[0], [0.11 * k, 0.84, 0], function () { S.limb([0.11 * k, 0.86, 0], [0.115 * k, 0.45, -0.01], 0.088, 0.070, legs); });
-      S.part("shin" + q[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.115 * k, 0.46, -0.01], [0.115 * k, 0.12, 0], 0.070, 0.058, legs); S.slab(0.115 * k - 0.066, 0.115 * k + 0.066, 0, 0.15, -0.18, 0.08, boot); });
-      S.part("arm" + q[0], [0.24 * k, 1.29, 0], function () { S.limb([0.245 * k, 1.32, 0], [0.30 * k, 1.03, 0.01], 0.068, 0.058, coat); });
-      S.part("fore" + q[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.05, 0.01], [0.31 * k, 0.80, -0.03], 0.058, 0.048, coat); S.limb([0.31 * k, 0.80, -0.03], [0.31 * k, 0.70, -0.05], 0.040, 0.030, skin); });
-    });
-    S.part("coat", [0, 0.84, 0], function () { S.tube([[0.60, 0.315, 0.25, 0.01], [0.98, 0.235, 0.185], [1.30, 0.25, 0.165], [1.41, 0.115, 0.10]], coat, 8); S.tube([[1.36, 0.15, 0.135], [1.47, 0.105, 0.10]], straw, 8, { open: true }); });
-    S.part("head", [0, 1.44, 0], function () {
-      S.tube([[1.42, 0.07, 0.07], [1.48, 0.115, 0.12], [1.62, 0.130, 0.135], [1.72, 0.10, 0.10]], skin, 8);
-      [-1, 1].forEach(function (k) { m.face([[0.045 * k - 0.016, 1.575, -0.132], [0.045 * k + 0.016, 1.575, -0.132], [0.045 * k + 0.012, 1.615, -0.134], [0.045 * k - 0.012, 1.615, -0.134]], rgb("#2a2520"), { out: [0, 1.6, 0] }); });
-      m.face([[-0.018, 1.54, -0.13], [0.018, 1.54, -0.13], [0, 1.555, -0.17]], tint(skin, 0.9), {}); m.face([[-0.018, 1.54, -0.13], [0, 1.555, -0.17], [0, 1.60, -0.13]], skin, { out: [0.2, 1.5, 0] }); m.face([[0.018, 1.54, -0.13], [0, 1.555, -0.17], [0, 1.60, -0.13]], skin, { out: [-0.2, 1.5, 0] });
-      var A = ring(0, 1.655, 0, 0.44, 10, 0.31), B = ring(0, 1.715, 0, 0.185, 10, 0.31);
-      for (var i = 0; i < 10; i++) { var j = (i + 1) % 10; m.face([A[i], A[j], B[j], B[i]], tint(straw, i % 2 ? 0.88 : 1.05), { out: [0, 1.4, 0], thin: 0.6 }); }
-      S.tube([[1.70, 0.186, 0.186], [1.745, 0.182, 0.182]], band, 10, { open: true }); S.tube([[1.745, 0.178, 0.178], [1.83, 0.15, 0.15], [1.865, 0.08, 0.08]], straw, 10, { open: true, thin: 0.5 });
-    });
-    S.part("pack", [0, 1.24, 0.15], function () {
-      S.slab(-0.175, 0.175, 0.86, 1.25, 0.15, 0.335, pack); S.slab(-0.185, 0.185, 1.18, 1.275, 0.14, 0.35, tint(pack, 1.18));
-      S.slab(-0.27, 0.27, 0.74, 0.845, 0.17, 0.285, cream); [-0.13, 0.13].forEach(function (x) { S.slab(x - 0.02, x + 0.02, 0.73, 0.86, 0.16, 0.295, band); });
-    });
-    S.part("tree", [0.03, 1.27, 0.25], function () {
-      S.limb([0.03, 1.27, 0.25], [0.045, 1.68, 0.26], 0.014, 0.008, rgb("#6b5138"));
-      [[1.40, 0.4, 0.17], [1.47, 2.6, 0.19], [1.55, 4.5, 0.18], [1.60, 1.5, 0.16], [1.66, 3.5, 0.14]].forEach(function (q, i) {
-        var c = Math.cos(q[1]), e = Math.sin(q[1]), l = q[2], b = [0.04, q[0], 0.256], t = [b[0] + c * l, q[0] + 0.09, b[2] + e * l], h = [b[0] + c * l * 0.5, q[0] + 0.09, b[2] + e * l * 0.5];
-        [1, -1].forEach(function (k) { m.face([b, [h[0] - e * 0.052 * k, h[1] + 0.02, h[2] + c * 0.052 * k], t], leaf[(i + (k > 0 ? 1 : 0)) % 2], { thin: 0.8, glow: 0.04 }); });
-      });
-    });
-    S.part("ring", [0, 0, 0], function () { for (var i = 0; i < 12; i++) if (i % 4) { var a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832; m.face([[0.40 * Math.cos(a), 0, 0.40 * Math.sin(a)], [0.40 * Math.cos(b), 0, 0.40 * Math.sin(b)], [0.52 * Math.cos(b), 0, 0.52 * Math.sin(b)], [0.52 * Math.cos(a), 0, 0.52 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
-    return S.parts;
-  }
   var SKINS = [["pale", "#f0dcc8"], ["light", "#dfb896"], ["olive", "#bf936d"], ["brown", "#8f6145"], ["deep", "#5f3f2f"]], HAIRS = [["black", "#2a2522"], ["dark brown", "#4b362a"], ["chestnut", "#75503a"], ["sandy", "#a88f6e"], ["grey", "#a19d95"]];
   function pick_(list, i, or) { return rgb((list[i] || list[or])[1]); }
   function ribbon_(m, P, w, col, o) { for (var i = 0; i < P.length - 1; i++) m.face([[P[i][0] - w, P[i][1], P[i][2]], [P[i][0] + w, P[i][1], P[i][2]], [P[i + 1][0] + w, P[i + 1][1], P[i + 1][2]], [P[i + 1][0] - w, P[i + 1][1], P[i + 1][2]]], col, o || {}); }
-  function faceOf(m, S, skin, hair, jaw) {
-    var ink = rgb("#2a2520"), dim = tint(skin, 0.80);
-    S.tube([[1.38, 0.056, 0.058, 0.01], [1.475, 0.052, 0.056]], tint(skin, 0.92), 8, { open: true });
-    S.tube([[1.452, jaw * 0.62, 0.060, -0.040], [1.478, jaw, 0.098, -0.022], [1.555, 0.106, 0.122, -0.006], [1.655, 0.117, 0.128], [1.745, 0.094, 0.106]], skin, 8);
-    [-1, 1].forEach(function (k) {
-      m.face([[0.040 * k, 1.545, -0.1195], [0.098 * k, 1.555, -0.070], [0.075 * k, 1.490, -0.074], [0.046 * k, 1.500, -0.1075]], dim, { out: [0, 1.6, 0.1] });
-      m.face([[0.022 * k, 1.592, -0.124], [0.070 * k, 1.592, -0.112], [0.068 * k, 1.622, -0.114], [0.022 * k, 1.622, -0.126]], tint(skin, 0.72), { out: [0, 1.6, 0] });
-      m.face([[0.030 * k, 1.596, -0.1262], [0.058 * k, 1.596, -0.1185], [0.056 * k, 1.614, -0.1200], [0.030 * k, 1.614, -0.1275]], ink, { out: [0, 1.6, 0] });
-      m.face([[0.018 * k, 1.630, -0.130], [0.074 * k, 1.640, -0.116], [0.072 * k, 1.652, -0.116], [0.018 * k, 1.644, -0.131]], tint(hair, 0.8), { out: [0, 1.6, 0] });
-      S.slab(0.106 * k - 0.010, 0.106 * k + 0.010, 1.555, 1.625, -0.022, 0.018, tint(skin, 0.94));
-    });
-    m.face([[-0.018, 1.545, -0.124], [0.018, 1.545, -0.124], [0, 1.552, -0.172]], tint(skin, 0.80), {}); m.face([[-0.019, 1.545, -0.124], [0, 1.552, -0.172], [0, 1.622, -0.126]], skin, { out: [0.2, 1.5, 0] }); m.face([[0.019, 1.545, -0.124], [0, 1.552, -0.172], [0, 1.622, -0.126]], tint(skin, 0.9), { out: [-0.2, 1.5, 0] });
-    m.face([[-0.030, 1.507, -0.1205], [0.036, 1.513, -0.1200], [0.036, 1.519, -0.1210], [-0.030, 1.514, -0.1215]], ink, {});
-    S.slab(0.112, 0.128, 1.578, 1.598, -0.012, 0.008, rgb("#f1ede3")); S.slab(0.116, 0.124, 1.545, 1.580, -0.012, -0.002, rgb("#f1ede3"));
-  }
   function inHand(S, m) {
     var dark = rgb("#24272b");
     S.part("phone", [0.312, 0.69, -0.045], function () { S.slab(0.312 - 0.036, 0.312 + 0.036, 0.655, 0.667, -0.165, -0.010, dark); m.face([[0.281, 0.6685, -0.158], [0.343, 0.6685, -0.158], [0.343, 0.6685, -0.018], [0.281, 0.6685, -0.018]], rgb("#d6e6ea"), { out: [0.312, 0, -0.09], glow: 0.75 }); });
     S.part("cup", [-0.312, 0.69, -0.045], function () {
-      function round_(y, r) { return ring(-0.312, y, -0.085, r, 8, 0.39); }
-      [[0.640, 0.027, 0.672, 0.030, "#e9e3d5"], [0.672, 0.032, 0.728, 0.036, "#8a6e55"], [0.728, 0.035, 0.760, 0.037, "#e9e3d5"], [0.760, 0.040, 0.776, 0.037, "#3a3532"]].forEach(function (q) { var A = round_(q[0], q[1]), B = round_(q[2], q[3]); for (var i = 0; i < 8; i++) m.face([A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i]], tint(rgb(q[4]), i % 2 ? 0.9 : 1), { out: [-0.312, q[0], -0.085] }); });
+      function round_(y, r) { return ring(-0.312, y, -0.085, r, 6, 0.39); }
+      [[0.640, 0.027, 0.672, 0.030, "#e9e3d5"], [0.672, 0.031, 0.742, 0.036, "#8a6e55"], [0.742, 0.040, 0.776, 0.037, "#3a3532"]].forEach(function (q) { var A = round_(q[0], q[1]), B = round_(q[2], q[3]); for (var i = 0; i < 6; i++) m.face([A[i], A[(i + 1) % 6], B[(i + 1) % 6], B[i]], tint(rgb(q[4]), i % 2 ? 0.9 : 1), { out: [-0.312, q[0], -0.085] }); });
       m.face(round_(0.776, 0.037), rgb("#4a4440"), { out: [-0.312, 0, -0.085] });
     });
-    S.part("ring", [0, 0, 0], function () { for (var i = 0; i < 12; i++) if (i % 4) { var a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832; m.face([[0.40 * Math.cos(a), 0, 0.40 * Math.sin(a)], [0.40 * Math.cos(b), 0, 0.40 * Math.sin(b)], [0.52 * Math.cos(b), 0, 0.52 * Math.sin(b)], [0.52 * Math.cos(a), 0, 0.52 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } });
-  }
-  function badge(S, m, z) {
-    [1, -1].forEach(function (k) { ribbon_(m, [[0.070 * k, 1.385, -0.108], [0.050 * k, 1.300, z - 0.012], [0.004 * k, 1.110, z - 0.014]], 0.006, rgb("#3b4a45")); });
-    S.slab(-0.034, 0.034, 1.012, 1.110, z - 0.020, z - 0.012, rgb("#ece7da")); m.face([[-0.018, 1.060, z - 0.0215], [0.018, 1.060, z - 0.0215], [0.018, 1.096, z - 0.0215], [-0.018, 1.096, z - 0.0215]], rgb("#77716a"), { out: [0, 1, 0] });
+    S.part("ring", [0, 0, 0], function () { waterRing(m); });
   }
   function rolled(S, x0, x1, y, z, r) {
     var m = S.mesh, cream = rgb(PAPER), band = rgb("#3f4d55"), i, a, b;
-    function rim(x, k) { return ring(0, 0, 0, r * k, 8, 0.39).map(function (p) { return [x, y + p[0], z + p[2]]; }); }
-    [[x0, x1, 1, cream], [x0 + (x1 - x0) * 0.18, x0 + (x1 - x0) * 0.27, 1.08, band], [x0 + (x1 - x0) * 0.73, x0 + (x1 - x0) * 0.82, 1.08, band]].forEach(function (q) { a = rim(q[0], q[2]); b = rim(q[1], q[2]); for (i = 0; i < 8; i++) m.face([a[i], a[(i + 1) % 8], b[(i + 1) % 8], b[i]], tint(q[3], i % 2 ? 0.9 : 1), { out: [(x0 + x1) / 2, y, z] }); });
+    function rim(x, k) { return ring(0, 0, 0, r * k, 6, 0.39).map(function (p) { return [x, y + p[0], z + p[2]]; }); }
+    [[x0, x1, 1, cream], [x0 + (x1 - x0) * 0.18, x0 + (x1 - x0) * 0.27, 1.08, band], [x0 + (x1 - x0) * 0.73, x0 + (x1 - x0) * 0.82, 1.08, band]].forEach(function (q) { a = rim(q[0], q[2]); b = rim(q[1], q[2]); for (i = 0; i < 6; i++) m.face([a[i], a[(i + 1) % 6], b[(i + 1) % 6], b[i]], tint(q[3], i % 2 ? 0.9 : 1), { out: [(x0 + x1) / 2, y, z] }); });
     m.face(rim(x0, 1), tint(cream, 0.86), { out: [x1, y, z] }); m.face(rim(x1, 1), tint(cream, 0.86), { out: [x0, y, z] });
   }
-  function fleece(m, q) {
-    q = q || {};
-    var S = sewer(m), skin = pick_(SKINS, q.skin, 1), hair = pick_(HAIRS, q.hair, 1), vest = rgb("#5a6670"), shirt = rgb("#c3d2da"), chino = rgb("#b9ab90"), shoe = rgb("#563b30"), dark = rgb("#33393e");
-    S.mesh = m;
-    [["R", 1], ["L", -1]].forEach(function (w) {
-      var k = w[1];
-      S.part("thigh" + w[0], [0.11 * k, 0.84, 0], function () { S.limb([0.096 * k, 0.86, 0], [0.115 * k, 0.45, -0.01], 0.070, 0.062, chino); });
-      S.part("shin" + w[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.115 * k, 0.46, -0.01], [0.115 * k, 0.175, 0], 0.062, 0.050, chino); S.limb([0.115 * k, 0.155, 0], [0.115 * k, 0.178, 0], 0.056, 0.056, tint(chino, 0.86)); S.limb([0.115 * k, 0.17, 0], [0.115 * k, 0.06, 0.005], 0.030, 0.032, skin);
-        S.slab(0.115 * k - 0.056, 0.115 * k + 0.056, 0.016, 0.078, -0.150, 0.062, shoe); S.slab(0.115 * k - 0.046, 0.115 * k + 0.046, 0.016, 0.062, -0.200, -0.150, tint(shoe, 1.12)); S.slab(0.115 * k - 0.060, 0.115 * k + 0.060, 0, 0.018, -0.205, 0.068, rgb("#2b2320")); S.slab(0.115 * k - 0.040, 0.115 * k + 0.040, 0.078, 0.092, -0.115, -0.060, tint(shoe, 1.3)); });
-      S.part("arm" + w[0], [0.24 * k, 1.29, 0], function () { S.limb([0.232 * k, 1.335, 0], [0.30 * k, 1.03, 0.01], 0.064, 0.056, shirt); });
-      S.part("fore" + w[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.075, 0.01], [0.303 * k, 0.975, 0], 0.056, 0.060, tint(shirt, 1.05)); S.limb([0.303 * k, 0.98, 0], [0.31 * k, 0.76, -0.035], 0.041, 0.030, skin); S.limb([0.31 * k, 0.765, -0.035], [0.312 * k, 0.67, -0.05], 0.034, 0.026, tint(skin, 0.96));
-        if (k < 0) { S.limb([-0.3085, 0.812, -0.029], [-0.3095, 0.782, -0.032], 0.037, 0.036, dark); S.slab(-0.360, -0.343, 0.772, 0.822, -0.058, -0.004, rgb("#c9cdce")); } });
-    });
-    S.part("coat", [0, 0.84, 0], function () {
-      S.tube([[0.755, 0.150, 0.110], [0.90, 0.190, 0.140]], chino, 8);
-      S.tube([[0.80, 0.212, 0.152], [0.90, 0.226, 0.166], [1.10, 0.232, 0.168], [1.28, 0.242, 0.158], [1.375, 0.160, 0.118]], vest, 8); S.tube([[1.355, 0.142, 0.122], [1.448, 0.118, 0.112]], tint(vest, 1.12), 8, { open: true });
-      S.tube([[0.798, 0.216, 0.156], [0.835, 0.220, 0.160]], tint(vest, 0.78), 8, { open: true });
-      m.face([[-0.072, 1.405, -0.118], [0.072, 1.405, -0.118], [0.060, 1.300, -0.158], [0, 1.120, -0.166], [-0.060, 1.300, -0.158]], shirt, { out: [0, 1.2, 0] });
-      ribbon_(m, [[0, 1.120, -0.168], [0, 0.90, -0.1625], [0, 0.805, -0.1525]], 0.009, dark);
-      m.face([[-0.150, 1.205, -0.150], [-0.085, 1.205, -0.158], [-0.085, 1.250, -0.156], [-0.150, 1.250, -0.146]], tint(vest, 1.32), { out: [0, 1.2, 0] });
-      [1, -1].forEach(function (k) { m.face([[0.075 * k, 0.985, -0.160], [0.165 * k, 0.945, -0.142], [0.165 * k, 0.957, -0.142], [0.075 * k, 0.997, -0.160]], dark, { out: [0, 1, 0] }); });
-      badge(S, m, -0.160);
-    });
-    S.part("neat", [0, 0.84, 0], function () { [1, -1].forEach(function (k) { m.face([[0.012 * k, 1.425, -0.104], [0.100 * k, 1.432, -0.070], [0.098 * k, 1.352, -0.146], [0.020 * k, 1.366, -0.158]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] }); }); });
-    S.part("loose", [0, 0.84, 0], function () {
-      m.face([[-0.034, 1.410, -0.121], [0.034, 1.410, -0.121], [0, 1.255, -0.1665]], skin, { out: [0, 1.3, 0] });
-      m.face([[0.040, 1.425, -0.104], [0.108, 1.450, -0.060], [0.172, 1.372, -0.118], [0.074, 1.330, -0.164]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] }); m.face([[-0.034, 1.425, -0.104], [-0.106, 1.436, -0.066], [-0.118, 1.500, -0.070], [-0.052, 1.462, -0.116]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] });
-    });
-    S.part("head", [0, 1.44, 0], function () {
-      faceOf(m, S, skin, hair, 0.088);
-      S.tube([[1.702, 0.114, 0.122, 0.010], [1.745, 0.118, 0.132, 0.012], [1.804, 0.096, 0.122, 0.022], [1.830, 0.050, 0.084, 0.034]], hair, 10, { thin: 0.15 });
-      S.tube([[1.478, 0.082, 0.030, 0.094], [1.560, 0.112, 0.052, 0.082], [1.690, 0.122, 0.076, 0.066], [1.735, 0.120, 0.100, 0.040]], hair, 8, { thin: 0.15 }); [-1, 1].forEach(function (k) { m.face([[0.116 * k, 1.712, -0.050], [0.120 * k, 1.712, 0.030], [0.121 * k, 1.600, -0.004], [0.119 * k, 1.600, -0.034]], hair, { out: [0, 1.65, 0] }); });
-      [-0.066, -0.022, 0.024, 0.068].forEach(function (x, i) { ribbon_(m, [[x, 1.748, -0.123 + Math.abs(x) * 0.3], [x * 1.02, 1.808, -0.074], [x * 0.9, 1.831 - Math.abs(x) * 0.12, 0.030], [x * 0.9, 1.786, 0.128], [x * 0.95, 1.690, 0.149]], 0.0045, tint(hair, i % 2 ? 1.65 : 0.6)); });
-      [-0.052, 0, 0.050].forEach(function (x, i) { m.face([[x - 0.026, 1.505, 0.119], [x + 0.026, 1.505, 0.119], [x + (i - 1) * 0.014, 1.474, 0.170]], tint(hair, 1.15), { thin: 0.3 }); });
-    });
-    S.part("mess", [0, 1.44, 0], function () { [[-0.050, -0.020, 1.600], [-0.012, 0.022, 1.575], [0.040, 0.066, 1.610]].forEach(function (x) { m.face([[x[0] - 0.013, 1.748, -0.128], [x[0] + 0.013, 1.748, -0.128], [x[1] + 0.004, x[2], -0.150], [x[1] - 0.003, x[2], -0.148]], tint(hair, 1.1), { out: [0, 1.7, 0], thin: 0.3 }); }); });
-    S.part("pack", [0, 1.24, 0.15], function () {
-      S.slab(-0.150, 0.150, 0.905, 1.290, 0.150, 0.275, rgb("#454a4f")); S.slab(-0.122, 0.122, 0.935, 1.105, 0.275, 0.305, rgb("#565c62")); S.slab(-0.155, 0.155, 1.262, 1.305, 0.145, 0.282, rgb("#3a3f44")); S.slab(-0.035, 0.035, 1.305, 1.332, 0.190, 0.206, rgb("#3a3f44"));
-      ribbon_(m, [[0, 1.255, 0.2765], [0, 1.115, 0.2765]], 0.006, rgb("#9aa0a4")); m.face([[-0.095, 1.055, 0.307], [0.095, 1.055, 0.307], [0.095, 1.063, 0.307], [-0.095, 1.063, 0.307]], rgb("#9aa0a4"), { out: [0, 1, 0] });
-      [1, -1].forEach(function (k) { ribbon_(m, [[0.128 * k, 0.935, -0.148], [0.150 * k, 1.120, -0.162], [0.152 * k, 1.290, -0.150], [0.140 * k, 1.392, -0.070], [0.128 * k, 1.402, 0.030], [0.120 * k, 1.285, 0.152]], 0.018, rgb("#3a3f44")); });
-      rolled(S, -0.235, 0.235, 0.845, 0.215, 0.054);
-    });
-    inHand(S, m);
-    return S.parts;
+  function oval_(y, w, f, b, p, n, x, z, half) {
+    var out = [], e = 2 / (p || 2);
+    for (var i = 0; i < n; i++) { var a = (i + (half ? 0.5 : 0)) / n * 6.28318, c = Math.cos(a), s = Math.sin(a); out.push([(x || 0) + w * (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), e), y, (z || 0) + (s < 0 ? -f : b) * Math.pow(Math.abs(s), e)]); }
+    return out;
   }
-  function blazer(m, q) {
-    q = q || {};
-    var S = sewer(m), skin = pick_(SKINS, q.skin, 3), hair = pick_(HAIRS, q.hair, 0), coat = rgb("#66546d"), trousers = rgb("#4c4353"), silk = rgb("#ece4d6"), dark = rgb("#2d2a30"), shoe = rgb("#e8e3d8"), hide = rgb("#7d5640");
-    S.mesh = m;
+  function onFace(R, x, y, d) {
+    var k = 0, t;
+    while (k < R.length - 2 && R[k + 1][0][1] < y) k++;
+    function at(r) { var z = 9, lo = Math.min.apply(null, r.map(function (p) { return p[0]; })), hi = Math.max.apply(null, r.map(function (p) { return p[0]; })), u = clamp(x, lo + 1e-6, hi - 1e-6); r.forEach(function (p, i) { var q = r[(i + 1) % r.length]; if ((p[0] - u) * (q[0] - u) <= 0 && p[0] !== q[0]) z = Math.min(z, p[2] + (q[2] - p[2]) * (u - p[0]) / (q[0] - p[0])); }); return z; }
+    t = clamp((y - R[k][0][1]) / (R[k + 1][0][1] - R[k][0][1]), 0, 1);
+    return [x, y, at(R[k]) + (at(R[k + 1]) - at(R[k])) * t - (d === undefined ? 0.002 : d)];
+  }
+  var BUILD = {
+    he: { torso: [[0.76, 0.158, 0.100, 0.112, 2.3, 0.004], [0.86, 0.184, 0.112, 0.128, 2.4, 0.004], [0.945, 0.172, 0.110, 0.118, 2.4, 0], [1.03, 0.166, 0.113, 0.110, 2.4, 0], [1.24, 0.238, 0.150, 0.132, 2.6, -0.006], [1.32, 0.250, 0.134, 0.128, 2.8, 0], [1.385, 0.192, 0.104, 0.104, 2.4, 0.004], [1.425, 0.098, 0.076, 0.076, 2, 0.006]],
+      thigh: [[0, 0.092, 0.090, 0.096, 2.2], [0.28, 0.090, 0.092, 0.088, 2.2], [0.62, 0.071, 0.073, 0.067, 2.2], [1, 0.056, 0.058, 0.054, 2.2]],
+      shin: [[0, 0.056, 0.058, 0.056, 2.2], [0.17, 0.058, 0.056, 0.068, 2.2], [0.42, 0.052, 0.050, 0.063, 2.2], [0.72, 0.043, 0.043, 0.045, 2.2]],
+      arm: [[0, 0.060, 0.062, 0.062, 2.2, -0.004], [0.2, 0.077, 0.074, 0.072, 2.3, 0.008], [0.52, 0.066, 0.072, 0.060, 2.2, 0.002], [0.93, 0.053, 0.056, 0.053, 2.2]],
+      fore: [[0, 0.056, 0.057, 0.058, 2.2], [0.24, 0.057, 0.060, 0.058, 2.2], [0.56, 0.045, 0.047, 0.044, 2.2], [1, 0.032, 0.036, 0.031, 2.2]],
+      head: [[1.476, 0.052, 0.030, 0.022, 2.6, -0.090], [1.500, 0.090, 0.044, 0.060, 3.2, -0.056], [1.536, 0.105, 0.062, 0.094, 3.0, -0.040], [1.582, 0.107, 0.076, 0.110, 2.4, -0.030, 1.07], [1.627, 0.108, 0.082, 0.118, 2.2, -0.026], [1.686, 0.104, 0.080, 0.118, 2.2, -0.020], [1.770, 0.052, 0.040, 0.060, 2, -0.014]] },
+    she: { torso: [[0.76, 0.166, 0.100, 0.124, 2.3, 0.008], [0.87, 0.202, 0.112, 0.142, 2.4, 0.010], [0.96, 0.176, 0.104, 0.118, 2.4, 0.004], [1.04, 0.138, 0.098, 0.098, 2.4, 0], [1.215, 0.184, 0.150, 0.112, 2.2, -0.008], [1.305, 0.198, 0.114, 0.112, 2.5, 0], [1.38, 0.156, 0.092, 0.094, 2.3, 0.004], [1.42, 0.090, 0.070, 0.070, 2, 0.006]],
+      thigh: [[0, 0.096, 0.092, 0.104, 2.2, 0.010], [0.26, 0.088, 0.088, 0.092, 2.2, 0.006], [0.62, 0.066, 0.068, 0.064, 2.2], [1, 0.050, 0.054, 0.050, 2.2]],
+      shin: [[0, 0.050, 0.054, 0.050, 2.2], [0.2, 0.052, 0.050, 0.062, 2.2], [0.56, 0.044, 0.043, 0.051, 2.2], [1, 0.034, 0.036, 0.036, 2.2]],
+      arm: [[0, 0.046, 0.050, 0.050, 2.1, -0.024], [0.2, 0.056, 0.058, 0.056, 2.1, -0.014], [0.52, 0.053, 0.057, 0.049, 2.1, -0.005], [0.93, 0.045, 0.047, 0.045, 2.1]],
+      fore: [[0, 0.048, 0.049, 0.050, 2.2], [0.24, 0.049, 0.051, 0.050, 2.2], [0.56, 0.040, 0.041, 0.039, 2.2], [1, 0.029, 0.032, 0.028, 2.2]],
+      head: [[1.482, 0.036, 0.026, 0.018, 2, -0.088], [1.502, 0.072, 0.040, 0.056, 2.5, -0.056], [1.537, 0.093, 0.060, 0.090, 2.4, -0.040], [1.584, 0.102, 0.076, 0.108, 2.3, -0.030, 1.06], [1.628, 0.104, 0.082, 0.116, 2.2, -0.026], [1.687, 0.101, 0.080, 0.116, 2.2, -0.020], [1.768, 0.050, 0.040, 0.058, 2, -0.014]] } };
+  function ringsOf(rows, n, half) { return rows.map(function (r) { var R = oval_(r[0], r[1], r[2], r[3], r[4], n, 0, r[5], half); if (r[6]) R.forEach(function (p) { if (p[2] < r[5] - r[2] * 0.3 && Math.abs(p[0]) > r[1] * 0.3) { p[0] *= r[6]; p[2] -= 0.004; } }); return R; }); }
+  function cutRows(rows, t) { var i = 0; while (i < rows.length - 2 && rows[i + 1][0] < t) i++; var a = rows[i], b = rows[i + 1], u = clamp((t - a[0]) / (b[0] - a[0]), 0, 1); return rows.filter(function (r) { return r[0] < t - 0.03; }).concat([a.map(function (v, j) { return j ? v + ((b[j] || 0) - v) * u : t; })]); }
+  function figure_(m, S, o) {
+    var B = BUILD[o.build], skin = o.skin, R = ringsOf(B.torso, 8), H = ringsOf(B.head, 10, true);
     [["R", 1], ["L", -1]].forEach(function (w) {
       var k = w[1];
-      S.part("thigh" + w[0], [0.11 * k, 0.84, 0], function () { S.limb([0.096 * k, 0.86, 0], [0.117 * k, 0.45, -0.005], 0.078, 0.088, trousers); });
-      S.part("shin" + w[0], [0.115 * k, 0.45, -0.01], function () { S.limb([0.117 * k, 0.465, -0.005], [0.122 * k, 0.050, 0.010], 0.088, 0.116, trousers); ribbon_(m, [[0.120 * k, 0.450, -0.0945], [0.122 * k, 0.060, -0.1075]], 0.0035, tint(trousers, 1.6));
-        S.slab(0.118 * k - 0.054, 0.118 * k + 0.054, 0.020, 0.090, -0.185, 0.075, shoe); S.slab(0.118 * k - 0.060, 0.118 * k + 0.060, 0, 0.024, -0.205, 0.085, rgb("#f3efe6")); S.slab(0.118 * k - 0.055, 0.118 * k + 0.055, 0.050, 0.072, -0.150, -0.120, rgb("#6f8f86")); });
-      S.part("arm" + w[0], [0.24 * k, 1.29, 0], function () { S.limb([0.232 * k, 1.352, 0], [0.30 * k, 1.03, 0.01], 0.072, 0.056, coat); });
-      S.part("fore" + w[0], [0.30 * k, 1.03, 0.01], function () { S.limb([0.30 * k, 1.055, 0.01], [0.308 * k, 0.790, -0.030], 0.056, 0.050, coat); S.limb([0.308 * k, 0.792, -0.030], [0.309 * k, 0.768, -0.033], 0.044, 0.044, silk); S.limb([0.309 * k, 0.77, -0.033], [0.312 * k, 0.67, -0.05], 0.034, 0.026, skin); });
-    });
-    S.part("coat", [0, 0.84, 0], function () {
-      S.tube([[0.755, 0.155, 0.115], [0.90, 0.190, 0.135]], trousers, 8);
-      S.tube([[0.725, 0.232, 0.172, 0.004], [0.90, 0.216, 0.156], [1.06, 0.204, 0.146], [1.22, 0.226, 0.152], [1.330, 0.250, 0.138], [1.392, 0.140, 0.104]], coat, 8);
-      m.face([[-0.066, 1.405, -0.106], [0.066, 1.405, -0.106], [0.058, 1.300, -0.1385], [0, 1.085, -0.1425], [-0.058, 1.300, -0.1385]], silk, { out: [0, 1.2, 0] });
-      [1, -1].forEach(function (k) {
-        m.face([[0.060 * k, 1.412, -0.096], [0.118 * k, 1.392, -0.090], [0.128 * k, 1.275, -0.142], [0.004 * k, 1.075, -0.1470], [0.052 * k, 1.300, -0.1450]], tint(coat, 1.22), { out: [0, 1.2, 0] });
-        m.face([[0.080 * k, 0.905, -0.1485], [0.172 * k, 0.905, -0.124], [0.172 * k, 0.930, -0.124], [0.080 * k, 0.930, -0.1485]], tint(coat, 0.72), { out: [0, 1, 0] });
+      S.part("thigh" + w[0], [0.11 * k, 0.84, 0], function () { S.bone([0.100 * k, 0.88, 0.002], [0.115 * k, 0.455, -0.010], B.thigh, 6, o.legs[0], { plain: true }, k); });
+      S.part("shin" + w[0], [0.115 * k, 0.45, -0.01], function () {
+        var end = o.cuff, t = (0.465 - end) / 0.39, an = o.ankle || [skin, 0.030], E = cutRows(B.shin, t), e = E[E.length - 1];
+        S.bone([0.115 * k, 0.465, -0.010], [0.115 * k, 0.075, 0.0], E, 6, o.legs[1], { plain: true }, k);
+        if (o.turn !== false) S.rings([oval_(end + 0.024, e[1] + 0.008, e[2] + 0.008, e[3] + 0.008, 2.2, 6, 0.115 * k, -0.010 + 0.010 * t), oval_(end - 0.003, e[1] + 0.007, e[2] + 0.007, e[3] + 0.007, 2.2, 6, 0.115 * k, -0.010 + 0.010 * t)], tint(o.ankle ? an[0] : o.legs[1], 0.86), {});
+        S.rings([oval_(end + 0.010, an[1], an[1] + 0.001, an[1], 2, 6, 0.115 * k, 0.002), oval_(0.045, an[1] + 0.004, an[1] + 0.006, an[1] + 0.004, 2, 6, 0.115 * k, 0.008)], an[0], { plain: !o.ankle });
+        var sh = o.shoe, st = sh[2] ? [[0.070, 0.036, 0.062], [-0.060, 0.047, 0.060], [-0.230, 0.007, 0.018]] : [[0.068, 0.042, 0.072], [-0.070, 0.052, 0.076], [-0.212, 0.032, 0.032]];
+        var rings = st.map(function (q) { var x = 0.115 * k, w = q[1], h = q[2]; return [[x - w, 0, q[0]], [x + w, 0, q[0]], [x + w * 1.02, h * 0.5, q[0]], [x + w * 0.55, h, q[0]], [x - w * 0.55, h, q[0]], [x - w * 1.02, h * 0.5, q[0]]]; });
+        for (var i = 0; i < rings.length - 1; i++) for (var j = 0; j < 6; j++) m.face([rings[i][j], rings[i][(j + 1) % 6], rings[i + 1][(j + 1) % 6], rings[i + 1][j]], j === 0 ? sh[1] : j === 3 ? tint(sh[0], 1.12) : sh[0], { out: [0.115 * k, 0.03, (st[i][0] + st[i + 1][0]) / 2], thin: 0.2 });
+        m.face(rings[0], tint(sh[0], 0.8), { out: [0.115 * k, 0.03, 0] }); m.face(rings[rings.length - 1], tint(sh[0], 0.9), { out: [0.115 * k, 0.02, -0.1] });
+        if (sh[3]) m.face([[0.115 * k - 0.046, 0.064, -0.118], [0.115 * k + 0.046, 0.064, -0.118], [0.115 * k + 0.044, 0.072, -0.086], [0.115 * k - 0.044, 0.072, -0.086]], sh[3], { out: [0.115 * k, 0, -0.1] });
       });
-      ribbon_(m, [[0.006, 1.075, -0.1405], [0.016, 0.90, -0.1495], [0.034, 0.728, -0.1595]], 0.005, tint(coat, 0.6)); S.slab(-0.002, 0.026, 1.020, 1.046, -0.148, -0.138, rgb("#c9bfae"));
-      ribbon_(m, [[0, 0.980, 0.1385], [0, 0.728, 0.1645]], 0.005, tint(coat, 0.6));
-      badge(S, m, -0.146);
+      S.part("arm" + w[0], [0.24 * k, 1.29, 0], function () { S.bone([0.236 * k, 1.365, 0], [0.300 * k, 1.040, 0.010], B.arm, 6, o.sleeve[0], { plain: true }, k); });
+      S.part("fore" + w[0], [0.30 * k, 1.03, 0.01], function () {
+        var a = [0.300 * k, 1.075, 0.010], b = [0.310 * k, 0.790, -0.035], F = B.fore;
+        if (o.roll) { S.bone(a, mix(a, b, 0.30), [[0, F[0][1] + 0.006, F[0][2] + 0.006, F[0][3] + 0.006, 2.3], [1, F[1][1] + 0.008, F[1][2] + 0.008, F[1][3] + 0.008, 2.3]], 6, tint(o.sleeve[1], 1.04), {}, k); S.bone(mix(a, b, 0.26), b, [[0, F[1][1] - 0.004, F[1][2] - 0.004, F[1][3] - 0.004, 2.2], [0.40, F[2][1] + 0.004, F[2][2] + 0.004, F[2][3], 2.2], [1, F[3][1], F[3][2], F[3][3], 2.2]], 6, skin, { plain: true }, k); }
+        else { S.bone(a, b, [F[0], F[1], F[3]], 6, o.sleeve[1], { plain: true }, k); S.bone(mix(a, b, 0.93), mix(a, b, 1.02), [[0, F[3][1] + 0.005, F[3][2] + 0.005, F[3][3] + 0.005, 2.2], [1, F[3][1] + 0.004, F[3][2] + 0.004, F[3][3] + 0.004, 2.2]], 6, o.cuffs || tint(o.sleeve[1], 0.8), {}, k); }
+        S.rings([oval_(0.792, 0.022, 0.036, 0.030, 2.2, 6, 0.310 * k, -0.036), oval_(0.735, 0.025, 0.046, 0.036, 2.4, 6, 0.312 * k, -0.046), oval_(0.676, 0.016, 0.036, 0.024, 2.2, 6, 0.313 * k, -0.052)], skin, { plain: true, low: true });
+        m.face([[0.300 * k, 0.765, -0.066], [0.296 * k, 0.742, -0.078], [0.303 * k, 0.712, -0.082], [0.306 * k, 0.748, -0.060]], tint(skin, 0.94), { out: [0.32 * k, 0.75, -0.04], plain: true });
+        if (o.wrist) o.wrist(k);
+      });
     });
-    S.part("neat", [0, 0.84, 0], function () {
-      S.tube([[1.385, 0.078, 0.082], [1.428, 0.066, 0.070]], silk, 8, { open: true });
-      [1, -1].forEach(function (k) { m.face([[0.004 * k, 1.372, -0.146], [0.074 * k, 1.402, -0.142], [0.082 * k, 1.352, -0.150], [0.008 * k, 1.352, -0.152]], tint(silk, k > 0 ? 1.04 : 0.95), { out: [0, 1.35, 0] }); m.face([[0.004 * k, 1.356, -0.150], [0.024 * k, 1.356, -0.150], [0.052 * k, 1.225, -0.158], [0.022 * k, 1.215, -0.158]], tint(silk, 0.9), { out: [0, 1.35, 0] }); });
-    });
-    S.part("loose", [0, 0.84, 0], function () {
-      m.face([[-0.036, 1.412, -0.109], [0.036, 1.412, -0.109], [0, 1.262, -0.1445]], skin, { out: [0, 1.3, 0] });
-      [[1, 1.075], [-1, 1.005]].forEach(function (k) { ribbon_(m, [[0.074 * k[0], 1.420, -0.075], [0.062 * k[0], 1.330, -0.142], [0.058 * k[0], 1.200, -0.160], [0.074 * k[0], k[1], -0.160]], 0.014, tint(silk, k[0] > 0 ? 1.04 : 0.92)); });
-    });
+    S.part("coat", [0, 0.84, 0], function () { S.rings(R, o.torso, { plain: o.creases ? null : true, alt: 0.04 }); if (o.torsoMore) o.torsoMore(R); });
     S.part("head", [0, 1.44, 0], function () {
-      faceOf(m, S, skin, hair, 0.076);
-      S.tube([[1.690, 0.116, 0.121, 0.012], [1.735, 0.118, 0.130, 0.010], [1.795, 0.094, 0.116, 0.020], [1.820, 0.046, 0.074, 0.030]], hair, 10, { thin: 0.15 });
-      S.tube([[1.500, 0.086, 0.034, 0.088], [1.570, 0.116, 0.056, 0.076], [1.690, 0.122, 0.076, 0.062], [1.730, 0.119, 0.100, 0.038]], hair, 8, { thin: 0.15 });
-      [-1, 1].forEach(function (k) { m.face([[0.104 * k, 1.722, -0.084], [0.116 * k, 1.660, -0.070], [0.114 * k, 1.545, -0.040], [0.121 * k, 1.560, 0.000], [0.124 * k, 1.722, 0.030]], tint(hair, 1.12), { out: [0, 1.6, 0.1], thin: 0.2 }); });
-      ribbon_(m, [[0.030, 1.735, -0.1265], [0.030, 1.800, -0.080], [0.026, 1.824, 0.000]], 0.004, tint(skin, 0.8));
-      S.tube([[1.432, 0.030, 0.026, 0.166], [1.456, 0.066, 0.052, 0.168], [1.506, 0.078, 0.062, 0.172], [1.552, 0.058, 0.048, 0.166], [1.572, 0.020, 0.018, 0.160]], tint(hair, 1.08), 8, { thin: 0.15 });
-      [[-0.150, 1.566, 0.128, 0.150, 1.452, 0.205, "#3f4d55"], [0.128, 1.4604, 0.1994, 0.150, 1.452, 0.205, "#c9cdce"]].forEach(function (p) { m.face([[p[0], p[1] - 0.007, p[2]], [p[3], p[4] - 0.007, p[5]], [p[3], p[4] + 0.007, p[5]], [p[0], p[1] + 0.007, p[2]]], rgb(p[6]), {}); m.face([[p[0], p[1], p[2] - 0.007], [p[3], p[4], p[5] - 0.007], [p[3], p[4], p[5] + 0.007], [p[0], p[1], p[2] + 0.007]], rgb(p[6]), {}); });
-      [-1, 1].forEach(function (k) { [[0.046, 0.026, 1.604]].forEach(function (g) { for (var i = 0; i < 8; i++) { var a = i / 8 * 6.2832, b = (i + 1) / 8 * 6.2832, z = function (x) { return -0.136 + Math.abs(x) * 0.10; }, P = function (t, r) { var x = g[0] * k + r * 1.12 * Math.cos(t); return [x, g[2] + r * Math.sin(t), z(x)]; }; m.face([P(a, 0.026), P(b, 0.026), P(b, 0.033), P(a, 0.033)], dark, { out: [0, 1.6, 0] }); } }); m.face([[0.083 * k, 1.606, -0.128], [0.083 * k, 1.614, -0.128], [0.112 * k, 1.612, -0.020], [0.112 * k, 1.604, -0.020]], dark, { out: [0, 1.6, 0] }); });
-      m.face([[-0.012, 1.606, -0.135], [0.012, 1.606, -0.135], [0.012, 1.612, -0.135], [-0.012, 1.612, -0.135]], dark, {});
+      S.rings([oval_(1.382, 0.058, 0.058, 0.058, 2, 6, 0, 0.004), oval_(1.505, 0.052, 0.048, 0.054, 2, 6, 0, -0.004)], tint(skin, 0.95), { plain: true });
+      S.rings(H, skin, { plain: true });
+      if (o.headMore) o.headMore(H);
     });
-    S.part("mess", [0, 1.44, 0], function () { [[-0.080, -0.102, 1.470, -0.112], [0.074, 0.112, 1.505, -0.104], [0.020, 0.060, 1.585, -0.146]].forEach(function (x) { m.face([[x[0] - 0.011, 1.745, -0.116], [x[0] + 0.011, 1.745, -0.116], [x[1] + 0.004, x[2], x[3]], [x[1] - 0.003, x[2], x[3]]], tint(hair, 1.2), { out: [0, 1.7, 0], thin: 0.3 }); }); m.face([[-0.03, 1.555, 0.170], [0.01, 1.555, 0.170], [-0.06, 1.655, 0.215]], tint(hair, 1.2), { thin: 0.3 }); });
-    S.part("pack", [0, 1.24, 0.15], function () {
-      S.slab(-0.330, 0.020, 0.770, 1.060, 0.168, 0.275, hide); S.slab(-0.336, 0.026, 1.040, 1.072, 0.162, 0.281, tint(hide, 1.25)); m.face([[-0.300, 0.800, 0.2765], [-0.010, 0.800, 0.2765], [-0.010, 1.015, 0.2765], [-0.300, 1.015, 0.2765]], tint(hide, 0.86), { out: [-0.15, 0.9, 0] });
-      [[0.166, -0.010], [0.278, 0.022]].forEach(function (z) { ribbon_(m, [[-0.270, 1.050, z[0]], [-0.215, 1.250, z[0] - 0.045], [-0.168, 1.405, z[1] + 0.030], [-0.150, 1.412, z[1]]], 0.011, tint(hide, 1.3)); ribbon_(m, [[-0.050, 1.050, z[0]], [-0.100, 1.250, z[0] - 0.045], [-0.140, 1.405, z[1] + 0.030], [-0.150, 1.412, z[1]]], 0.011, tint(hide, 1.3)); });
-      var from = m.n; rolled(S, -0.225, 0.225, 0, 0, 0.050); for (var i = from; i < m.n; i++) { var x = m.f[i * 7], y = m.f[i * 7 + 1], b = i * 28, nx = m.s[b + 12], ny = m.s[b + 13]; m.f[i * 7] = -0.105 - y * 0.97 + x * 0.24; m.f[i * 7 + 1] = 1.075 + x * 0.97 + y * 0.24; m.f[i * 7 + 2] += 0.222; m.s[b + 12] = -ny * 0.97 + nx * 0.24; m.s[b + 13] = nx * 0.97 + ny * 0.24; }
+    return { torso: R, head: H };
+  }
+  function faceOf(m, S, skin, H, o) {
+    var ink = rgb("#231e1c"), white = rgb("#f2eee6"), lips = o.lips || tint(skin, 0.80), out = [0, 1.6, 0.3];
+    function on(P, col, d, more) { m.face(P.map(function (p) { return onFace(H, p[0], p[1], d); }), col, Object.assign({ out: out }, more || {})); }
+    [1, -1].forEach(function (k) {
+      function X(P) { return P.map(function (p) { return [p[0] * k, p[1]]; }); }
+      on(X([[0.018, 1.6125], [0.030, 1.6235], [0.053, 1.6245], [0.067, 1.6160], [0.053, 1.6060], [0.030, 1.6055]]), white, 0.0015, { plain: true });
+      on(X([[0.0332, 1.6150], [0.0420, 1.6242], [0.0508, 1.6150], [0.0420, 1.6058]]), o.eye || rgb("#4a3a30"), 0.0025, { plain: true });
+      on(X([[0.0395, 1.6150], [0.042, 1.6195], [0.0445, 1.6150], [0.042, 1.6105]]), rgb("#15110f"), 0.0032, { plain: true });
+      on(X([[0.0440, 1.6185], [0.0475, 1.6200], [0.0470, 1.6170], [0.0440, 1.6160]]), rgb("#fbf8f0"), 0.0040, { plain: true, glow: 0.7 });
+      on(X([[0.0165, 1.6120], [0.040, 1.6262], [0.068, 1.6160], [o.she ? 0.076 : 0.071, o.she ? 1.6230 : 1.6185], [0.068, 1.6205], [0.040, 1.6300], [0.0165, 1.6152]]), ink, 0.0035, { plain: true });
+      on(X(o.she ? [[0.014, 1.6405], [0.046, 1.6555], [0.077, 1.6470], [0.076, 1.6445], [0.046, 1.6515], [0.015, 1.6370]] : [[0.010, 1.6445], [0.048, 1.6540], [0.080, 1.6470], [0.079, 1.6415], [0.048, 1.6462], [0.011, 1.6355]]), o.brow, 0.0030, { plain: true });
+      m.face([[0.106 * k, 1.628, -0.020], [0.114 * k, 1.632, 0.012], [0.113 * k, 1.578, 0.018], [0.104 * k, 1.566, -0.006]], tint(skin, 0.9), { out: [0, 1.6, 0], thin: 0.2 });
     });
-    inHand(S, m);
+    var tip = onFace(H, 0, 1.561, 0.024), l = onFace(H, -0.015, 1.553, 0.002), r = onFace(H, 0.015, 1.553, 0.002), top = onFace(H, 0, 1.630, 0.002);
+    m.face([l, r, tip], tint(skin, 0.78), { out: [0, 1.7, 0] }); m.face([l, tip, top], skin, { out: [0.3, 1.58, 0], plain: true }); m.face([r, tip, top], tint(skin, 0.9), { out: [-0.3, 1.58, 0], plain: true });
+    on([[-0.026, 1.5235], [-0.010, 1.5290], [0, 1.5268], [0.010, 1.5290], [0.026, 1.5235], [0, 1.5212]], tint(lips, 0.76), 0.0022, { plain: true });
+    on([[-0.021, 1.5214], [0.021, 1.5214], [0.013, 1.5120], [-0.013, 1.5120]], lips, o.she ? 0.0042 : 0.0030, { plain: true });
+    on([[-0.028, 1.5240], [-0.020, 1.5226], [-0.024, 1.5206]], tint(skin, 0.82), 0.0012, { plain: true }); on([[0.028, 1.5240], [0.020, 1.5226], [0.024, 1.5206]], tint(skin, 0.82), 0.0012, { plain: true });
+  }
+  function around(rows, a, y, out) {
+    for (var k = 0; k < rows.length - 2 && rows[k + 1][0] < y; k++);
+    var A = rows[k], B = rows[k + 1], t = clamp((y - A[0]) / (B[0] - A[0]), 0, 1), q = [0, 1, 2, 3, 4, 5].map(function (i) { return A[i] + (B[i] - A[i]) * t; }), c = Math.cos(a), s = Math.sin(a), d = s < 0 ? q[2] : q[3], p = q[4];
+    var r = Math.pow(Math.pow(Math.abs(c) / q[1], p) + Math.pow(Math.abs(s) / d, p), -1 / p) + out;
+    return [c * r, y, q[5] + s * r];
+  }
+  function hairCap(m, rows, hair, o) {
+    var n = 10, G = [[], [], [], []], i;
+    for (i = 0; i < n; i++) {
+      var a = (i + 0.5) / n * 6.28318, s = Math.sin(a), fr = Math.max(0, -s), up = o.lift * Math.sqrt(fr), y0 = s < 0 ? o.side + (o.front - o.side) * Math.pow(fr, 0.8) : o.side - (o.side - o.back) * Math.pow(s, 1.2);
+      G[0].push(around(rows, a, y0, 0.008)); G[1].push(around(rows, a, s > 0.3 ? 1.655 : Math.max(y0 + 0.03, 1.715 + up * 0.5), 0.016 + up * 0.5));
+      G[2].push(around(rows, a, 1.760 + up, 0.016 + up * 0.35 + 0.022 * Math.max(0, s))); G[3].push(mix(around(rows, a, 1.79 + up * 0.7, 0), [0, 1.80 + up * 0.7, -0.012], 0.5));
+    }
+    G[3].forEach(function (p) { p[1] = Math.max(p[1], 1.805); });
+    for (var k = 0; k < 3; k++) for (i = 0; i < n; i++) m.face([G[k][i], G[k][(i + 1) % n], G[k + 1][(i + 1) % n], G[k + 1][i]], tint(hair, [0.9, 1.0, 1.08][k] * (i % 2 ? 0.9 : 1.02)), { out: [0, 1.66, -0.01], thin: 0.15 });
+    m.face(G[3], tint(hair, 1.1), { out: [0, 1.7, -0.01], thin: 0.15 });
+    return G;
+  }
+  function over(G, i, k, out, dy) { var p = G[k][i], c = [0, 1.66, -0.02], d = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], l = Math.hypot(d[0], d[1], d[2]) || 1; return [p[0] + d[0] / l * out, p[1] + d[1] / l * out + (dy || 0), p[2] + d[2] / l * out]; }
+  function lock_(m, P, w, col, o) {
+    for (var i = 0; i < P.length - 1; i++) {
+      var a = P[i], b = P[i + 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1.62, (a[2] + b[2]) / 2 + 0.02], s = [u[1] * c[2] - u[2] * c[1], u[2] * c[0] - u[0] * c[2], u[0] * c[1] - u[1] * c[0]], l = Math.hypot(s[0], s[1], s[2]) || 1, L = Math.hypot(c[0], c[1], c[2]) || 1;
+      s = s.map(function (v) { return v / l; }); c = c.map(function (v) { return v / L; });
+      var side = function (p, k, r) { return [p[0] + (s[0] * k - c[0] * 0.45) * r, p[1] + (s[1] * k - c[1] * 0.45) * r, p[2] + (s[2] * k - c[2] * 0.45) * r]; };
+      m.face([side(a, -1, w[i]), a, b, side(b, -1, w[i + 1])], tint(col, 1.12), Object.assign({ thin: 0.2, out: [0, 1.62, -0.02] }, o || {}));
+      m.face([a, side(a, 1, w[i]), side(b, 1, w[i + 1]), b], tint(col, 0.86), Object.assign({ thin: 0.2, out: [0, 1.62, -0.02] }, o || {}));
+    }
+  }
+  function patch_(m, R, rows, col, d, o) {
+    var G = rows.map(function (r) { var mid = r[1] < 0 && r[2] > 0 ? 0 : (r[1] + r[2]) / 2; return [r[1], mid, r[2]].map(function (x) { return onFace(R, x, r[0], d); }); });
+    for (var i = 0; i < G.length - 1; i++) for (var j = 0; j < 2; j++) m.face([G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j]], col, Object.assign({ out: [0, rows[i][0], 0.3] }, o || {}));
+  }
+  function lipsOf(skin, she) { return mix(skin, [152, 88, 92], she ? 0.34 : 0.16).map(Math.round); }
+  function figure(m, q, who) {
+    q = q || {};
+    var S = sewer(m), he = who !== "blazer", skin = who === "straw" ? rgb("#efdcc0") : pick_(SKINS, q.skin, he ? 1 : 3), hair = who === "straw" ? rgb("#6b5340") : pick_(HAIRS, q.hair, he ? 1 : 0), dark = rgb("#33393e"), steel = rgb("#c9cdce"), L = CLOTHES[who];
+    S.mesh = m;
+    var F = figure_(m, S, { build: he ? "he" : "she", turn: L.turn, skin: skin, legs: L.legs, sleeve: L.sleeve, roll: L.roll, cuffs: L.cuffs, cuff: L.cuff, ankle: L.ankle, shoe: L.shoe, torso: L.torso, creases: L.creases, wrist: L.wrist && function (k) { L.wrist(S, m, k, dark); },
+      torsoMore: function (R) {
+        S.rings([oval_(L.belt[0], L.belt[1], L.belt[2], L.belt[3], 2.4, 8, 0, L.belt[4]), oval_(L.belt[0] + 0.032, L.belt[1] - 0.003, L.belt[2] - 0.002, L.belt[3] - 0.003, 2.4, 8, 0, L.belt[4])], rgb(L.belt[5]), {});
+        patch_(m, R, [[L.belt[0] + 0.029, -0.019, 0.019], [L.belt[0] + 0.004, -0.019, 0.019]], steel, 0.016, {});
+        L.more(S, m, R, skin, dark);
+      },
+      headMore: function (H) {
+        faceOf(m, S, skin, H, { she: !he, brow: tint(hair, who === "straw" ? 1 : 0.82), lips: lipsOf(skin, !he), eye: rgb(he ? "#4a3a30" : "#43362f") });
+        L.hair(S, m, hair, BUILD[he ? "he" : "she"].head, skin);
+      } });
+    if (L.after) L.after(S, m, hair, skin, F);
+    if (who !== "straw") inHand(S, m); else S.part("ring", [0, 0, 0], function () { waterRing(m); });
     return S.parts;
   }
+  function onBack(R, x, y, d) { var p = onFace(R.map(function (r) { return r.map(function (q) { return [q[0], q[1], -q[2]]; }); }), x, y, d); return [p[0], p[1], -p[2]]; }
+  function badge(m, R, y) {
+    [1, -1].forEach(function (k) { ribbon_(m, [[0.066 * k, 1.405, -0.066], onFace(R, 0.050 * k, 1.27, 0.008), onFace(R, 0.004 * k, y + 0.10, 0.010)], 0.0055, rgb("#3b4a45")); });
+    patch_(m, R, [[y + 0.098, -0.033, 0.033], [y, -0.033, 0.033]], rgb("#ece7da"), 0.011, {}); m.face([onFace(R, -0.017, y + 0.085, 0.0135), onFace(R, 0.017, y + 0.085, 0.0135), onFace(R, 0.017, y + 0.050, 0.0135), onFace(R, -0.017, y + 0.050, 0.0135)], rgb("#77716a"), { out: [0, y, 0.3], plain: true });
+  }
+  function waterRing(m) { for (var i = 0; i < 12; i++) if (i % 4) { var a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832; m.face([[0.40 * Math.cos(a), 0, 0.40 * Math.sin(a)], [0.40 * Math.cos(b), 0, 0.40 * Math.sin(b)], [0.52 * Math.cos(b), 0, 0.52 * Math.sin(b)], [0.52 * Math.cos(a), 0, 0.52 * Math.sin(a)]], rgb("#e9ece6"), { out: [0, -1, 0] }); } }
+  var CLOTHES = {
+    fleece: { legs: ["#b9ab90", "#b9ab90"], sleeve: ["#c3d2da", "#c3d2da"], roll: true, cuff: 0.185, shoe: ["#563b30", "#2b2320", false, "#6f4f40"], torso: ["#b9ab90", "#b9ab90", "#5a6670", "#5a6670", "#5a6670", "#5a6670", "#5a6670"], creases: true,
+      belt: [0.926, 0.181, 0.119, 0.127, 0.002, "#3b302a"],
+      wrist: function (S, m, k, dark) { if (k < 0) { S.rings([oval_(0.800, 0.036, 0.039, 0.035, 2, 6, -0.3095, -0.031), oval_(0.826, 0.036, 0.039, 0.035, 2, 6, -0.309, -0.030)], dark, {}); m.face([[-0.3475, 0.792, -0.050], [-0.3475, 0.792, -0.012], [-0.3475, 0.834, -0.012], [-0.3475, 0.834, -0.050]], rgb("#c9cdce"), { out: [0, 0.8, -0.03] }); } },
+      more: function (S, m, R, skin, dark) {
+        var vest = rgb("#5a6670"), shirt = rgb("#c3d2da");
+        patch_(m, R, [[1.412, -0.074, 0.074], [1.33, -0.054, 0.054], [1.24, -0.028, 0.028], [1.16, 0, 0]], shirt, 0.003, { plain: true });
+        ribbon_(m, [onFace(R, 0, 1.16, 0.004), onFace(R, 0, 0.965, 0.005)], 0.0065, dark);
+        [1, -1].forEach(function (k) { patch_(m, R, [[1.004, Math.min(0.080 * k, 0.158 * k), Math.max(0.080 * k, 0.158 * k)], [0.992, Math.min(0.080 * k, 0.158 * k), Math.max(0.080 * k, 0.158 * k)]], dark, 0.004, {}); });
+        patch_(m, R, [[1.252, -0.150, -0.092], [1.212, -0.150, -0.092]], tint(vest, 1.3), 0.003, {});
+        S.rings([oval_(1.398, 0.084, 0.082, 0.080, 2, 6, 0, 0.004), oval_(1.452, 0.070, 0.068, 0.068, 2, 6, 0, 0.004)], shirt, {});
+        badge(m, R, 1.012);
+      },
+      hair: function (S, m, hair, rows) {
+        var G = hairCap(m, rows, hair, { front: 1.708, side: 1.628, back: 1.552, lift: 0.040 });
+        [[5, 1.10], [7, 1.14], [8, 0.90]].forEach(function (q) { var i = q[0]; lock_(m, [over(G, i, 0, 0.004, 0.004), over(G, i, 1, 0.016), over(G, i, 2, 0.016, 0.006), over(G, (i + 5) % 10, 3, 0.014)], [0.016, 0.026, 0.024, 0.010], tint(hair, q[1])); });
+        m.face([[0.1165, 1.582, -0.012], [0.1165, 1.582, 0.004], [0.1165, 1.600, 0.004], [0.1165, 1.600, -0.012]], rgb("#f1ede3"), { out: [0, 1.59, 0] });
+      },
+      after: function (S, m, hair, skin) {
+        var shirt = rgb("#c3d2da");
+        S.part("lock", [0.030, 1.745, -0.110], function () { lock_(m, [[0.022, 1.752, -0.118], [0.040, 1.712, -0.130], [0.046, 1.676, -0.124], [0.034, 1.652, -0.114]], [0.014, 0.014, 0.010, 0.003], tint(hair, 1.12)); });
+        S.part("neat", [0, 0.84, 0], function () { [1, -1].forEach(function (k) { m.face([[0.010 * k, 1.448, -0.072], [0.084 * k, 1.455, -0.046], [0.074 * k, 1.392, -0.108], [0.016 * k, 1.398, -0.100]], tint(shirt, 1.08), { out: [0, 1.42, 0.1] }); }); });
+        S.part("loose", [0, 0.84, 0], function () {
+          m.face([[-0.030, 1.420, -0.082], [0.030, 1.420, -0.082], [0, 1.300, -0.146]], skin, { out: [0, 1.35, 0] });
+          m.face([[0.036, 1.440, -0.070], [0.104, 1.462, -0.040], [0.168, 1.380, -0.112], [0.070, 1.340, -0.146]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] }); m.face([[-0.030, 1.440, -0.072], [-0.100, 1.450, -0.046], [-0.112, 1.510, -0.052], [-0.050, 1.476, -0.086]], tint(shirt, 1.08), { out: [0, 1.4, 0.1] });
+        });
+        S.part("mess", [0, 1.44, 0], function () { [[-0.050, -0.030, 1.640], [-0.010, 0.020, 1.625], [0.046, 0.072, 1.650]].forEach(function (x) { m.face([[x[0] - 0.011, 1.722, -0.119], [x[0] + 0.011, 1.722, -0.119], [x[1] + 0.004, x[2], -0.125], [x[1] - 0.003, x[2], -0.123]], tint(hair, 1.05), { out: [0, 1.66, 0], thin: 0.3 }); }); });
+        S.part("pack", [0, 1.24, 0.15], function () {
+          S.slab(-0.150, 0.150, 0.905, 1.290, 0.150, 0.275, rgb("#454a4f")); S.slab(-0.122, 0.122, 0.935, 1.105, 0.275, 0.305, rgb("#565c62")); S.slab(-0.155, 0.155, 1.262, 1.305, 0.145, 0.282, rgb("#3a3f44"));
+          ribbon_(m, [[0, 1.255, 0.2765], [0, 1.115, 0.2765]], 0.006, rgb("#9aa0a4")); m.face([[-0.095, 1.055, 0.307], [0.095, 1.055, 0.307], [0.095, 1.063, 0.307], [-0.095, 1.063, 0.307]], rgb("#9aa0a4"), { out: [0, 1, 0] });
+          [1, -1].forEach(function (k) { ribbon_(m, [[0.134 * k, 0.960, -0.126], [0.160 * k, 1.270, -0.150], [0.146 * k, 1.400, -0.040], [0.122 * k, 1.285, 0.150]], 0.018, rgb("#3a3f44")); });
+          rolled(S, -0.235, 0.235, 0.845, 0.215, 0.054);
+        });
+      } },
+    blazer: { legs: ["#4c4353", "#4c4353"], sleeve: ["#66546d", "#66546d"], cuffs: "#ece4d6", cuff: 0.102, turn: false, shoe: ["#3a3236", "#221e22", true, null], torso: ["#4c4353", "#66546d", "#66546d", "#66546d", "#66546d", "#66546d", "#66546d"], creases: true,
+      belt: [0.940, 0.179, 0.107, 0.121, 0.004, "#2d2a30"],
+      more: function (S, m, R, skin, dark) {
+        var coat = rgb("#66546d"), silk = rgb("#ece4d6");
+        S.rings([oval_(0.800, 0.206, 0.118, 0.150, 2.4, 8, 0, 0.012), oval_(0.872, 0.207, 0.116, 0.147, 2.4, 8, 0, 0.011)], coat, {});
+        patch_(m, R, [[1.414, -0.066, 0.066], [1.32, -0.050, 0.050], [1.22, -0.030, 0.030], [1.065, 0, 0]], silk, 0.003, { plain: true });
+        [1, -1].forEach(function (k) { var X = function (a, b) { return [Math.min(a * k, b * k), Math.max(a * k, b * k)]; }; patch_(m, R, [[1.410].concat(X(0.064, 0.118)), [1.27].concat(X(0.044, 0.128)), [1.07].concat(X(0.003, 0.022))], tint(coat, 1.2), 0.004, {});
+          m.face([onFace(R, 0.088 * k, 0.930, 0.005), onFace(R, 0.170 * k, 0.930, 0.005), onFace(R, 0.170 * k, 0.908, 0.005), onFace(R, 0.088 * k, 0.908, 0.005)], tint(coat, 0.72), { out: [0, 0.92, 0.3] }); });
+        m.face([onFace(R, -0.011, 1.056, 0.008), onFace(R, 0.011, 1.056, 0.008), onFace(R, 0.011, 1.036, 0.008), onFace(R, -0.011, 1.036, 0.008)], rgb("#c9bfae"), { out: [0, 1.05, 0.3] });
+        ribbon_(m, [onBack(R, 0, 0.99, 0.003), onBack(R, 0, 0.88, 0.003)], 0.005, tint(coat, 0.6));
+        badge(m, R, 1.000);
+      },
+      hair: function (S, m, hair, rows) {
+        var G = hairCap(m, rows, hair, { front: 1.700, side: 1.600, back: 1.575, lift: 0.018 });
+        lock_(m, [over(G, 5, 2, 0.010), over(G, 6, 1, 0.012, 0.006), over(G, 7, 1, 0.014, -0.004), over(G, 8, 1, 0.012, -0.016), over(G, 9, 0, 0.010, -0.010)], [0.020, 0.028, 0.030, 0.026, 0.012], tint(hair, 1.14));
+        [[9, 0], [5, 4]].forEach(function (q, j) { lock_(m, [over(G, q[0], 1, 0.010), over(G, (q[0] + (j ? 9 : 1)) % 10, 0, 0.012, 0.03), [j ? -0.03 : 0.03, 1.600, 0.150]], [0.020, 0.024, 0.012], tint(hair, j ? 0.92 : 1.02)); });
+        S.rings([oval_(1.560, 0.034, 0.028, 0.028, 2, 5, 0, 0.128), oval_(1.605, 0.062, 0.048, 0.050, 2, 5, 0, 0.150), oval_(1.655, 0.036, 0.030, 0.032, 2, 5, 0, 0.140)], tint(hair, 1.06), { thin: 0.15, low: true, high: true });
+        [[-0.115, 1.659, 0.124, 0.115, 1.567, 0.180, "#3f4d55"], [0.094, 1.5754, 0.1751, 0.115, 1.567, 0.180, "#c9cdce"]].forEach(function (p) { m.face([[p[0], p[1] - 0.007, p[2]], [p[3], p[4] - 0.007, p[5]], [p[3], p[4] + 0.007, p[5]], [p[0], p[1] + 0.007, p[2]]], rgb(p[6]), {}); m.face([[p[0], p[1], p[2] - 0.007], [p[3], p[4], p[5] - 0.007], [p[3], p[4], p[5] + 0.007], [p[0], p[1], p[2] + 0.007]], rgb(p[6]), {}); });
+        m.face([[0.1135, 1.582, -0.012], [0.1135, 1.582, 0.004], [0.1135, 1.600, 0.004], [0.1135, 1.600, -0.012]], rgb("#f1ede3"), { out: [0, 1.59, 0] });
+      },
+      after: function (S, m, hair, skin) {
+        var silk = rgb("#ece4d6"), hide = rgb("#7d5640");
+        S.part("lock", [0.096, 1.700, -0.080], function () { lock_(m, [[0.092, 1.702, -0.086], [0.118, 1.640, -0.080], [0.124, 1.572, -0.066], [0.112, 1.505, -0.046]], [0.016, 0.019, 0.016, 0.005], tint(hair, 1.08)); });
+        S.part("neat", [0, 0.84, 0], function () {
+          [1, -1].forEach(function (k) { m.face([[0.004 * k, 1.384, -0.094], [0.074 * k, 1.412, -0.098], [0.082 * k, 1.360, -0.112], [0.008 * k, 1.364, -0.104]], tint(silk, k > 0 ? 1.04 : 0.95), { out: [0, 1.38, 0] }); m.face([[0.004 * k, 1.366, -0.106], [0.024 * k, 1.366, -0.110], [0.050 * k, 1.240, -0.160], [0.020 * k, 1.232, -0.160]], tint(silk, 0.9), { out: [0, 1.3, 0] }); });
+        });
+        S.part("loose", [0, 0.84, 0], function () {
+          m.face([[-0.034, 1.420, -0.078], [0.034, 1.420, -0.078], [0, 1.290, -0.140]], skin, { out: [0, 1.35, 0] });
+          [[1, 1.080], [-1, 1.010]].forEach(function (k) { ribbon_(m, [[0.070 * k[0], 1.425, -0.062], [0.060 * k[0], 1.330, -0.140], [0.056 * k[0], 1.210, -0.162], [0.072 * k[0], k[1], -0.150]], 0.013, tint(silk, k[0] > 0 ? 1.04 : 0.92)); });
+        });
+        S.part("mess", [0, 1.44, 0], function () { [[-0.080, -0.104, 1.480, -0.084], [0.072, 0.100, 1.520, -0.080], [0.020, 0.044, 1.600, -0.122]].forEach(function (x) { m.face([[x[0] - 0.011, 1.712, -0.100], [x[0] + 0.011, 1.712, -0.100], [x[1] + 0.004, x[2], x[3]], [x[1] - 0.003, x[2], x[3]]], tint(hair, 1.15), { out: [0, 1.62, 0], thin: 0.3 }); }); });
+        S.part("pack", [0, 1.24, 0.15], function () {
+          S.slab(-0.330, 0.020, 0.770, 1.060, 0.168, 0.275, hide); S.slab(-0.336, 0.026, 1.040, 1.072, 0.162, 0.281, tint(hide, 1.25)); m.face([[-0.300, 0.800, 0.2765], [-0.010, 0.800, 0.2765], [-0.010, 1.015, 0.2765], [-0.300, 1.015, 0.2765]], tint(hide, 0.86), { out: [-0.15, 0.9, 0] });
+          [[0.172, -0.012], [0.272, 0.024]].forEach(function (z, i) { ribbon_(m, i ? [[-0.270, 1.050, z[0]], [-0.205, 1.270, z[0] - 0.040], [-0.150, 1.412, z[1]]] : [[-0.050, 1.050, z[0]], [-0.110, 1.270, z[0] - 0.040], [-0.150, 1.412, z[1]]], 0.012, tint(hide, 1.3)); });
+          var from = m.n; rolled(S, -0.225, 0.225, 0, 0, 0.050); for (var i = from; i < m.n; i++) { var x = m.f[i * 7], y = m.f[i * 7 + 1], b = i * 28, nx = m.s[b + 12], ny = m.s[b + 13]; m.f[i * 7] = -0.105 - y * 0.97 + x * 0.24; m.f[i * 7 + 1] = 1.075 + x * 0.97 + y * 0.24; m.f[i * 7 + 2] += 0.222; m.s[b + 12] = -ny * 0.97 + nx * 0.24; m.s[b + 13] = nx * 0.97 + ny * 0.24; }
+        });
+      } },
+    straw: { legs: ["#cdbf9f", "#cdbf9f"], sleeve: ["#3f6f55", "#3f6f55"], cuffs: "#2c4d3d", cuff: 0.300, ankle: ["#5b4430", 0.052], shoe: ["#5b4430", "#3a2c20", false, null], torso: ["#3f6f55", "#3f6f55", "#3f6f55", "#3f6f55", "#3f6f55", "#3f6f55", "#3f6f55"], creases: true,
+      belt: [0.930, 0.180, 0.119, 0.127, 0.002, "#5b4430"],
+      more: function (S, m, R) {
+        var coat = rgb("#3f6f55"), straw = rgb("#dcb866");
+        S.rings([oval_(0.640, 0.224, 0.182, 0.166, 2.3, 8, 0, 0.008), oval_(0.760, 0.200, 0.152, 0.142, 2.3, 8, 0, 0.006), oval_(0.862, 0.190, 0.120, 0.134, 2.4, 8, 0, 0.004)], coat, { alt: 0.06 });
+        ribbon_(m, [onFace(R, 0, 1.40, 0.004), onFace(R, 0, 1.20, 0.004), onFace(R, 0, 0.96, 0.004)], 0.004, tint(coat, 0.62));
+        [1, -1].forEach(function (k) { patch_(m, R, [[1.260, Math.min(0.090 * k, 0.160 * k), Math.max(0.090 * k, 0.160 * k)], [1.185, Math.min(0.092 * k, 0.158 * k), Math.max(0.092 * k, 0.158 * k)]], tint(coat, 0.84), 0.004, {}); });
+        S.rings([oval_(1.370, 0.150, 0.118, 0.116, 2, 8, 0, 0.004), oval_(1.470, 0.092, 0.084, 0.084, 2, 8, 0, 0.004)], straw, { alt: 0.08 });
+      },
+      hair: function (S, m, hair, rows) {
+        var straw = rgb("#dcb866"), band = rgb("#2c4d3d"), i, j;
+        [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (i) { var a = (i + 0.5) / 8 * 6.28318, b = (i + 1.5) / 8 * 6.28318; if (Math.sin(a) + Math.sin(b) < -0.6) return; m.face([around(rows, a, 1.60, 0.006), around(rows, b, 1.60, 0.006), around(rows, b, 1.70, 0.012), around(rows, a, 1.70, 0.012)], tint(hair, i % 2 ? 0.92 : 1), { out: [0, 1.62, 0], thin: 0.15 }); });
+        var A = ring(0, 1.655, 0, 0.44, 10, 0.31), B = ring(0, 1.715, 0, 0.185, 10, 0.31);
+        for (i = 0; i < 10; i++) { j = (i + 1) % 10; m.face([A[i], A[j], B[j], B[i]], tint(straw, i % 2 ? 0.88 : 1.05), { out: [0, 1.4, 0], thin: 0.6 }); }
+        S.tube([[1.70, 0.186, 0.186], [1.745, 0.182, 0.182]], band, 10, { open: true }); S.tube([[1.745, 0.178, 0.178], [1.83, 0.15, 0.15], [1.865, 0.08, 0.08]], straw, 10, { open: true, thin: 0.5 });
+      },
+      after: function (S, m) {
+        var pack = rgb("#8a6a48"), band = rgb("#2c4d3d"), leaf = [rgb("#7fae54"), rgb("#9cc568")], cream = rgb(PAPER);
+        S.part("pack", [0, 1.24, 0.15], function () {
+          S.slab(-0.175, 0.175, 0.86, 1.25, 0.15, 0.335, pack); S.slab(-0.185, 0.185, 1.18, 1.275, 0.14, 0.35, tint(pack, 1.18));
+          S.slab(-0.27, 0.27, 0.74, 0.845, 0.17, 0.285, cream); [-0.13, 0.13].forEach(function (x) { S.slab(x - 0.02, x + 0.02, 0.73, 0.86, 0.16, 0.295, band); });
+          [1, -1].forEach(function (k) { ribbon_(m, [[0.140 * k, 0.960, -0.126], [0.156 * k, 1.120, -0.150], [0.160 * k, 1.290, -0.146], [0.150 * k, 1.392, -0.072], [0.138 * k, 1.404, 0.030], [0.128 * k, 1.270, 0.152]], 0.017, tint(pack, 0.8)); });
+        });
+        S.part("tree", [0.03, 1.27, 0.25], function () {
+          S.limb([0.03, 1.27, 0.25], [0.045, 1.68, 0.26], 0.014, 0.008, rgb("#6b5138"));
+          [[1.40, 0.4, 0.17], [1.47, 2.6, 0.19], [1.55, 4.5, 0.18], [1.60, 1.5, 0.16], [1.66, 3.5, 0.14]].forEach(function (q, i) {
+            var c = Math.cos(q[1]), e = Math.sin(q[1]), l = q[2], b = [0.04, q[0], 0.256], t = [b[0] + c * l, q[0] + 0.09, b[2] + e * l], h = [b[0] + c * l * 0.5, q[0] + 0.09, b[2] + e * l * 0.5];
+            [1, -1].forEach(function (k) { m.face([b, [h[0] - e * 0.052 * k, h[1] + 0.02, h[2] + c * 0.052 * k], t], leaf[(i + (k > 0 ? 1 : 0)) % 2], { thin: 0.8, glow: 0.04 }); });
+          });
+        });
+      } } };
+  Object.keys(CLOTHES).forEach(function (k) { var L = CLOTHES[k]; ["legs", "sleeve", "torso"].forEach(function (f) { L[f] = L[f].map(rgb); }); L.shoe = L.shoe.map(function (c) { return typeof c === "string" ? rgb(c) : c; }); if (L.cuffs) L.cuffs = rgb(L.cuffs); if (L.ankle) L.ankle = [rgb(L.ankle[0]), L.ankle[1]]; });
+  function walker(m) { return figure(m, {}, "straw"); }
+  function fleece(m, q) { return figure(m, q, "fleece"); }
+  function blazer(m, q) { return figure(m, q, "blazer"); }
   var WEAR = [["fleece", "Fleece vest", fleece], ["blazer", "Blazer", blazer], ["straw", "Straw hat", walker]];
   function worn(q) {
     q = q && typeof q === "object" ? q : {};
@@ -1591,7 +1705,7 @@
     function own(v, a, b) { v = v && typeof v === "object" ? v : []; return [n(v[0], SKINS, a), n(v[1], HAIRS, b)]; }
     return { who: WEAR.some(function (x) { return x[0] === q.who; }) ? q.who : WEAR[0][0], fleece: own(q.fleece, 1, 1), blazer: own(q.blazer, 3, 0) };
   }
-  function sewYou(m, q, who) { q = worn(q); who = who || q.who; return WEAR.filter(function (x) { return x[0] === who; })[0][2](m, { skin: (q[who] || [])[0], hair: (q[who] || [])[1] }); }
+  function sewYou(m, q, who) { q = worn(q); who = who || q.who; tag("cloth", [m]); var P = WEAR.filter(function (x) { return x[0] === who; })[0][2](m, { skin: (q[who] || [])[0], hair: (q[who] || [])[1] }); tag(null, [m]); return P; }
   function portrait(pix, w, h, m, L, turn) {
     var Z = new Float32Array(w * h), N = new Float32Array(w * h * 3), c = Math.cos(turn), s = Math.sin(turn), k = h / 2.0, thick = Math.max(1, Math.round(h / 330)), sun = [-0.46, 0.66, 0.59], i, x, y, j;
     for (i = 0; i < Z.length; i++) Z[i] = -1e9;
@@ -4344,9 +4458,13 @@
       function bend(a, name) { return kit.mTurn(X, a, P[name].at); }
       var B_ = ride ? astride() : air ? perched() : null;
       if (ride) base = mMul(carBase(), kit.mPut(0, LIFT.seat[0] - 0.84, LIFT.seat[1], 1)); else if (air) base = mMul(wingBase(false), kit.mPut(0, -0.84, 0, 1)); else base = mMul(kit.mPut(c.x, me.y + me.soft + hip - tall, c.z, 0.45 + 0.55 * k, k, 0.45 + 0.55 * k), kit.mTurn(up, -me.turn, [0, 0, 0]));
-      var tip = (sat ? B_.lean : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(me)) - 0.012 * Math.sin(t * 1.6), lean = bend(tip, "coat"), head;
+      var stand = sat ? 0 : (1 - g) * (1 - h), roll = sat ? 0 : -0.045 * stand - 0.032 * g * (1 - h) * (1 - 0.6 * run) * Math.sin(6.28318 * (me.step - 0.02)), twist = sat ? 0 : -0.10 * swing * (1 - 0.5 * run);
+      var tip = (sat ? B_.lean : -(0.05 + 0.13 * run) * g - 0.10 * h - dip(me)) - 0.012 * Math.sin(t * 1.15), lean = bend(tip, "coat"), head;
+      if (roll || twist) lean = mMul(kit.mTurn([0, 0, 1], roll, P.coat.at), mMul(kit.mTurn(up, twist, P.coat.at), lean));
       [["R", 1], ["L", -1]].forEach(function (q, i) {
-        var s = q[0], F = G.feet[i], hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h, hip - F.y * g * (1 - h) - hung[1] * h, K), thigh = sat ? mMul(kit.mTurn([0, 0, 1], q[1] * B_.spread, P["thigh" + s].at), bend(B_.thigh, "thigh" + s)) : bend(b.hip, "thigh" + s), a = (sat ? B_[s][0] : -q[1] * swing * (0.42 + 0.45 * run) + 0.05 + 0.75 * h) + H[s][0], e = (sat ? B_[s][1] : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h) + H[s][1], arm = mMul(lean, bend(a, "arm" + s)), fore = mMul(arm, bend(e, "fore" + s));
+        var s = q[0], F = G.feet[i], free = i ? stand : 0, hung = i ? [-0.16, 0.20] : [0.20, 0.36], b = leg_((F.f * g) * (1 - h) + hung[0] * h + 0.065 * free, hip - F.y * g * (1 - h) - hung[1] * h - 0.022 * free, K), thigh = sat ? mMul(kit.mTurn([0, 0, 1], q[1] * B_.spread, P["thigh" + s].at), bend(B_.thigh, "thigh" + s)) : bend(b.hip, "thigh" + s), a = (sat ? B_[s][0] : -q[1] * swing * (0.48 + 0.42 * run) + 0.05 + 0.75 * h) + H[s][0], e = (sat ? B_[s][1] : 0.18 + (0.15 + 0.95 * run) * g + 0.5 * h) + H[s][1], arm = mMul(lean, bend(a, "arm" + s)), fore = mMul(arm, bend(e, "fore" + s));
+        if (free) thigh = mMul(kit.mPut(0, -0.022 * free, 0, 1), mMul(kit.mTurn(up, 0.16 * free, P["thigh" + s].at), thigh));
+        if (!sat && (roll || stand)) { arm = mMul(lean, mMul(kit.mTurn([0, 0, 1], -roll * 0.9 * (1 - H.rest) + q[1] * 0.045 * (1 - H.rest), P["arm" + s].at), bend(a, "arm" + s))); fore = mMul(arm, bend(e, "fore" + s)); }
         if (H[s][2]) fore = mMul(arm, mMul(kit.mTurn(up, q[1] * H[s][2], P["fore" + s].at), bend(e, "fore" + s)));
         put("thigh" + s, thigh); put("shin" + s, mMul(thigh, bend(sat ? B_.knee : -b.knee, "shin" + s)));
         put("arm" + s, arm); put("fore" + s, fore);
@@ -4354,7 +4472,10 @@
         if (i && P.cup && H.rest > 0.02) put("cup", mMul(fore, mMul(bend(0.55 * H.sip - tip - a - e, "cup"), kit.mPut(P.cup.at[0] * (1 - H.rest), P.cup.at[1] * (1 - H.rest), P.cup.at[2] * (1 - H.rest), H.rest))));
       });
       put("coat", lean);
-      put("head", head = mMul(lean, mMul(kit.mTurn(up, -clamp(angle(c.yaw - (sat ? B_.turn : me.turn)), -1.1, 1.1) * 0.75 * (1 - H.read) - 0.16 * H.read, P.head.at), kit.mTurn(X, (sat ? -B_.lean * 0.85 : 0) + (clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run) * (1 - H.read) - (me === you ? 0.40 : 0.06) * H.read + 0.22 * H.sip, P.head.at))));
+      head = mMul(kit.mTurn(up, -clamp(angle(c.yaw - (sat ? B_.turn : me.turn)), -1.1, 1.1) * 0.75 * (1 - H.read) - 0.16 * H.read - twist * 0.7, P.head.at), kit.mTurn(X, (sat ? -B_.lean * 0.85 : 0) + (clamp(c.pitch, -0.5, 0.5) * 0.5 + 0.10 * run) * (1 - H.read) - (me === you ? 0.40 : 0.06) * H.read + 0.22 * H.sip, P.head.at));
+      if (roll || stand) head = mMul(kit.mTurn([0, 0, 1], -roll * 0.75 + 0.03 * stand, P.head.at), head);
+      put("head", head = mMul(lean, head));
+      if (P.lock) put("lock", mMul(head, kit.mTurn(X, 0.03 * Math.sin(t * 1.3) + 0.16 * g * (1 - h) * Math.sin(12.566 * me.step) * (1 + run) - 0.30 * h, P.lock.at)));
       put("pack", lean); if (P.tree) put("tree", mMul(lean, mMul(kit.mTurn(X, 0.05 * Math.sin(t * 1.9) + (0.05 + 0.08 * run) * g * Math.sin(me.step * 12.566 + 1) - (sat ? 0.012 * B_.v : 0), P.tree.at), kit.mTurn([0, 0, 1], 0.05 * Math.sin(t * 1.3 + 2), P.tree.at))));
       if (P.neat) put(low ? "loose" : "neat", lean);
       if (P.mess && low) put("mess", head);
@@ -4469,6 +4590,73 @@
       swag.y = clamp(swag.at - you.y - you.soft, -0.5, 0.5);
     }
     W.swagPose = swagPose;
+    var mates = {}, MATE_WEAR = {}, myTalk = { x: 0, y: 0, z: 0 };
+    function mateOf(o) {
+      var q = mates[o.id];
+      if (!q) q = mates[o.id] = { you: Object.assign({}, you, { part: null, worn: null, path: null, way: [0, -1], slip: [0, 0, 0], air: false, y: o.y, turn: o.r, v: 0, flow: 0, gait: 0, step: 0, hang: 0, open: 1, out: 1, soft: 0, down: 9, hard: 0, rest: 0, pace: 0 }),
+        car: Object.assign({}, car, { on: false, open: 1, v: 0, steer: 0, tip: 0, roll: 0, spin: 0, fall: 0, pull: 0, wet: false, part: null }), glide: Object.assign({}, glide, { on: false, open: 1, v: 0, bank: 0, tip: 0, spin: 0, part: null }),
+        tag: { x: o.x, y: o.y, z: o.z }, x: o.x, z: o.z };
+      return q;
+    }
+    function mateStep(q, o, dt) {
+      var y = q.you, got = Math.hypot(o.x - q.x, o.z - q.z), foot = o.m !== 1 && o.m !== 2, g = groundAt(o.x, o.z);
+      q.x = o.x; q.z = o.z;
+      if (got > 6) got = 0;
+      y.v = dt ? got / dt : 0; y.flow += (y.v - y.flow) * Math.min(1, dt * 14); y.gait += ((foot && y.v > 0.12 ? 1 : 0) - y.gait) * Math.min(1, dt * 12);
+      y.step = (y.step + got / strideOf(y.flow, LEGS.you)) % 1; y.turn = o.r; y.y = foot && Math.abs(o.y - g) < 1.2 ? g : o.y;
+      q.car.on = o.m === 1; q.car.x = o.x; q.car.y = o.y; q.car.z = o.z; q.car.turn = q.car.way = o.r; q.car.v = q.car.on ? y.v : 0;
+      q.glide.on = o.m === 2; q.glide.x = o.x; q.glide.y = o.y; q.glide.z = o.z; q.glide.turn = o.r; q.glide.v = q.glide.on ? y.v : 0; q.glide.spin += dt * 20;
+      q.tag.x = o.x; q.tag.z = o.z; q.tag.y = (q.glide.on ? o.y - 1.1 : q.car.on ? o.y + 0.3 : y.y) - 0.4;
+    }
+    function mateWear(w) {
+      var k = WEAR[w] ? w : 0, name = "o" + k;
+      if ((!MATE_WEAR[k] || !W.buf[name]) && W.gl && !W.lost) { var m = new Mesh(2048); MATE_WEAR[k] = sewYou(m, worn({ who: WEAR[k][0] }), WEAR[k][0]); upload(name, m); }
+      return MATE_WEAR[k] ? [name, MATE_WEAR[k]] : null;
+    }
+    function signposts() {
+      var list = kit.others.signs(), key = JSON.stringify(list.map(function (q) { return [q.x, q.z]; }));
+      if (key === W.signKey && W.buf.signs) return W.n.signs || 0;
+      var m = new Mesh(Math.max(256, list.length * 120));
+      list.forEach(function (q) {
+        var y = groundAt(q.x, q.z), turn = code(q.t + q.nick) % 628 / 100, s = Math.sin(turn) * 0.55, c = Math.cos(turn) * 0.55, a = 1.35, b = 1.85;
+        m.column(q.x, q.z, y - 0.2, y + b + 0.05, 0.06, rgb("#6b5a45"), { n: 5, dark: 0.5 });
+        m.face([[q.x - c, y + a, q.z - s], [q.x + c, y + a, q.z + s], [q.x + c, y + b, q.z + s], [q.x - c, y + b, q.z - s]], rgb("#efe6d0"), { out: [q.x + s, y + 1.6, q.z - c], shade: 1, thin: 0.03 });
+        m.face([[q.x - c, y + b, q.z - s], [q.x + c, y + b, q.z + s], [q.x + c, y + a, q.z + s], [q.x - c, y + a, q.z - s]], rgb("#e4d9bf"), { out: [q.x - s, y + 1.6, q.z + c], shade: 0.9, thin: 0.03 });
+      });
+      W.signKey = key;
+      upload("signs", m); W.gl.bindBuffer(W.gl.ARRAY_BUFFER, null);
+      return m.n;
+    }
+    function matesDraw(g, draw_) {
+      if (!kit.others) return;
+      var gl = W.gl, u = W.prog.main.u.u_m, list = kit.others.list(), keep = [you, car, glide, W.health], c = W.view, n = signposts();
+      myTalk.x = aboard() ? glide.x : car.on ? car.x : W.cam.x; myTalk.z = aboard() ? glide.z : car.on ? car.z : W.cam.z; myTalk.y = (aboard() ? glide.y - 1.1 : car.on ? car.y + 0.3 : you.y) - 0.55;
+      if (n) { g.bind("signs"); gl.uniformMatrix4fv(u, false, kit.mPut(0, 0, 0, 1)); gl.drawArrays(gl.TRIANGLES, 0, n); }
+      Object.keys(mates).forEach(function (id) { if (!list.some(function (o) { return o.id === id; })) delete mates[id]; });
+      if (!list.length || !you.part) return;
+      W.health = null;
+      try {
+        list.forEach(function (o) {
+          var q = mateOf(o), wear;
+          if (g.dt || !g.moving) mateStep(q, o, g.dt);
+          if (Math.hypot(o.x - c.x, o.z - c.z) > 180) return;
+          wear = mateWear(o.w);
+          if (!wear) return;
+          you = q.you; car = q.car; glide = q.glide; you.part = wear[1];
+          if (car.on) { car.part = keep[1].part; if (car.part) { g.bind("car"); draw_(carPose(W.t)); } }
+          if (glide.on) { glide.part = keep[2].part; if (glide.part) { g.bind("glider"); draw_(gliderPose(W.t)); } }
+          g.bind(wear[0]); draw_(yourPose(W.t, undefined, { x: o.x, z: o.z, yaw: o.r, pitch: 0 }));
+          you = keep[0]; car = keep[1]; glide = keep[2];
+        });
+      } finally { you = keep[0]; car = keep[1]; glide = keep[2]; W.health = keep[3]; }
+    }
+    W.here = function () {
+      var w = Math.max(0, WEAR.map(function (x) { return x[0]; }).indexOf(worn(you.worn).who));
+      if (aboard()) return { x: glide.x, y: glide.y, z: glide.z, r: glide.turn, m: 2, w: w };
+      if (car.on) return { x: car.x, y: car.y, z: car.z, r: car.turn, m: 1, w: w };
+      if (W.fly || (W.go && W.go.far > 3)) return null;
+      return { x: W.cam.x, y: you.y, z: W.cam.z, r: you.turn, m: 0, w: w, dry: !you.air && you.y > W.flood + 0.05 && isleAt(W.cam.x, W.cam.z) !== null };
+    };
     W.self = function (g) {
       if (g.dt || !g.moving) soar(g.dt, g.moving);
       var gl = W.gl, u = W.prog.main.u.u_m, m, c = W.cam, foot = !W.fly && !(W.go && W.go.far > 3) && !aboard();
@@ -4480,6 +4668,7 @@
       if (car.open > 0.02 && Math.hypot(car.x - W.view.x, car.z - W.view.z) < 260) { g.bind("car"); draw_(carPose(W.t)); }
       if (!aboard() && you.open > 0.02 && you.out > 0.15 && Math.hypot(W.view.x - c.x, W.view.y - c.y, W.view.z - c.z) > 1.1) { g.bind("you"); draw_(yourPose(W.t)); }
       if (aboard() && Math.hypot(W.view.x - glide.x, W.view.y - glide.y - WING.mid, W.view.z - glide.z) > 2.5) { if (glide.part && glide.open > 0.02) { g.bind("glider"); draw_(gliderPose(W.t)); } g.bind("you"); draw_(yourPose(W.t)); }
+      matesDraw(g, draw_);
       if (W.swag && you.open > 0.5 && you.out > 0.15) {
         if (!W.buf.swag) { var all = new Mesh(8192), Q = peddlers(all, W.phone), own = new Mesh(1024); swag.part = {}; ["sack", "rope"].forEach(function (k) { swag.part[k] = { first: own.n, n: Q[k].n, at: Q[k].at }; own.copy(all, Q[k].first, Q[k].n); }); upload("swag", own); }
         if (g.dt || !g.moving) tow(g.moving ? g.dt : 0);
@@ -5961,6 +6150,7 @@
         if (q < (t.kind === "ship" ? 700 : reach) && (!best || q < best.s)) best = { s: q, t: t, at: t.at };
       });
       if (him.sewn && W.d.him) { var hq = hitCyl(o, d, { x: him.x, z: him.z, r: W.fly ? 2.2 : 0.95, y0: him.y - 0.3, y1: him.y + 2.7 }); if (hq < reach && (!best || hq < best.s)) best = { s: hq, t: { kind: "him", x: him.x, z: him.z, r: 1, y0: 0, y1: 2.6 } }; }
+      if (kit.others) kit.others.list().forEach(function (p) { var q = mates[p.id], mq = q && hitCyl(o, d, { x: p.x, z: p.z, r: W.fly ? 2.2 : 0.95, y0: q.tag.y - 0.3, y1: q.tag.y + 2.7 }); if (q && mq < reach && (!best || mq < best.s)) best = { s: mq, t: { kind: "mate", id: p.id, nick: p.nick, x: p.x, z: p.z, r: 1, y0: 0, y1: 2.6 } }; });
       if (!car.on && car.open > 0.5) { var bq = hitCyl(o, d, { x: car.x, z: car.z, r: W.fly ? 2.4 : 1.7, y0: car.y, y1: car.y + 2 }); if (bq < reach && (!best || bq < best.s)) best = { s: bq, t: { kind: "car", x: car.x, z: car.z, r: 1.6, y0: car.y, y1: car.y + 2 } }; }
       best = beastAt(o, d, best ? best.s : reach) || best;
       best = folkAt(o, d, best ? best.s : reach) || best;
@@ -6073,6 +6263,14 @@
       if (Math.hypot(LANDS.farm[0] - c.x, LANDS.farm[1] - c.z) < 42) W.plots.forEach(function (q) { put(3.58, q[0], q[1], q[2], q[3], "vz-l-name", null, q[4]); });
       if (him.point) put(0.3, him.point.x, him.point.y + 2.5, him.point.z, him.point.name, "vz-l-look", null, "he means this", true);
       if (W.more) W.more(put);
+      if (kit.others) {
+        kit.others.list().forEach(function (o) {
+          var q = mates[o.id], far = Math.hypot(o.x - c.x, o.z - c.z), says = o.said && far < 60;
+          if (q && far <= 90) out.push({ rank: (says ? 0.45 : 1.2) + far / 1000, x: o.x, y: q.tag.y, z: o.z, text: says ? o.said : o.nick, cls: says ? "vz-l-said" : "vz-l-name vz-l-mate", t: null, sub: says ? o.nick : o.muted ? "muted" : "", keep: true, walks: q.tag });
+        });
+        var mine = kit.others.mine(); if (mine) out.push({ rank: 0.44, x: myTalk.x, y: myTalk.y, z: myTalk.z, text: mine, cls: "vz-l-said", t: null, sub: "", keep: true, walks: myTalk });
+        kit.others.signs().forEach(function (q) { var far = Math.hypot(q.x - c.x, q.z - c.z); if (far < 70) put(3.5 + far / 1000, q.x, groundAt(q.x, q.z) + 2.2, q.z, q.t, "vz-l-name vz-l-sign", null, q.nick); });
+      }
       return bare() ? out.filter(function (q) { return q.keep; }) : out;
     }
     function hidden(q) {

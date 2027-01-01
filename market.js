@@ -347,15 +347,75 @@
     return M;
   }
 
+  var SAVE = 1, MOST = 16384, ENDED = 20;
+  function fits(text) {
+    var big = 1e9, late = 4102444800000, g;
+    function num(x, lo, hi) { return typeof x === "number" && isFinite(x) && x >= lo && x <= hi; }
+    function whole(x, hi) { return num(x, 0, hi === undefined ? big : hi) && Math.floor(x) === x; }
+    function when(x) { return whole(x, late); }
+    function none(x) { return x === undefined || x === null; }
+    function yes(x) { return x === undefined || typeof x === "boolean"; }
+    function day(x) { return typeof x === "string" && /^20[0-9]{2}-[01][0-9]-[0-3][0-9]$/.test(x); }
+    function name(x) { return typeof x === "string" && /^([A-Z][A-Z.]{0,7}|[a-z]{1,24})$/.test(x); }
+    function one(x, of) { return typeof x === "string" && of.indexOf(x) >= 0; }
+    function has(x, keys) { return !!x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).every(function (k) { return keys.indexOf(k) >= 0; }); }
+    function list(x, most, ok) { return Array.isArray(x) && x.length <= most && x.every(ok); }
+    function sums(x, keys, n) { return has(x, keys) && Object.keys(x).every(function (k) { var v = x[k]; return Array.isArray(v) && v.length === n && whole(v[0]) && whole(v[1]) && whole(v[2]) && num(v[3], -big, big) && (n < 5 || v[4] === null || num(v[4], -1, big)); }); }
+    var TIERS = ["common", "uncommon", "rare", "rarest"], SIDES = ["long", "short", "surprise"];
+    function bought(b) { return b === null || has(b, ["at", "price", "units", "spot"]) && when(b.at) && num(b.price, 0, big) && num(b.units, 0, big) && (none(b.spot) || num(b.spot, 0, big)); }
+    function pack(p) {
+      return has(p, ["id", "name", "cp", "strike", "expiry", "tier", "side", "paid", "asked", "bought", "sellAsked", "how", "ended", "got", "soldAt", "seen", "over", "lapsed"]) && whole(p.id) && name(p.name) && one(p.cp, ["C", "P"]) && num(p.strike, 0, big) && day(p.expiry) && one(p.tier, TIERS) && (p.side === undefined || one(p.side, SIDES))
+        && num(p.paid, 1, 1e6) && when(p.asked) && bought(p.bought === undefined ? null : p.bought) && (none(p.sellAsked) || when(p.sellAsked)) && (none(p.how) || one(p.how, ["sold", "expired", "void", "lost", "gone"]) && when(p.ended) && num(p.got, 0, big)) && (none(p.ended) || when(p.ended)) && (none(p.got) || num(p.got, 0, big)) && (none(p.soldAt) || num(p.soldAt, 0, big)) && (none(p.seen) || day(p.seen)) && yes(p.over) && yes(p.lapsed);
+    }
+    if (typeof text !== "string" || text.length > MOST) return null;
+    try { g = JSON.parse(text); } catch (e) { return null; }
+    return has(g, ["v", "given", "packs", "broke", "crops", "corn", "falls", "bags", "fed", "sound", "old"]) && g.v === SAVE && num(g.given, -big, big) && whole(g.broke) && (g.falls === undefined || whole(g.falls)) && list(g.packs, 60, pack)
+      && (g.crops === undefined || list(g.crops, 20, function (c) { return has(c, ["plot", "at", "paid"]) && whole(c.plot, 20) && when(c.at) && num(c.paid, 0, 1e6); }))
+      && (g.corn === undefined || has(g.corn, ["sold", "made", "spoiled", "lost", "net", "eaten"]) && whole(g.corn.sold) && whole(g.corn.spoiled) && whole(g.corn.lost) && num(g.corn.made, -big, big) && num(g.corn.net, -big, big) && (g.corn.eaten === undefined || whole(g.corn.eaten)))
+      && (g.bags === undefined || list(g.bags, 4, function (b) { return has(b, ["t", "day", "who"]) && name(b.t) && day(b.day) && name(b.who); }))
+      && (g.fed === undefined || has(g.fed, ["on", "paused", "fed"]) && yes(g.fed.on) && yes(g.fed.paused) && num(g.fed.fed, 0, 3)) && (g.sound === undefined || has(g.sound, ["music", "sounds", "upside"]) && yes(g.sound.music) && yes(g.sound.sounds) && yes(g.sound.upside))
+      && (g.old === undefined || has(g.old, ["good", "tier", "side"]) && whole(g.old.good) && sums(g.old.tier, TIERS, 5) && sums(g.old.side, SIDES, 4)) ? g : null;
+  }
+  function newer(text) { var g = null; try { g = JSON.parse(text); } catch (e) {  } return !!g && typeof g === "object" && g.v !== undefined && g.v !== SAVE; }
+  function sum(text) {
+    var g = null;
+    try { g = JSON.parse(text); } catch (e) {  }
+    if (!g || !Array.isArray(g.packs)) return "";
+    delete g.fed; delete g.sound;
+    if (!g.packs.length && !(g.crops || []).length && !(g.bags || []).length && !g.broke && !g.falls && !(g.corn && g.corn.sold + g.corn.spoiled + g.corn.lost + (g.corn.eaten || 0))) return "";
+    text = JSON.stringify(g);
+    return hash(text) + "." + hash("2" + text) + "." + text.length;
+  }
+
   function game(M, store) {
-    var R = M.spec.rules, S = null, VERSION = 1;
+    var R = M.spec.rules, S = null, VERSION = SAVE;
     var C = R.corn, HOUR = 3600000;
     function fresh() { return { v: VERSION, given: R.start, packs: [], broke: 0, crops: [], corn: { sold: 0, made: 0, spoiled: 0, lost: 0, net: 0 } }; }
     var seen = null;
     function raw() { try { return store.get(); } catch (e) { return seen; } }
-    function sync() { return raw() !== seen && !!load(); }
-    function load() { seen = raw(); try { S = seen ? JSON.parse(seen) : fresh(); } catch (e) { S = fresh(); } if (!S || S.v !== VERSION || !Array.isArray(S.packs)) S = fresh(); if (!Array.isArray(S.crops) || !S.corn) { S.crops = []; S.corn = fresh().corn; } return S; }
-    function save() { if (!S.packs.length && !S.crops.length && !S.corn.sold && !S.corn.spoiled && !S.corn.eaten && !bags().length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } } else { try { store.set(JSON.stringify(S)); } catch (e) {  } } seen = raw(); }
+    function sync() { return raw() !== seen && ++acts > 0 && !!load(); }
+    var locked = false, NEWER = "A newer version of this page keeps your game. Reload the page to go on: nothing of it is touched here.";
+    function load() { seen = raw(); locked = !!seen && newer(seen); try { S = seen && !locked ? JSON.parse(seen) : fresh(); } catch (e) { S = fresh(); } if (!S || !Array.isArray(S.packs)) S = fresh(); if (!Array.isArray(S.crops) || !S.corn) { S.crops = []; S.corn = fresh().corn; } return S; }
+    function save() { if (locked) return; fold(); if (!S.packs.length && !S.crops.length && !S.corn.sold && !S.corn.spoiled && !S.corn.eaten && !bags().length && S.given === R.start && !S.broke) { try { store.del(); } catch (e) {  } } else { try { store.set(JSON.stringify(S)); } catch (e) {  } } seen = raw(); }
+    var acts = 0, told = false;
+    function did() { acts++; save(); }
+    function put(text) { if (locked || !fits(text)) return false; try { store.set(text); } catch (e) { return false; } load(); told = true; return true; }
+    function fold() {
+      var ended = byEnd(), gone = ended.slice(ENDED), O;
+      if (!gone.length) return;
+      O = S.old = S.old || { good: 0, tier: {}, side: {} };
+      gone.forEach(function (p) {
+        var t = O.tier[p.tier] = O.tier[p.tier] || [0, 0, 0, 0, null], way = p.side || "surprise", w, r = p.got / p.paid - 1, no = p.got < 1 ? 1 : 0;
+        if (!p.over) { S.given = Math.round((S.given + p.got - p.paid) * 100) / 100; if (p.how === "sold" && p.got > p.paid) O.good++; }
+        t[0]++;
+        if (!/^(void|lost|gone)$/.test(p.how)) { t[1]++; t[2] += no; t[3] += r; t[4] = t[4] === null ? r : Math.max(t[4], r); }
+        if (p.how === "void" || p.how === "gone") return;
+        w = O.side[way] = O.side[way] || [0, 0, 0, 0]; w[0]++;
+        if (p.how !== "lost") { w[1]++; w[2] += no; w[3] += r; }
+      });
+      S.packs = S.packs.filter(function (p) { return gone.indexOf(p) < 0; });
+    }
+    function byEnd() { return S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }); }
     function live() { return S.packs.filter(function (p) { return !p.how; }); }
     function bank() { var b = S.given; S.packs.forEach(function (p) { if (p.over) return; b -= p.paid; if (p.how) b += p.got; }); S.crops.forEach(function (c) { b -= c.paid; }); return Math.round((b + S.corn.net) * 100) / 100; }
     function buyAt(p) { return p + Math.max(R.cent, R.cost * p); }
@@ -424,6 +484,7 @@
     }
     function noPack(ms, name) {
       var h = hours(ms);
+      if (locked) return NEWER;
       if (!sells(name)) return M.feed ? "Only a company with a share price sells packs." : "The shop is shut: this visit has no file of prices.";
       if (!h.open) return h.why;
       if (unpriced(name, ms)) return unpriced(name, ms);
@@ -451,14 +512,14 @@
       var p = { id: hash(seed + "|" + ms) % 1000000 + 1, name: name, cp: c.cp, strike: c.strike, expiry: c.expiry, tier: c.tier, side: side, paid: R.pack, asked: ms, bought: null, sellAsked: null, how: null, ended: null, got: null, soldAt: null };
       p.seen = M.newest();
       while (S.packs.some(function (q) { return q.id === p.id; })) p.id++;
-      S.packs.push(p); save();
+      S.packs.push(p); did();
       return { pack: p };
     }
     function sell(ms, id) {
       sync();
       var p = S.packs.filter(function (q) { return q.id === id; })[0], why = p ? noSale(p, ms) : "No such bottle.";
       if (why) return { why: why };
-      p.sellAsked = ms; save();
+      p.sellAsked = ms; did();
       return { pack: p };
     }
     function turn(p) {
@@ -471,7 +532,8 @@
       return did;
     }
     function tick(ms) {
-      var out = sync() ? [["elsewhere", null]] : [], turned = false;
+      var out = sync() || told ? [["elsewhere", null]] : [], turned = false;
+      told = false;
       S.packs.forEach(function (p) {
         if (p.how || !M.known(p.name)) return;
         var s;
@@ -518,6 +580,7 @@
     function counts(ms) { return S.crops.reduce(function (a, c) { return a + (stands(c, ms) === "spoiled" ? 0 : c.paid); }, 0); }
     function noSeed(ms, n) {
       var c = inPlot(n), have = bank();
+      if (locked) return NEWER;
       if (n !== Math.floor(n) || n < 1 || n > C.plots) return "There's no such plot.";
       if (c && stands(c, ms) !== "spoiled") return "Corn stands there already.";
       if (have < C.seed) return "A seed costs $" + C.seed + ", and the bank has $" + have.toFixed(2) + ".";
@@ -528,7 +591,7 @@
       var why = noSeed(ms, n), old = inPlot(n);
       if (why) return { why: why };
       if (old) { S.corn.spoiled++; S.corn.net -= old.paid; S.crops.splice(S.crops.indexOf(old), 1); }
-      S.crops.push({ plot: n, at: ms, paid: C.seed }); save();
+      S.crops.push({ plot: n, at: ms, paid: C.seed }); did();
       return { plot: n };
     }
     function eat(ms, n) {
@@ -536,7 +599,7 @@
       var c = inPlot(n);
       if (n !== Math.floor(n) || n < 1 || n > C.plots) return { why: "There's no such plot." };
       if (!c || stands(c, ms) !== "ripe") return { why: "Nothing ripe stands there." };
-      S.corn.eaten = (S.corn.eaten || 0) + 1; S.corn.net -= c.paid; S.crops.splice(S.crops.indexOf(c), 1); save();
+      S.corn.eaten = (S.corn.eaten || 0) + 1; S.corn.net -= c.paid; S.crops.splice(S.crops.indexOf(c), 1); did();
       return { ate: n };
     }
     function harvest(ms) {
@@ -544,7 +607,7 @@
       var ripe = S.crops.filter(function (c) { return stands(c, ms) === "ripe"; }), q = M.corn(ms, C);
       if (!ripe.length) return { why: "Nothing of yours is ripe now." };
       ripe.forEach(function (c) { S.corn.sold++; S.corn.made += q.pays - c.paid; S.corn.net += q.pays - c.paid; });
-      S.crops = S.crops.filter(function (c) { return ripe.indexOf(c) < 0; }); save();
+      S.crops = S.crops.filter(function (c) { return ripe.indexOf(c) < 0; }); did();
       return { sold: ripe.length, got: Math.round(ripe.length * q.pays * 100) / 100 };
     }
     function farm(ms) {
@@ -558,19 +621,19 @@
     }
     function tally() {
       return R.chances.map(function (q) {
-        var mine = S.packs.filter(function (p) { return p.tier === q.key; }), ended = mine.filter(function (p) { return p.how && !/^(void|lost|gone)$/.test(p.how); }), rets = ended.map(function (p) { return p.got / p.paid - 1; });
-        return { key: q.key, name: q.name, n: mine.length, ended: ended.length, nothing: ended.filter(function (p) { return p.got < 1; }).length, avg: rets.length ? rets.reduce(function (a, b) { return a + b; }, 0) / rets.length : null, best: rets.length ? Math.max.apply(null, rets) : null };
+        var mine = S.packs.filter(function (p) { return p.tier === q.key; }), ended = mine.filter(function (p) { return p.how && !/^(void|lost|gone)$/.test(p.how); }), rets = ended.map(function (p) { return p.got / p.paid - 1; }), o = S.old && S.old.tier[q.key] || [0, 0, 0, 0, null], n = o[1] + ended.length;
+        return { key: q.key, name: q.name, n: o[0] + mine.length, ended: n, nothing: o[2] + ended.filter(function (p) { return p.got < 1; }).length, avg: n ? rets.reduce(function (a, b) { return a + b; }, o[3]) / n : null, best: n ? Math.max.apply(null, rets.concat(o[4] === null ? [] : [o[4]])) : null };
       });
     }
     function bySide() {
       return R.sides.map(function (s) {
-        var mine = S.packs.filter(function (p) { return (p.side || "surprise") === s.key && p.how !== "void" && p.how !== "gone"; }), ended = mine.filter(function (p) { return p.how && p.how !== "lost"; }), few = ended.length < R.few;
-        return { key: s.key, name: s.key === "surprise" ? "Coin toss" : s.name, n: mine.length, ended: ended.length, nothing: ended.filter(function (p) { return p.got < 1; }).length, few: few, avg: few ? null : ended.reduce(function (a, p) { return a + p.got / p.paid - 1; }, 0) / ended.length };
+        var mine = S.packs.filter(function (p) { return (p.side || "surprise") === s.key && p.how !== "void" && p.how !== "gone"; }), ended = mine.filter(function (p) { return p.how && p.how !== "lost"; }), o = S.old && S.old.side[s.key] || [0, 0, 0, 0], n = o[1] + ended.length, few = n < R.few;
+        return { key: s.key, name: s.key === "surprise" ? "Coin toss" : s.name, n: o[0] + mine.length, ended: n, nothing: o[2] + ended.filter(function (p) { return p.got < 1; }).length, few: few, avg: few ? null : ended.reduce(function (a, p) { return a + p.got / p.paid - 1; }, o[3]) / n };
       });
     }
     function view(ms) {
-      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? q.paid : q.worth); }, 0), past = S.packs.filter(function (p) { return p.how; }).sort(function (a, c) { return c.ended - a.ended; }), h = hours(ms), F = farm(ms);
-      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, farm: F, score: Math.round((b + worth + F.counts) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
+      var belt = live().map(function (p) { return bottle(p, ms); }), b = bank(), worth = belt.reduce(function (a, q) { return a + (q.worth === null ? q.paid : q.worth); }, 0), past = byEnd(), h = hours(ms), F = farm(ms);
+      return { start: R.start, pack: R.pack, size: R.belt, bank: b, belt: belt, farm: F, score: Math.round((b + worth + F.counts) * 100) / 100, good: past.filter(function (p) { return p.how === "sold" && p.got > p.paid && !p.over; }).length + (S.old ? S.old.good : 0), newer: locked ? NEWER : null, broke: S.broke, falls: S.falls || 0, begun: S.packs.length > 0, open: h.open, why: h.why,
         past: past.slice(0, 20).map(function (p) { return { id: p.id, name: p.name, cp: p.cp, strike: p.strike, expiry: p.expiry, tier: p.tier, paid: p.paid, how: p.how, ended: p.ended, got: p.got, ret: p.got / p.paid - 1 }; }), tally: tally(), sides: bySide(), kept: S.packs.length > 0 || S.crops.length > 0 || S.corn.sold + S.corn.spoiled + (S.corn.eaten || 0) + S.broke > 0, stored: S.packs.length + S.crops.length + S.corn.sold + S.corn.spoiled + (S.corn.eaten || 0) + S.broke + bags().length > 0 };
     }
     function offer(name, ms) {
@@ -584,24 +647,24 @@
       S.crops.forEach(function (c) { S.corn[stands(c, ms) === "spoiled" ? "spoiled" : "lost"]++; });
       S.crops = []; S.corn.net = 0;
       S.packs.forEach(function (p) { if (!p.how) { p.how = "lost"; p.ended = ms; p.got = 0; } p.over = true; });
-      S.given = R.start; S.falls = (S.falls || 0) + 1; save();
+      S.given = R.start; S.falls = (S.falls || 0) + 1; if (S.old) S.old.good = 0; did();
       return true;
     }
     function bags() { return (S.bags || []).slice(); }
-    function bag(t, day, who) { sync(); S.bags = bags().filter(function (b) { return b.who !== who && b.t !== t; }).concat([{ t: t, day: day, who: who }]).slice(-4); save(); }
-    function drop(t) { sync(); S.bags = bags().filter(function (b) { return b.t !== t; }); save(); }
+    function bag(t, day, who) { sync(); S.bags = bags().filter(function (b) { return b.who !== who && b.t !== t; }).concat([{ t: t, day: day, who: who }]).slice(-4); did(); }
+    function drop(t) { sync(); S.bags = bags().filter(function (b) { return b.t !== t; }); did(); }
     function survival(q) {
       if (q) { sync(); S.fed = { on: q.on !== false, paused: !!q.paused, fed: Math.round(Math.min(3, Math.max(0, +q.fed || 0)) * 1000) / 1000 }; save(); }
       return S.fed ? { on: S.fed.on, paused: S.fed.paused, fed: S.fed.fed } : null;
     }
-    function forget() { S = fresh(); try { store.del(); } catch (e) {  } seen = raw(); }
+    function forget() { if (raw() !== seen) load(); if (locked) return; acts++; S = fresh(); try { store.del(); } catch (e) {  } seen = raw(); }
     function prefs(v) {
       sync();
       if (v) { S.sound = { music: v.music === true, sounds: v.sounds !== false }; if (v.upside === true) S.sound.upside = true; save(); }
       return S.sound ? { music: S.sound.music === true, sounds: S.sound.sounds !== false, upside: S.sound.upside === true } : null;
     }
     load();
-    return { rules: R, retire: retire, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, bags: bags, bag: bag, drop: drop, prefs: prefs, plant: plant, harvest: harvest, eat: eat, survival: survival, noSeed: noSeed, farm: farm, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, cut: cut, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; } };
+    return { rules: R, retire: retire, view: view, tick: tick, buy: buy, sell: sell, offer: offer, fell: fell, bags: bags, bag: bag, drop: drop, prefs: prefs, plant: plant, harvest: harvest, eat: eat, survival: survival, noSeed: noSeed, farm: farm, hours: hours, noPack: noPack, noSale: noSale, sells: sells, shelf: shelf, draw: draw, cut: cut, chances: chances, buyAt: buyAt, sellAt: sellAt, tierOf: tierOf, forget: forget, bottle: bottle, state: function () { return S; }, put: put, text: function () { if (sync()) told = true; fold(); return JSON.stringify(S); }, acts: function () { return acts; }, locked: function () { return locked; } };
   }
 
   function store(key) {
@@ -610,5 +673,5 @@
     return { get: function () { return L ? L.getItem(key) : null; }, set: function (v) { if (L) L.setItem(key, v); }, del: function () { if (L) L.removeItem(key); } };
   }
 
-  root.Market = { open: open, game: game, store: store, trading: trading, closes: closes, et: et, at: at, hash: hash, roll: roll, cents: cents, STEP: STEP, BELL: BELL, RATE: RATE };
+  root.Market = { open: open, game: game, store: store, fits: fits, newer: newer, sum: sum, SAVE: SAVE, MOST: MOST, ENDED: ENDED, trading: trading, closes: closes, et: et, at: at, hash: hash, roll: roll, cents: cents, STEP: STEP, BELL: BELL, RATE: RATE };
 })(typeof globalThis !== "undefined" ? globalThis : this);

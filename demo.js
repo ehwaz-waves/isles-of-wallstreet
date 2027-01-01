@@ -41,7 +41,8 @@
     return el;
   }
   var TRACKER = ["The singularity tracker", "tracker/"];
-  function out(url, text) { return h("a", { href: /^https:\/\//.test(url) || url === TRACKER[1] ? url : "#", target: "_blank", rel: "noopener noreferrer" }, text); }
+  var PRIVACY = "privacy.html";
+  function out(url, text) { return h("a", { href: /^https:\/\//.test(url) || url === TRACKER[1] || url === PRIVACY ? url : "#", target: "_blank", rel: "noopener noreferrer" }, text); }
   function button(text, click, cls) { return h("button", { type: "button", class: cls, on: { click: click } }, text); }
   var MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
   function day(ds, year) { var p = String(ds).split("-"); return MONTHS[p[1] - 1] + " " + Number(p[2]) + (year ? ", " + p[0] : ""); }
@@ -290,6 +291,7 @@
     ui.world.wake();
   }
   function shut() { show("", null); ui.stage.focus({ preventScroll: true }); }
+  function priv() { var a = out(PRIVACY, "Privacy"); a.className = "vz-priv"; return a; }
   function opener(key, label, make) { return h("button", { type: "button", "data-panel": key, "aria-expanded": "false", on: { click: function () { show(key, make()); } } }, label); }
   function card(q) {
     var s = q && say(q.t, q.at);
@@ -309,14 +311,16 @@
     ui.world.go({ t: t });
   }
   var NOTICE = "A demo, not investment advice.";
+  var SUBSTACK = "https://substack.com/@ehwazwaves";
   function hello() {
     var top = most(), spots = [["The road", "road"], ["A pirate ship", "ship", D.ships[0].key], ["The shield", "shield"], ["The dam", "dam"], ["The paper trader", "him"], top ? ["The tallest", "name", top] : null, ["The balloon", "balloon"], ["The Futures Market", "pit"]].filter(Boolean);
     return h("div", null, h("h2", null, "What is this?"), h("p", { class: "lead" }, "A world drawn in pen on old paper, made of figures anyone can look up. Every building is a company, every island a story about AI and money."),
       h("p", null, ui.market && ui.market.feed ? [h("b", null, "Tall: "), "a rough score for owning it, from its share prices. ", h("b", null, "Red: "), "one for betting on a fall. ", h("b", null, "Gold: "), "in a rally. "] : [h("b", null, "Tall and red: "), "rough scores from share prices, and this visit has none. "], h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
       h("p", null, "Drag to look round, scroll or pinch to go in and out. Press a thing for its card, twice to go there."),
-      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
+      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), acOn() ? acLine() : null, tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
       h("div", { class: "chips" }, button("Walk around", function () { show("", null); ui.world.mode(false); ui.stage.focus({ preventScroll: true }); }, "first"), button("How to read it", function () { show("key", key()); })),
       h("p", { class: "small muted spots" }, "Or go straight to:"), h("div", { class: "chips spots" }, spots.map(function (s) { return button(s[0], function () { visit(s[1], s[2]); }); })),
+      h("p", { class: "small" }, "Made by ehwazwaves. ", out(SUBSTACK, "Follow on Substack \u2197")),
       h("p", { class: "small muted" }, NOTICE + " Figures taken " + day(D.taken, true) + ", each with its source." + (ui.market && ui.market.feed ? " Share prices a day late: " + CREDIT + "." : "")));
   }
   function most() { var best = null, top = -1; Object.keys(D.companies).forEach(function (t) { if (height(t) > top) { top = height(t); best = D.companies[t].name; } }); return best; }
@@ -330,7 +334,7 @@
     var f = ui.market && ui.market.feed;
     return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + (f ? "Share prices of " + f.days + " sessions to " + day(f.newest, true) + ". " : "No share prices on this visit. ") + NOTICE),
       h("ul", { class: "list" }, D.sources.map(function (s) { return h("li", null, h("b", null, s.url ? out(s.url, s.name + " \u2197") : s.name), h("div", null, s.what + "."), h("div", { class: "muted" }, s.terms)); })),
-      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you're in the tournament's panel, past its first question." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.")));
+      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you're in the tournament's panel, past its first question." + (lvOn() ? " While the tournament is open, its live channel too" + (acOn() ? ", once that question is answered, there or for an account" : "") + ": the players near see where you walk, and what a player says goes to the players near and isn't kept." : "") : acOn() ? "No cookie and no counter: it asks nobody but its own folder for anything." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.") + (acOn() ? " The accounts' own server and sign-in are asked once you press Save progress or Log in, and not before." : ""), " ", out(PRIVACY, "Privacy \u2197")));
   }
   var talk = { at: null, heard: -1e9, until: 0, text: "", find: null, said: {}, foot: null, touch: false };
   function speak() {
@@ -467,7 +471,7 @@
     if (plot !== po.plot || pit !== po.pit) { po.plot = plot; po.pit = pit; moved = true; }
     if (coTell(po.g.farm(now))) moved = true;
     if (moved || done.length) poAgain(); else poShop();
-    poHealth();
+    poHealth(); acAsk();
   }
   function poStep(now) {
     if (!ui.d) return;
@@ -498,7 +502,7 @@
     }));
   }
   function bagEl() {
-    return h("div", null, h("h2", null, po.g.bags().length > 1 ? "Your bags " : "Your bag ", h("span", { class: "po-pretend" }, "Pretend")), bagList(), h("p", { class: "small muted" }, "No money and no order: a company and the day you took it, kept in this browser alone, with the game. Close to close, and SPY, the fund of the S&P 500, over the same days. One company over a few days says nothing about what comes next. A creature that catches you leaves you your bags: nobody wants them. " + NOTICE),
+    return h("div", null, h("h2", null, po.g.bags().length > 1 ? "Your bags " : "Your bag ", h("span", { class: "po-pretend" }, "Pretend")), bagList(), h("p", { class: "small muted" }, "No money and no order: a company and the day you took it, kept " + acWhere() + ", with the game. Close to close, and SPY, the fund of the S&P 500, over the same days. One company over a few days says nothing about what comes next. A creature that catches you leaves you your bags: nobody wants them. " + NOTICE),
       ui.market.feed ? h("p", { class: "small muted" }, CREDIT + ": US Equities Mini, a day late or more.") : null);
   }
   function coLeft(hours) { var m = Math.max(1, Math.ceil(hours * 60)); return m < 60 ? m + " min" : m < 600 && m % 60 ? Math.floor(m / 60) + " h " + m % 60 + " min" : Math.round(m / 60) + " h"; }
@@ -733,14 +737,14 @@
       "A pack: you pick long (calls alone), short (puts alone) or a surprise, for the same price. Then its rarity is drawn by the chances on it, then a call or a put by a coin toss if you left that open, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a company, or the side you picked, doesn't have today leaves its part to the others.",
       "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
       "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: back to " + usd(R.start) + ", what stands in the field included, and it's counted. A creature that takes your last point of health takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
-      "Kept in this browser alone, under one key, from your first pack, seed or bag on; Forget this game wipes it. The prices are a day old and anyone can look them up, so it's a game against yourself" + (tnOn() ? ", and counts for nothing: the tournament is the ranked one, on a server of its own. No prize in either. " : ": no leaderboard, no prize. ") + NOTICE].map(function (x) { return h("li", null, x); }));
+      "Kept " + acWhere() + ", under one key, from your first pack, seed or bag on; Forget this game wipes it" + (acIn() ? " here and in your account" : "") + ". The prices are a day old and anyone can look them up, so it's a game against yourself" + (tnOn() ? ", and counts for nothing: the tournament is the ranked one, on a server of its own. No prize in either. " : ": no leaderboard, no prize. ") + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
     var now = Date.now(), v = po.g.view(now), head = h("h2", null, "Potions ", h("span", { class: "po-pretend" }, "Pretend money")), pack = poPack(now);
     var belt = h("section", null, h("h3", null, "Your belt, " + v.belt.length + " of " + v.size), !v.open && v.belt.length ? h("p", { class: "small muted" }, v.why) : null, v.belt.length ? h("ol", { class: "po-belt" }, v.belt.map(poRow)) : h("p", { class: "small muted" }, "Empty."));
-    return h("div", { class: "po", "data-side": po.tower ? poSide(BY[po.tower]) : "" }, head, po.gone ? h("p", { class: "small" }, poGone()) : null, po.err ? h("p", { class: "small po-err" }, po.err) : null, po.first === "pack" && po.tower ? [pack, h("section", null, poSums(v)), belt, coPanel(v.farm)] : po.first === "farm" || (po.plot || po.pit) && !po.tower ? [coPanel(v.farm), h("section", null, poSums(v)), belt, pack] : [poSums(v), belt, pack, coPanel(v.farm)],
+    return h("div", { class: "po", "data-side": po.tower ? poSide(BY[po.tower]) : "" }, head, v.newer ? h("p", { class: "small po-err", role: "alert" }, v.newer) : null, po.gone ? h("p", { class: "small" }, poGone()) : null, po.err ? h("p", { class: "small po-err" }, po.err) : null, po.first === "pack" && po.tower ? [pack, h("section", null, poSums(v)), belt, coPanel(v.farm)] : po.first === "farm" || (po.plot || po.pit) && !po.tower ? [coPanel(v.farm), h("section", null, poSums(v)), belt, pack] : [poSums(v), belt, pack, coPanel(v.farm)],
       v.begun ? poTally(v) : null, v.past.length ? h("details", null, h("summary", null, "The last " + v.past.length + " that ended"), h("div", { class: "tbl" }, poPast(v))) : null, h("details", null, h("summary", null, "The rules"), poRules()),
-      h("p", { class: "small muted" }, v.stored ? ["Kept in this browser alone, under one key, as this page has no server. ", button("Forget this game", poForget)] : "Nothing is kept until your first pack, seed or bag; from then on, in this browser alone, under one key."));
+      h("p", { class: "small muted" }, v.stored ? ["Kept " + acWhere() + (acIn() ? "; forgetting it wipes both. " : acOn() ? ", under one key, unless you save it to an account. " : ", under one key, as this page has no server. "), button("Forget this game", poForget)] : v.newer ? null : "Nothing is kept until your first pack, seed or bag; from then on, " + acWhere() + ", under one key."), acOn() ? acLine() : null);
   }
 
   var tn = { el: null, board: null, me: null, err: "", say: "", busy: false, side: "surprise", sure: 0, nick: "", month: "", year: "" };
@@ -754,6 +758,7 @@
     tn.busy = true; tnDraw();
     Promise.all([T.board().catch(function (e) { tn.err = e.message; return null; }), T.who() ? T.mine().catch(function (e) { tn.err = e.message; return null; }) : Promise.resolve(null)]).then(function (got) {
       tn.board = got[0] || tn.board; tn.me = got[1]; tn.busy = false; tnDraw();
+      if (lvOn() && tn.board) lvGo(tn.board);
     });
   }
   function tnDo(asked, said) {
@@ -766,28 +771,36 @@
     if (bar) { bar.replaceChildren(); add(bar, tnLabel()); }
     tn.el.replaceChildren();
     if (T.may() !== true) add(tn.el, [h("h2", null, "The tournament"), T.may() === false ? tnShut() : tnAge()]);
+    else if (tn.twice) add(tn.el, [h("h2", null, "The tournament"), tnAge()]);
     else add(tn.el, [h("h2", null, "The tournament ", h("span", { class: "po-pretend" }, "Pretend money")), tn.err ? h("p", { class: "small po-err", role: "alert" }, tn.err) : null, tn.say ? h("p", { class: "small" }, tn.say) : null,
-      T.who() ? tnMine(tn.me) : tnEnter(), tnBoard(tn.board), h("details", null, h("summary", null, "The rules"), tnRules()), h("p", { class: "small muted" }, TN_NOTE), T.who() ? h("p", null, tnLeave()) : null]);
+      T.who() ? tnMine(tn.me) : tnEnter(), tnBoard(tn.board), h("details", null, h("summary", null, "The rules"), tnRules()), h("p", { class: "small muted" }, TN_NOTE, " ", out(PRIVACY, "Privacy \u2197")), T.who() ? h("p", null, tnLeave()) : null]);
     b = keep && tn.el.querySelector('[data-tn="' + keep + '"]:not([disabled])');
     if (b) b.focus({ preventScroll: true });
   }
   function tnStart() { return tn.board && tn.board.rules ? tn.board.rules.start : po.g ? po.g.rules.start : 1000; }
   function tnAge() {
+    return bornAsk(tn, tnDraw, function (month, year) {
+      if (!tn.twice) { window.Tournament.born(month, year); tnLoad(); return; }
+      tn.twice = false;
+      window.Tournament.again(month, year).then(function (ok) { tn.say = ok ? "Chat is open: Enter, or Say on a phone." : "Chat stays shut in this browser."; if (ok && window.Live) window.Live.again(); tnLoad(); }, function (e) { tn.err = e.message; tnLoad(); });
+    });
+  }
+  function bornAsk(st, draw, then) {
     var now = new Date(), names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], years = [], y;
     for (y = now.getFullYear(); y > now.getFullYear() - 110; y--) years.push([String(y), String(y)]);
     function pick(key, label, list) {
       var s = h("select", { "data-tn": key, "aria-label": label }, h("option", { value: "" }, label), list.map(function (q) { return h("option", { value: q[0] }, q[1]); }));
-      s.value = tn[key];
-      s.addEventListener("change", function () { tn[key] = s.value; });
+      s.value = st[key];
+      s.addEventListener("change", function () { st[key] = s.value; });
       return s;
     }
     function go() {
-      if (!tn.month || !tn.year) { tn.err = "Pick a month and a year."; tnDraw(); return; }
-      window.Tournament.born(Number(tn.month), Number(tn.year));
-      tn.month = tn.year = ""; tn.err = "";
-      tnLoad();
+      var m = Number(st.month), y = Number(st.year);
+      if (!m || !y) { st.err = "Pick a month and a year."; draw(); return; }
+      st.month = st.year = ""; st.err = "";
+      then(m, y);
     }
-    return h("section", null, h("p", { class: "lead" }, "When were you born?"), tn.err ? h("p", { class: "small po-err", role: "alert" }, tn.err) : null,
+    return h("section", null, h("p", { class: "lead" }, "When were you born?"), st.err ? h("p", { class: "small po-err", role: "alert" }, st.err) : null,
       h("div", { class: "tn-enter" }, pick("month", "Month", names.map(function (n, i) { return [String(i + 1), n]; })), pick("year", "Year", years), h("button", { type: "button", class: "first", "data-tn": "born", on: { click: go } }, "Continue")),
       h("p", { class: "small muted" }, "Only your browser reads this. It isn't sent or saved."));
   }
@@ -805,7 +818,7 @@
     return h("section", null, h("p", { class: "lead" }, "The same game of potions against everybody: each month all start with the same pretend " + usd(tnStart()) + ", and the board ranks what they're worth."),
       h("p", { class: "small" }, "Its server draws and fills every pack at the next close of the market, at that close's price, and keeps every belt itself, so nothing in a browser can change a score. The game here goes on beside it and doesn't count."),
       closed ? h("p", { class: "small" }, "The tournament is closed for now: no new players.") : h("div", { class: "tn-enter" }, input, h("button", { type: "button", class: "first", "data-tn": "start", disabled: tn.busy ? "" : null, on: { click: go } }, "Start")),
-      closed ? null : h("p", { class: "small muted" }, "3 to 20 letters, digits, spaces, - or _: it's shown on the board."));
+      closed ? null : h("p", { class: "small muted" }, "3 to 20 letters, digits, spaces, - or _: it's shown on the board. What the server keeps, and how to delete it: ", out(PRIVACY, "Privacy \u2197")), lvOn() ? lvPanel(null) : null);
   }
   function ordinal(n) { var t = n % 100; return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
   function tnMine(me) {
@@ -817,7 +830,7 @@
     onBelt = e.belt.length + e.waiting.filter(function (o) { return o.kind === "buy"; }).length;
     return [h("section", null, h("p", null, h("b", null, me.nick), rec ? (isNum(rec.rank) ? ": " + ordinal(rec.rank) + (now ? " of " + now.players : "") : ": on the board" + (now ? " of " + now.players : "") + ", too far down for a place to be kept") + " at the close of " + day(rec.day) + "." : ", in the season of " + month(e.season + "-01") + ". The board counts you from the next close in its file."),
       h("dl", { class: "po-sums" }, [["Bank", usd(e.bank / 100)], ["Worth", rec ? usd(rec.worth / 100) : "\u2013"], ["Trades", String(e.trades)]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); }))),
-      tnPack(me, e, onBelt, size), h("section", null,
+      lvOn() ? lvPanel(me) : null, tnPack(me, e, onBelt, size), h("section", null,
       h("h3", null, "Your belt, " + onBelt + " of " + size), onBelt ? h("ol", { class: "po-belt" }, e.belt.map(tnBottle).concat(e.waiting.filter(function (o) { return o.kind === "buy"; }).map(tnWaits))) : h("p", { class: "small muted" }, "Empty."),
       e.past.length ? h("details", null, h("summary", null, "The last " + e.past.length + " that ended"), table([["Ended", function (q) { return q.ended ? day(q.ended) : day(q.fills); }], ["Potion", function (q) { return q.cp ? nameOf(q.name) + " " + (q.cp === "C" ? "call" : "put") + " " + q.strike : "A pack at " + nameOf(q.name); }],
         ["How", function (q) { return { sold: "Sold", expired: "Expired", void: "Dollars back" }[q.how] || q.why || "Dollars back"; }], ["Back", function (q) { return usd((q.state === "void" ? 10000 : q.got) / 100); }, true]], e.past)) : null,
@@ -836,7 +849,8 @@
     var worth = isNum(b.mark) ? b.mark / 100 : null, name = nameOf(b.name) + " " + (b.cp === "C" ? "call" : "put") + " " + b.strike;
     return h("li", { class: "po-b" }, poBottle({ id: "t" + b.id, tier: b.tier, paid: b.paid / 100, worth: worth, state: "kept", dry: 1 }, "t" + i), h("div", null, h("b", null, name), h("div", { class: "small" }, poTier(b.tier), h("span", { class: "muted" }, " \u00b7 to " + day(b.expiry))),
       h("div", { class: "small" }, "Paid " + usd(b.paid / 100) + (worth === null ? "" : ", worth " + usd(worth) + " at the last close"))),
-      h("div", { class: "po-act" }, b.selling ? h("span", { class: "small muted" }, "Sold at the next close") : h("button", { type: "button", "data-tn": "sell-" + b.id, disabled: tn.busy ? "" : null, "aria-label": "Sell " + name, on: { click: function () { tnDo(window.Tournament.sell(b.id), "On sale at the next close."); } } }, "Sell")));
+      h("div", { class: "po-act" }, lvSignable() ? h("button", { type: "button", "data-tn": "sign-" + b.id, disabled: tn.busy ? "" : null, "aria-label": "Put up a sign for " + name, title: "A sign here with its ticker and your nickname, till the bottle ends", on: { click: function () { tnDo(window.Live.sign(b.id), "Your sign for " + b.name + " stands where you are."); } } }, "Sign") : null,
+        b.selling ? h("span", { class: "small muted" }, "Sold at the next close") : h("button", { type: "button", "data-tn": "sell-" + b.id, disabled: tn.busy ? "" : null, "aria-label": "Sell " + name, on: { click: function () { tnDo(window.Tournament.sell(b.id), "On sale at the next close."); } } }, "Sell")));
   }
   function tnWaits(o, i) {
     return h("li", { class: "po-b" }, poBottle({ id: "w" + o.id, tier: "common", paid: 100, worth: null, state: "filling", dry: 1 }, "w" + i), h("div", null, h("b", null, "A pack at " + nameOf(o.name)),
@@ -870,6 +884,106 @@
       tn.sure = 0;
       tnDo(window.Tournament.leave(), "Deleted: your nickname, your orders and your place on the board, here and on the server.");
     }, sure ? "first" : null);
+  }
+
+  var lv = { bar: null, input: null, err: null, note: null, open: false, timer: 0 };
+  function lvOn() { return !!window.Live && tnOn(); }
+  function lvGo(b) {
+    if (!lvOn() || window.Tournament.may() !== true || !ui.world) return;
+    (b ? Promise.resolve(b) : window.Tournament.board()).then(function (x) { if (x && x.open) window.Live.start({ where: function () { return ui.world.state.here(); } }); else window.Live.stop(); lvShow(); }, function () {  });
+  }
+  function lvCan() { var q = lvOn() && window.Live.state(); return !!q && q.on && q.chat && q.as === "play"; }
+  function lvSignable() { var q = lvOn() && window.Live.state(), at = q && q.on && q.as === "play" && ui.world && ui.world.state.here(); return !!at && at.m === 0 && !!at.dry; }
+  function lvPanel(me) {
+    var q = window.Live.state(), T = window.Tournament;
+    return h("section", { class: "lv-who" }, h("p", { class: "small" }, !q.on ? (q.why || "Nobody else is in the world with you now.") : q.as === "play" ? "In the world with the others: " + many(q.near, "player") + " near you." + (q.chat ? " Enter, or Say, speaks to them; a click on one mutes them for you." : "") : "You watch the players near you. Players who've entered talk and put up signs."),
+      me && me.thirteen === false && !T.quiet() ? button("Chat with the players near", function () { tn.twice = true; tnDraw(); }) : me && me.thirteen === false ? h("p", { class: "small muted" }, "Chat stays shut in this browser.") : null);
+  }
+  function lvBar() {
+    lv.input = h("input", { type: "text", maxlength: "80", autocomplete: "off", spellcheck: "false", "aria-label": "Say to the players near", placeholder: "Say something to the players near" });
+    lv.err = h("span", { class: "lv-err", role: "alert" });
+    lv.note = h("p", { class: "lv-note hidden", role: "status" });
+    function send() {
+      var t = lv.input.value.trim();
+      if (!t) { lvClose(); return; }
+      lv.err.textContent = "";
+      window.Live.say(t).then(function () { lv.input.value = ""; lvClose(); }, function (x) { lv.err.textContent = x.message; });
+    }
+    lv.input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } else if (e.key === "Escape") { e.preventDefault(); lvClose(); } });
+    lv.line = h("div", { class: "lv-line hidden" }, lv.input, h("button", { type: "button", class: "first", on: { click: send } }, "Say"), lv.err);
+    lv.say = h("button", { type: "button", class: "lv-say hidden", "aria-label": "Say something to the players near", on: { click: function () { if (lv.open) lvClose(); else lvOpen(); } } }, "Say");
+    lv.bar = h("div", { class: "lv-bar" }, lv.say, lv.line, lv.note);
+    setInterval(lvShow, 1000);
+    return lv.bar;
+  }
+  function lvShow() { if (!lv.bar) return; var can = lvCan(); lv.say.classList.toggle("hidden", !can); if (!can && lv.open) lvClose(); }
+  function lvOpen() { if (!lv.line || !lvCan()) return; lv.open = true; lv.line.classList.remove("hidden"); lv.input.focus(); }
+  function lvClose() { if (!lv.line) return; lv.open = false; lv.line.classList.add("hidden"); lv.err.textContent = ""; if (document.activeElement === lv.input) ui.stage.focus({ preventScroll: true }); }
+  function lvMute(t) {
+    var m = window.Live.world.mute(t.id);
+    lv.note.textContent = m ? t.nick + " is muted for you. A click on them again, and you hear them." : "You hear " + t.nick + " again.";
+    lv.note.classList.remove("hidden");
+    clearTimeout(lv.timer); lv.timer = setTimeout(function () { lv.note.classList.add("hidden"); }, 4000);
+  }
+
+  var ac = { el: null, anew: true, month: "", year: "", err: "", sure: 0, out: false, shown: false };
+  function acOn() { return !!window.Login; }
+  function acIn() { return acOn() && window.Login.state().inside; }
+  function acWhere() { return acIn() ? "in this browser and in your account" : "in this browser alone"; }
+  function acWhen(ms) { var d = new Date(ms), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return (d.toDateString() === new Date().toDateString() ? "today" : d.toLocaleDateString([], { month: "short", day: "numeric" })) + " at " + t; }
+  function acButtons() {
+    function one(label, anew) { return h("button", { type: "button", "data-panel": "save", "data-ac": anew ? "anew" : "in", "aria-expanded": ui.open === "save" ? "true" : "false", on: { click: function () { var was = ui.open === "save" && ac.anew === anew; ac.anew = anew; if (was) shut(); else acOpen(); } } }, label); }
+    return acIn() ? [one(window.Login.state().clash ? "Pick a save" : "Your save", false)] : [one("Save progress", true), one("Log in", false)];
+  }
+  function acLine() { return h("p", { class: "ac-line" }, acButtons()); }
+  function acBar() { var b = document.querySelector("#bar .ac-bar"); if (b) { b.replaceChildren(); add(b, acButtons()); } }
+  function acOpen(news) { if (!news) window.Login.hush(); if (ui.open === "save") ui.open = ""; ac.err = ""; ac.sure = 0; ac.out = false; ac.month = ac.year = ""; ac.el = h("div", { class: "po ac" }); acDraw(); show("save", ac.el); }
+  function acTell(open) {
+    acBar();
+    var s = window.Login.state();
+    if (!s.clash) ac.shown = false;
+    if (ui.open === "save") acDraw(); else if (open) acOpen(true); else acAsk();
+    if (ui.open === "potions") poAgain();
+  }
+  function acAsk() { if (acOn() && !ac.shown && !poS && window.Login.state().clash) { ac.shown = true; acOpen(); } }
+  function acDraw() {
+    if (!ac.el) return;
+    var L = window.Login, s = L.state(), a = document.activeElement, had = a && ac.el.contains(a) ? a.getAttribute("data-ac") || a.getAttribute("data-tn") : null, b;
+    ac.el.replaceChildren();
+    add(ac.el, [h("h2", null, s.clash ? "Which game goes on?" : s.inside ? "Your save" : ac.anew ? "Save progress" : "Log in"), s.said ? h("p", { class: "small" }, s.said) : null, s.wrong || s.stop ? h("p", { class: "small po-err", role: "alert" }, s.stop || s.wrong) : null].concat(s.inside ? acMine(s) : L.may() === null ? [bornAsk(ac, acDraw, function (m, y) { L.born(m, y); acDraw(); })]
+      : L.may() === false ? [h("p", { class: "lead" }, "You can't have an account here."), h("p", { class: "small" }, "The game is yours as before, kept in this browser.")] : acWay()));
+    b = had && ac.el.querySelector('[data-ac="' + had + '"]:not([disabled]), [data-tn="' + had + '"]');
+    if (b) b.focus({ preventScroll: true });
+  }
+  function acWay() {
+    function go(key, label, anew, first) { return h("button", { type: "button", class: first ? "first" : null, "data-ac": key, on: { click: function () { window.Login.go(anew); } } }, label); }
+    return [h("p", { class: "small" }, ac.anew ? window.Login.words.anew : "Go on with the game you saved to your account."),
+      h("p", { class: "ac-line" }, ac.anew ? [go("go", "Make an account", true, true), go("go-in", "I have one", false)] : [go("go", "Log in", false, true), go("go-anew", "I have none yet", true)]),
+      h("p", { class: "small muted" }, window.Login.words.door), acKept()];
+  }
+  function acKept() { return [window.Login.words.kept, window.Login.words.gone].map(function (x, i) { return h("p", { class: "small muted" }, x, i ? [" ", out(PRIVACY, "Privacy \u2197")] : null); }); }
+  function acGame(text) {
+    var now = Date.now(), g = window.Market.game(ui.market, { get: function () { return text; }, set: function () {  }, del: function () {  } }), v = g.view(now), last = 0;
+    g.state().packs.forEach(function (p) { [p.asked, p.sellAsked, p.how ? p.ended : 0].forEach(function (t) { if (t && t <= now) last = Math.max(last, t); }); });
+    g.state().crops.forEach(function (c) { if (c.at <= now) last = Math.max(last, c.at); });
+    return { bank: v.bank, potions: v.belt.length, corn: v.farm.plots.filter(function (q) { return q.state === "growing" || q.state === "ripe"; }).length, score: v.score, ended: v.tally.reduce(function (a, q) { return a + q.ended; }, 0), when: last };
+  }
+  function acPick(title, q, when, key, theirs) {
+    return h("section", { class: "ac-game" }, h("h3", null, title), h("dl", { class: "po-sums" }, [["Worth", usd(q.score)], ["Bank", usd(q.bank)], ["Potions", String(q.potions)], ["Corn", many(q.corn, "plot")]].map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, x[1])); })), h("p", { class: "small" }, when + (q.ended ? " " + many(q.ended, "potion") + " ended." : "")),
+      h("button", { type: "button", class: "first", "data-ac": key, on: { click: function () { window.Login.pick(theirs); po.fresh = 0; } } }, "Go on with this one"));
+  }
+  function acMine(s) {
+    var L = window.Login, sure = ac.sure && Date.now() - ac.sure < 6000, c = s.clash, mine;
+    var end = h("p", { class: "ac-line" }, h("button", { type: "button", "data-ac": "out", disabled: s.busy ? "" : null, on: { click: function () { L.leave(ac.out).then(function (done) { if (!done && L.state().inside) { ac.out = true; acDraw(); } }); } } }, ac.out ? "Log out without saving" : "Log out"),
+      h("button", { type: "button", class: sure ? "first" : null, "data-ac": "delete", disabled: s.busy ? "" : null, on: { click: function () { if (!(ac.sure && Date.now() - ac.sure < 6000)) { ac.sure = Date.now(); acDraw(); return; } ac.sure = 0; L.remove(); } } }, sure ? "Yes, delete the account and its save" : "Delete my account"));
+    if (c) {
+      mine = acGame(po.g.text());
+      return [h("p", { class: "small" }, "Your account has another game than this browser. Pick the one to go on with. The other is gone then, here and in the account."),
+        h("div", { class: "ac-two" }, acPick("In this browser", mine, mine.when ? "Last played " + acWhen(mine.when) + "." : "Just begun.", "here", false), acPick("In your account", acGame(c.save), "Saved " + acWhen(c.at) + ".", "theirs", true)), end];
+    }
+    return [h("p", { class: "lead" }, s.at ? "Last saved " + acWhen(s.at) + "." : s.busy ? "Asking your account\u2026" : "Nothing to save yet: it begins with your first pack, seed or bag."),
+      h("p", { class: "small" }, s.stop ? "Nothing is saved to the account meanwhile." : s.same ? "Everything here is in it. It saves by itself after a change, and when you leave the page." : ["Something newer waits here. It saves by itself in a moment. ", h("button", { type: "button", "data-ac": "now", disabled: s.busy ? "" : null, on: { click: function () { L.now(); } } }, "Save now")]),
+      end, acKept(), h("p", { class: "small muted" }, "You stay logged in here for 30 days. At a computer that isn't yours, log out.")];
   }
 
   function dark() { var t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
@@ -1009,39 +1123,43 @@
     var kept = po.g ? po.g.prefs() : null;
     if (kept) { ui.music = kept.music; ui.sounds = kept.sounds; ui.upside = kept.upside; }
     ui.world = window.SystemViz({ h: kitH, mMul: mMul, mPut: mPut, mTurn: mTurn, mLook: mLook, mLens: mLens, mFlat: mFlat, isDark: dark, moves: moves, away: function () { return false; }, tipContent: tipContent, showTip: showTip, hideTip: hideTip, hours: hours, pct: pct, px: String,
-      model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board });
+      model: "trader.bin", palette: PALETTE, pics: ["water.webp", "clouds.webp"], air: board, others: window.Live ? window.Live.world : null });
     var him = ui.world.state.him;
     talk.foot = bubble.lastChild; talk.touch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     bubble.addEventListener("click", function () { if (him.near) source(); });
     Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
-      h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, ui.food, ui.tunes, ui.noises, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words),
+      h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, ui.food, ui.tunes, ui.noises, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(),
         h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
     modes(seg); add(ui.names, labels()); add(ui.haps, events()); add(ui.beasts, creatures()); add(ui.tunes, music()); add(ui.noises, sounds());
-    document.getElementById("bar").replaceChildren.apply(document.getElementById("bar"), [opener("hello", "About", hello), opener("sources", "Sources", sources), tnOn() ? opener("tour", tnLabel(), tnPanel) : null].filter(Boolean).concat([h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0")]));
+    document.getElementById("bar").replaceChildren.apply(document.getElementById("bar"), [opener("hello", "About", hello), opener("sources", "Sources", sources), acOn() ? h("span", { class: "ac-bar" }, acButtons()) : null, tnOn() ? opener("tour", tnLabel(), tnPanel) : null].filter(Boolean).concat([h("button", { type: "button", "aria-label": "Switch between day and night", title: "Day or night", on: { click: function () { document.documentElement.setAttribute("data-theme", dark() ? "light" : "dark"); ui.world.wake(); } } }, "\u25D0")]));
     ui.stage.world = ui.world;
     ui.world.state.more = signs;
     ui.world.state.onlife = health; ui.world.state.onfed = fed; ui.world.state.onate = ate; ui.world.state.onfell = poFell; ui.world.state.onpitch = pitch; ui.world.state.reading = function () { return ui.open; };
     var failed = function () { document.getElementById("bar").replaceChildren(); flat("Your browser can't draw this world: it needs WebGL."); };
     var ok = ui.world.mount(view, d, { say: say, tags: tags, bubble: bubble, words: slip, foot: foot, fail: failed, near: function () { if (reading()) shut(); else source(); }, belt: poByPad, mode: function () { modes(seg); }, watch: function () { show("sources", sources()); },
-      pick: function (q) { if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
+      pick: function (q) { if (q && q.t.kind === "mate") lvMute(q.t); else if (q && q.t.kind === "car" && ui.world.beside()) ui.world.ride(true); else card(q); } });
     if (!ok) return;
     ui.d = d;
     ui.world.upside(ui.upside); ui.world.dress(); ui.world.wild(true); ui.world.music(ui.music); ui.world.sounds(ui.sounds);
     var fedKept = po.g && po.g.survival();
     ui.world.survival(!fedKept || fedKept.on); if (fedKept) { ui.world.fed(fedKept); ui.world.pause(fedKept.paused); }
     ui.food.replaceChildren(survival());
+    var back = acOn() && !!po.g && window.Login.start(po.g, acTell);
     poStart();
+    if (lvOn()) { ui.stage.appendChild(lvBar()); lvGo(); }
     window.addEventListener("resize", function () { ui.world.resize(); });
     if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { ui.world.wake(); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && ui.open) shut();
+      if (e.key === "Enter" && lvCan() && !lv.open && (e.target === document.body || e.target === ui.stage)) { e.preventDefault(); lvOpen(); }
       if (e.code === "KeyE" && him.near && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (reading()) shut(); else source(); }
     });
     show("hello", hello());
+    if (back) { acBar(); acOpen(true); }
     ui.world.overview(true);
     var c = ui.world.state.cam;
     if (window.innerWidth > window.innerHeight) { c.x -= 16; c.y += 5; c.z += 15; c.yaw = -0.06; } else if (ui.world.state.phone) { c.x = 0; c.pitch = -0.58; }
