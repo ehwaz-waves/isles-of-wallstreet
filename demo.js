@@ -122,7 +122,7 @@
       names[c.name].rally = gilt(t, now);
     });
     return {
-      today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: beam(), greed: null, lighthouse: true,
+      today: D.day, names: names, land: { hills: D.hills }, marks: [], lamp: beam(), greed: null, penned: true,
       districts: D.islands.map(function (x) { return { key: x.key === "middle" ? HOME : x.key, name: x.name, x: x.x, z: x.z, r: x.r, stage: null, month: null }; }),
       market: { health: { score: w.sun.shine }, vix: null, sea: ui.market ? ui.market.sea(now) : null },
       wave: { high: D.wave.high, pace: { high: D.wave.pace.high } },
@@ -226,12 +226,12 @@
     lamp: function () {
       var L = D.lamp, now = lit();
       if (now === "most") return { title: "The lamp, on the most read", rows: L.most.map(function (e) { return { k: D.companies[e.at].name, v: count(e.week) + " reads, 7 days to " + day(L.day, true) }; }),
-        texts: ["A lighthouse 55 m high, and on it a great paper rat in a top hat that holds up the light. In its opening weeks, until " + day(L.opening, true) + ", its beam is on the companies whose Wikipedia pages are read most, by count alone: nobody's is read " + L.lit + " times as much as usual yet. From then on it lights only for that.",
+        texts: ["A spire with a small rat on its tip, 59 m up. In its opening weeks, until " + day(L.opening, true) + ", its beam is on the companies whose Wikipedia pages are read most, by count alone: nobody's is read " + L.lit + " times as much as usual yet. From then on it lights only for that.",
           "It's no sign for a share: people look up bad news as well as good, and big companies are always read more. Wikimedia, CC0."], links: [["Its reads, day by day", L.most[0].url]], also: [[D.companies[L.most[0].at].name, "name", D.companies[L.most[0].at].name]] };
       var top = L && L.first[0], name = top && D.companies[top.at].name, on = now === "on" ? name : null, to = L && day(L.day, true);
       return { title: on ? "The lamp: on " + on : "The lamp", rows: L ? [{ k: on ? on + ", lit now" : "Furthest up: " + name, v: upTo(top.times) + " times its usual week" }, { k: "Reads, 7 days to " + to, v: count(top.week) + ", usually " + count(top.usual) },
           { k: "The next", v: L.first.slice(1).map(function (e) { return D.companies[e.at].name + " " + upTo(e.times); }).join(", ") }] : [],
-        texts: ["A lighthouse, and on it a great paper rat in a top hat that holds up the light: 55 m to the top of the hat, about twice as high as any company's building can be. " + { on: "Its beam is on the company whose Wikipedia page is read most against its own usual week.", none: "Its light is out: nobody's Wikipedia page is read " + (L && L.lit) + " times as much as usual.",
+        texts: ["A spire with a small rat on its tip, 59 m up: more than twice as high as any company's building can be. " + { on: "Its beam is on the company whose Wikipedia page is read most against its own usual week.", none: "Its light is out: nobody's Wikipedia page is read " + (L && L.lit) + " times as much as usual.",
             old: "Its light is out: the counts end on " + to + ", and past " + (L && L.old) + " days they're too old to shine by.", unread: "Its light is out: nobody has counted yet who is looked up." }[now],
           L ? "The usual week is the middle one of the 8 before, for each of " + L.read + " companies. It's no sign for a share: people look up bad news as well as good. Wikimedia, CC0." : null],
         links: L ? [["Its reads, day by day", top.url]] : [], also: on ? [[on, "name", on]] : [] };
@@ -330,7 +330,7 @@
     var f = ui.market && ui.market.feed;
     return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + (f ? "Share prices of " + f.days + " sessions to " + day(f.newest, true) + ". " : "No share prices on this visit. ") + NOTICE),
       h("ul", { class: "list" }, D.sources.map(function (s) { return h("li", null, h("b", null, s.url ? out(s.url, s.name + " \u2197") : s.name), h("div", null, s.what + "."), h("div", { class: "muted" }, s.terms)); })),
-      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you open the tournament." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.")));
+      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you're in the tournament's panel, past its first question." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.")));
   }
   var talk = { at: null, heard: -1e9, until: 0, text: "", find: null, said: {}, foot: null, touch: false };
   function speak() {
@@ -743,13 +743,14 @@
       h("p", { class: "small muted" }, v.stored ? ["Kept in this browser alone, under one key, as this page has no server. ", button("Forget this game", poForget)] : "Nothing is kept until your first pack, seed or bag; from then on, in this browser alone, under one key."));
   }
 
-  var tn = { el: null, board: null, me: null, err: "", say: "", busy: false, side: "surprise", sure: 0, nick: "" };
-  var TN_NOTE = "Pretend money in a game: no prize, no real money and no advice. Not for children under 13. The server keeps your nickname and your orders, and your key only scrambled: the key itself stays in this browser, so another browser, or clearing this one, starts you over. To count new players from one place it keeps a scrambled form of your address until the next day.";
+  var tn = { el: null, board: null, me: null, err: "", say: "", busy: false, side: "surprise", sure: 0, nick: "", month: "", year: "" };
+  var TN_NOTE = "Pretend money in a game: no prize, no real money and no advice. Not for children under 13. The server keeps your nickname and your orders, and your key only scrambled: the key itself stays in this browser, so another browser, or clearing this one, starts you over. To count new players from one place it keeps a scrambled form of your address until the next day. When you were born isn't sent or saved, only that you may enter.";
   function tnOn() { return !!window.Tournament; }
   function tnLabel() { return window.Tournament.who() ? "Tournament" : [h("span", { class: "tn-word" }, "Enter "), h("span", { class: "tn-rest" }, "tournament")]; }
   function tnPanel() { tn.el = h("div", { class: "po tn" }); tn.err = ""; tn.say = ""; tn.sure = 0; tnLoad(); return tn.el; }
   function tnLoad() {
     var T = window.Tournament;
+    if (T.may() !== true) { tn.busy = false; tnDraw(); return; }
     tn.busy = true; tnDraw();
     Promise.all([T.board().catch(function (e) { tn.err = e.message; return null; }), T.who() ? T.mine().catch(function (e) { tn.err = e.message; return null; }) : Promise.resolve(null)]).then(function (got) {
       tn.board = got[0] || tn.board; tn.me = got[1]; tn.busy = false; tnDraw();
@@ -764,12 +765,33 @@
     var T = window.Tournament, a = document.activeElement, keep = a && tn.el.contains(a) ? a.getAttribute("data-tn") : null, bar = document.querySelector('#bar [data-panel="tour"]'), b;
     if (bar) { bar.replaceChildren(); add(bar, tnLabel()); }
     tn.el.replaceChildren();
-    add(tn.el, [h("h2", null, "The tournament ", h("span", { class: "po-pretend" }, "Pretend money")), tn.err ? h("p", { class: "small po-err", role: "alert" }, tn.err) : null, tn.say ? h("p", { class: "small" }, tn.say) : null,
+    if (T.may() !== true) add(tn.el, [h("h2", null, "The tournament"), T.may() === false ? tnShut() : tnAge()]);
+    else add(tn.el, [h("h2", null, "The tournament ", h("span", { class: "po-pretend" }, "Pretend money")), tn.err ? h("p", { class: "small po-err", role: "alert" }, tn.err) : null, tn.say ? h("p", { class: "small" }, tn.say) : null,
       T.who() ? tnMine(tn.me) : tnEnter(), tnBoard(tn.board), h("details", null, h("summary", null, "The rules"), tnRules()), h("p", { class: "small muted" }, TN_NOTE), T.who() ? h("p", null, tnLeave()) : null]);
     b = keep && tn.el.querySelector('[data-tn="' + keep + '"]:not([disabled])');
     if (b) b.focus({ preventScroll: true });
   }
   function tnStart() { return tn.board && tn.board.rules ? tn.board.rules.start : po.g ? po.g.rules.start : 1000; }
+  function tnAge() {
+    var now = new Date(), names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], years = [], y;
+    for (y = now.getFullYear(); y > now.getFullYear() - 110; y--) years.push([String(y), String(y)]);
+    function pick(key, label, list) {
+      var s = h("select", { "data-tn": key, "aria-label": label }, h("option", { value: "" }, label), list.map(function (q) { return h("option", { value: q[0] }, q[1]); }));
+      s.value = tn[key];
+      s.addEventListener("change", function () { tn[key] = s.value; });
+      return s;
+    }
+    function go() {
+      if (!tn.month || !tn.year) { tn.err = "Pick a month and a year."; tnDraw(); return; }
+      window.Tournament.born(Number(tn.month), Number(tn.year));
+      tn.month = tn.year = ""; tn.err = "";
+      tnLoad();
+    }
+    return h("section", null, h("p", { class: "lead" }, "When were you born?"), tn.err ? h("p", { class: "small po-err", role: "alert" }, tn.err) : null,
+      h("div", { class: "tn-enter" }, pick("month", "Month", names.map(function (n, i) { return [String(i + 1), n]; })), pick("year", "Year", years), h("button", { type: "button", class: "first", "data-tn": "born", on: { click: go } }, "Continue")),
+      h("p", { class: "small muted" }, "Only your browser reads this. It isn't sent or saved."));
+  }
+  function tnShut() { return h("section", null, h("p", { class: "lead" }, "You can't enter the tournament."), h("p", { class: "small" }, "The rest of the game is yours as before.")); }
   function tnEnter() {
     var closed = tn.board && !tn.board.open, input = h("input", { type: "text", "data-tn": "nick", maxlength: "20", autocomplete: "off", spellcheck: "false", "aria-label": "Nickname", placeholder: "A nickname" });
     input.value = tn.nick;
@@ -833,10 +855,10 @@
       h("p", { class: "small muted" }, "With many players the top is mostly luck: a pack is drawn at random, and most end at nothing. " + NOTICE));
   }
   function tnRules() {
-    var r = tn.board && tn.board.rules || { start: 1000, pack: 100, belt: 5, cost: 0.04, shuts: 5, orders: 20, board: 20 }, c = Math.round(r.cost * 100);
+    var r = tn.board && tn.board.rules || { start: 1000, pack: 100, belt: 5, cost: 0.04, shuts: 0, orders: 20, board: 20 }, c = Math.round(r.cost * 100);
     return h("ul", { class: "small po-rules" }, ["A season is a month in New York: everybody in it starts with a pretend " + usd(r.start) + ", and it ends at that month's last close. The next month you join again with one press, under the same nickname. There's no fresh start inside a season.",
       "A pack costs " + usd(r.pack) + ": one option on the company whose building you stand at, long (a call), short (a put) or a surprise. The server draws it at the close it fills at, from the options the game here would price there, by the same formula and chances: rare (1 to 7 days left), uncommon (8 to 30) or common (31 to 60). An option that would expire at the very close it's bought at can't be had, so the rarest kind never comes up.",
-      "Every order fills at the first close of the market that comes " + r.shuts + " minutes or more after the server got it, and never at one before. The closes come a day late, so you see a fill the morning after. You buy at the middle plus " + c + "% and sell at the middle less " + c + "%.",
+      (r.shuts ? "Every order fills at the first close of the market that comes " + r.shuts + " minutes or more after the server got it, and never at one before." : "Every order fills at the next close of the market after the server got it, never at one before: an order at the close itself waits for the one after.") + " The closes come a day late, so you see a fill the morning after. You buy at the middle plus " + c + "% and sell at the middle less " + c + "%.",
       "The belt holds " + r.belt + " bottles, the packs that wait included, and you have " + r.orders + " orders a day. A bottle kept to its end is worth what it's worth against that day's close.",
       "Worth: the bank, every bottle at what it would sell for at the newest close, and every pack still waiting at what it cost. The board shows the top " + r.board + " after each close, with their trades: packs filled and bottles sold.",
       "The prices are the real closes, " + CREDIT + ". The options are the game's own formula on them: no market has these prices, and none of it can be bought anywhere."].map(function (x) { return h("li", null, x); }));
@@ -974,7 +996,7 @@
     return pad;
   }
   function flat(why) {
-    var img = h("img", { src: dark() ? "still-night.jpg" : "still-day.jpg", width: 1280, height: 720, alt: "Islands of folded paper in a blue sea, with small castles, tents and towers on them, a lighthouse in the middle, three black pirate ships and a dam" });
+    var img = h("img", { src: dark() ? "still-night.jpg" : "still-day.jpg", width: 1280, height: 720, alt: "Islands of folded paper in a blue sea, with small castles, tents and towers on them, a spire in the middle, three black pirate ships and a dam" });
     document.getElementById("main").replaceChildren(h("div", { class: "flat" }, img, h("p", null, why + " So here is a picture of it, and everything in it in words. " + NOTICE), h("section", null, key()), h("section", null, sources()), words()));
   }
   function open() {

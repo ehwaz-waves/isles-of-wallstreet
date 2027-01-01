@@ -179,7 +179,7 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 .vz-k-beast { background: linear-gradient(118deg, transparent 50%, #3d424b 51%) right top / 9px 100% no-repeat, linear-gradient(#5f929e, #5f929e) center bottom / 100% 4px no-repeat; border: 0; }
 .vz-k-wood { background: linear-gradient(#8a7964, #8a7964) 40% 50% / 8px 4px no-repeat, linear-gradient(#8a7964, #8a7964) 90% 15% / 2px 7px no-repeat, linear-gradient(90deg, #8a7964 2px, transparent 2px 6px, #8a7964 6px 8px, transparent 8px) 2px 100% / 8px 6px no-repeat; border: 0; }
 .vz-k-haps { background: linear-gradient(#a9adab, #a9adab) 0 10px / 100% 2px no-repeat, linear-gradient(#a9adab, #a9adab) 2px 6px / 8px 2px no-repeat, radial-gradient(circle at 70% 18%, #8f8a7c 1.5px, transparent 2.5px); border: 0; }
-.vz-k-lamp { background: linear-gradient(#1c1e24, #1c1e24) 4px 0 / 5px 3px no-repeat, linear-gradient(#1c1e24, #1c1e24) 2px 3px / 9px 1px no-repeat, linear-gradient(#8f8478, #8f8478) 4px 4px / 5px 4px no-repeat, linear-gradient(#e0b24a, #e0b24a) 9px 5px / 3px 3px no-repeat, linear-gradient(#a99b7e, #a99b7e) 2px 8px / 9px 1px no-repeat, linear-gradient(#a99b7e, #a99b7e) 4px 9px / 5px 5px no-repeat; border: 0; }
+.vz-k-lamp { background: linear-gradient(to top left, #74717d 48%, transparent 52%) 2px 0 / 4px 7px no-repeat, linear-gradient(to top right, #74717d 48%, transparent 52%) 6px 0 / 4px 7px no-repeat, linear-gradient(#bd8f2c, #bd8f2c) 50% 7px / 6px 4px no-repeat, linear-gradient(#a99b7e, #a99b7e) 50% 100% / 8px 3px no-repeat; border: 0; }
 .vz-k-board { background: linear-gradient(#e6efe9, #e6efe9) 50% 4px / 6px 4px no-repeat, linear-gradient(#17383a, #17383a) 50% 3px / 8px 6px no-repeat, linear-gradient(#56483a, #56483a) 0 0 / 2px 14px no-repeat, linear-gradient(#56483a, #56483a) 100% 2px / 2px 12px no-repeat, linear-gradient(#7d6a52, #7d6a52) 50% 100% / 12px 4px no-repeat; border: 0; }
 .vz-k-rest { background: radial-gradient(circle at 30% 70%, #8f8a7c 3px, transparent 4px), radial-gradient(circle at 72% 40%, #8f8a7c 2px, transparent 3px); border: 0; }
 .vz-k-land { background: linear-gradient(135deg, transparent 46%, #f4f2ec 47% 60%, #87929b 61%); border: 0; }
@@ -263,8 +263,8 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 .po-side ~ p { margin: 6px 0 0; }
 .po h3.po-h { margin-top: 14px; }
 .tn-enter { display: flex; gap: 6px; margin-top: 10px; }
-.tn-enter input { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 9px; font: 15px/1.3 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 0; }
-.tn-enter input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.tn-enter input, .tn-enter select { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 9px; font: 15px/1.3 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 0; }
+.tn-enter input:focus-visible, .tn-enter select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .tn-enter button.first { min-height: 34px; padding: 3px 16px; }
 @media (max-width: 460px) {
   .bar:has([data-panel="tour"]) { gap: 4px 8px; padding: 0 8px; }
