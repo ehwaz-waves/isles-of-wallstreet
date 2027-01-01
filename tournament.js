@@ -27,8 +27,9 @@
   function forget() { if (KEPT) KEPT.del(); }
   function mark() { var a = new Uint8Array(12); root.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
   function fail(why, status) { var e = new Error(why); e.status = status; return e; }
+  var OPEN = { board: 1, watch: 1, signs: 1 }, tab = null;
   function ask(path, body) {
-    if (answer() !== true) return Promise.reject(fail("You can't enter the tournament.", 0));
+    if (answer() !== true && !(answer() === null && OPEN[path] === 1)) return Promise.reject(fail("You can't enter the tournament.", 0));
     var init = { method: body ? "POST" : "GET", mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error" };
     if (body) init.body = JSON.stringify(body);
     return fetch(HOME + path, init).then(function (r) {
@@ -56,7 +57,7 @@
     leave: function () { return signed("leave").then(function (v) { forget(); return v; }); },
     again: again, quiet: quiet,
     live: function () { return signed("live"); },
-    watch: function () { return ask("watch", {}); },
+    watch: function () { tab = tab || mark(); return ask("watch", { tab: tab }); },
     say: function (text, cell) { return signed("say", { text: text, cell: cell }); },
     sign: function (pack, x, z) { return signed("sign", { pack: pack, x: x, z: z }); },
     signs: function () { return ask("signs"); }

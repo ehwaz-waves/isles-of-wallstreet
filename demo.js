@@ -317,8 +317,9 @@
     return h("div", null, h("h2", null, "What is this?"), h("p", { class: "lead" }, "A world drawn in pen on old paper, made of figures anyone can look up. Every building is a company, every island a story about AI and money."),
       h("p", null, ui.market && ui.market.feed ? [h("b", null, "Tall: "), "a rough score for owning it, from its share prices. ", h("b", null, "Red: "), "one for betting on a fall. ", h("b", null, "Gold: "), "in a rally. "] : [h("b", null, "Tall and red: "), "rough scores from share prices, and this visit has none. "], h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
       h("p", null, "Drag to look round, scroll or pinch to go in and out. Press a thing for its card, twice to go there."),
-      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), acOn() ? acLine() : null, tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
+      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
       h("div", { class: "chips" }, button("Walk around", function () { show("", null); ui.world.mode(false); ui.stage.focus({ preventScroll: true }); }, "first"), button("How to read it", function () { show("key", key()); })),
+      acOn() ? acLine() : null,
       h("p", { class: "small muted spots" }, "Or go straight to:"), h("div", { class: "chips spots" }, spots.map(function (s) { return button(s[0], function () { visit(s[1], s[2]); }); })),
       h("p", { class: "small" }, "Made by ehwazwaves. ", out(SUBSTACK, "Follow on Substack \u2197")),
       h("p", { class: "small muted" }, NOTICE + " Figures taken " + day(D.taken, true) + ", each with its source." + (ui.market && ui.market.feed ? " Share prices a day late: " + CREDIT + "." : "")));
@@ -334,7 +335,7 @@
     var f = ui.market && ui.market.feed;
     return h("div", null, h("h2", null, "Sources"), h("p", { class: "small" }, "Figures taken " + day(D.taken, true) + ". The ships' and the dam's lists were last searched on " + day(D.searched, true) + ". " + (f ? "Share prices of " + f.days + " sessions to " + day(f.newest, true) + ". " : "No share prices on this visit. ") + NOTICE),
       h("ul", { class: "list" }, D.sources.map(function (s) { return h("li", null, h("b", null, s.url ? out(s.url, s.name + " \u2197") : s.name), h("div", null, s.what + "."), h("div", { class: "muted" }, s.terms)); })),
-      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you're in the tournament's panel, past its first question." + (lvOn() ? " While the tournament is open, its live channel too" + (acOn() ? ", once that question is answered, there or for an account" : "") + ": the players near see where you walk, and what a player says goes to the players near and isn't kept." : "") : acOn() ? "No cookie and no counter: it asks nobody but its own folder for anything." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.") + (acOn() ? " The accounts' own server and sign-in are asked once you press Save progress or Log in, and not before." : ""), " ", out(PRIVACY, "Privacy \u2197")));
+      h("p", { class: "small muted" }, "CC BY 4.0 asks for a credit and lets the work be shown and changed: the figures here are rounded, and turned into heights, a sky and a wave. No company named here has anything to do with this page. " + (tnOn() ? "No cookie and no counter: it asks nobody but its own folder for anything, and the tournament's own server once you're in the tournament's panel, past its first question." + (lvOn() ? " While the tournament is open, its live channel too, from the start, so that everybody in the world sees each other: whoever is near sees where you walk, as \"Visitor\" and a number unless you've entered, and what a player says goes to the players near and isn't kept." : "") : acOn() ? "No cookie and no counter: it asks nobody but its own folder for anything." : "No cookie, no counter, no account: it asks nobody but its own folder for anything.") + (acOn() ? " The accounts' own server and sign-in are asked once you press Save progress or Log in, and not before." : ""), " ", out(PRIVACY, "Privacy \u2197")));
   }
   var talk = { at: null, heard: -1e9, until: 0, text: "", find: null, said: {}, foot: null, touch: false };
   function speak() {
@@ -818,7 +819,8 @@
     return h("section", null, h("p", { class: "lead" }, "The same game of potions against everybody: each month all start with the same pretend " + usd(tnStart()) + ", and the board ranks what they're worth."),
       h("p", { class: "small" }, "Its server draws and fills every pack at the next close of the market, at that close's price, and keeps every belt itself, so nothing in a browser can change a score. The game here goes on beside it and doesn't count."),
       closed ? h("p", { class: "small" }, "The tournament is closed for now: no new players.") : h("div", { class: "tn-enter" }, input, h("button", { type: "button", class: "first", "data-tn": "start", disabled: tn.busy ? "" : null, on: { click: go } }, "Start")),
-      closed ? null : h("p", { class: "small muted" }, "3 to 20 letters, digits, spaces, - or _: it's shown on the board. What the server keeps, and how to delete it: ", out(PRIVACY, "Privacy \u2197")), lvOn() ? lvPanel(null) : null);
+      closed ? null : h("p", { class: "small muted" }, "3 to 20 letters, digits, spaces, - or _: it's shown on the board. What the server keeps, and how to delete it: ", out(PRIVACY, "Privacy \u2197")),
+      closed ? null : h("p", { class: "small muted" }, "Entered before, in another browser? That entry stays there, and Start here makes a second one." + (acOn() ? " " + (acIn() ? "Your account" : "Log in") + " brings the game you play alone to this device, not a tournament entry." : "")), lvOn() ? lvPanel(null) : null);
   }
   function ordinal(n) { var t = n % 100; return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
   function tnMine(me) {
@@ -889,14 +891,14 @@
   var lv = { bar: null, input: null, err: null, note: null, open: false, timer: 0 };
   function lvOn() { return !!window.Live && tnOn(); }
   function lvGo(b) {
-    if (!lvOn() || window.Tournament.may() !== true || !ui.world) return;
+    if (!lvOn() || window.Tournament.may() === false || !ui.world) return;
     (b ? Promise.resolve(b) : window.Tournament.board()).then(function (x) { if (x && x.open) window.Live.start({ where: function () { return ui.world.state.here(); } }); else window.Live.stop(); lvShow(); }, function () {  });
   }
   function lvCan() { var q = lvOn() && window.Live.state(); return !!q && q.on && q.chat && q.as === "play"; }
   function lvSignable() { var q = lvOn() && window.Live.state(), at = q && q.on && q.as === "play" && ui.world && ui.world.state.here(); return !!at && at.m === 0 && !!at.dry; }
   function lvPanel(me) {
     var q = window.Live.state(), T = window.Tournament;
-    return h("section", { class: "lv-who" }, h("p", { class: "small" }, !q.on ? (q.why || "Nobody else is in the world with you now.") : q.as === "play" ? "In the world with the others: " + many(q.near, "player") + " near you." + (q.chat ? " Enter, or Say, speaks to them; a click on one mutes them for you." : "") : "You watch the players near you. Players who've entered talk and put up signs."),
+    return h("section", { class: "lv-who" }, h("p", { class: "small" }, !q.on ? (q.why || "Nobody else is in the world with you now.") : q.as === "play" ? "In the world with the others: " + many(q.near, "player") + " near you." + (q.chat ? " Enter, or Say, speaks to them; a click on one mutes them for you." : "") : q.as === "visit" ? "In the world with the others as " + q.nick + ": " + many(q.near, "player") + " near you. Players who've entered talk and put up signs." : "You watch the players near you. Players who've entered talk and put up signs."),
       me && me.thirteen === false && !T.quiet() ? button("Chat with the players near", function () { tn.twice = true; tnDraw(); }) : me && me.thirteen === false ? h("p", { class: "small muted" }, "Chat stays shut in this browser.") : null);
   }
   function lvBar() {
@@ -916,9 +918,9 @@
     setInterval(lvShow, 1000);
     return lv.bar;
   }
-  function lvShow() { if (!lv.bar) return; var can = lvCan(); lv.say.classList.toggle("hidden", !can); if (!can && lv.open) lvClose(); }
-  function lvOpen() { if (!lv.line || !lvCan()) return; lv.open = true; lv.line.classList.remove("hidden"); lv.input.focus(); }
-  function lvClose() { if (!lv.line) return; lv.open = false; lv.line.classList.add("hidden"); lv.err.textContent = ""; if (document.activeElement === lv.input) ui.stage.focus({ preventScroll: true }); }
+  function lvShow() { if (!lv.bar) return; var can = lvCan(); lv.say.classList.toggle("hidden", !can || lv.open); if (!can && lv.open) lvClose(); }
+  function lvOpen() { if (!lv.line || !lvCan()) return; lv.open = true; lv.line.classList.remove("hidden"); lv.say.classList.add("hidden"); lv.input.focus(); }
+  function lvClose() { if (!lv.line) return; lv.open = false; lv.line.classList.add("hidden"); lv.err.textContent = ""; lvShow(); if (document.activeElement === lv.input) ui.stage.focus({ preventScroll: true }); }
   function lvMute(t) {
     var m = window.Live.world.mute(t.id);
     lv.note.textContent = m ? t.nick + " is muted for you. A click on them again, and you hear them." : "You hear " + t.nick + " again.";
@@ -936,7 +938,11 @@
     return acIn() ? [one(window.Login.state().clash ? "Pick a save" : "Your save", false)] : [one("Save progress", true), one("Log in", false)];
   }
   function acLine() { return h("p", { class: "ac-line" }, acButtons()); }
-  function acBar() { var b = document.querySelector("#bar .ac-bar"); if (b) { b.replaceChildren(); add(b, acButtons()); } }
+  function acBar() {
+    var b = document.querySelector("#bar .ac-bar"), m = document.querySelector(".ac-menu");
+    if (b) { b.replaceChildren(); add(b, acButtons()); }
+    if (m) { m.replaceChildren(); add(m, acButtons().slice(-1)); }
+  }
   function acOpen(news) { if (!news) window.Login.hush(); if (ui.open === "save") ui.open = ""; ac.err = ""; ac.sure = 0; ac.out = false; ac.month = ac.year = ""; ac.el = h("div", { class: "po ac" }); acDraw(); show("save", ac.el); }
   function acTell(open) {
     acBar();
@@ -1130,7 +1136,7 @@
     Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
-      h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, ui.food, ui.tunes, ui.noises, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(),
+      h("div", { class: "vz-menu" }, seg, ui.names, ui.haps, ui.beasts, ui.food, ui.tunes, ui.noises, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
         h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); }))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
