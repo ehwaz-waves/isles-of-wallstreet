@@ -901,25 +901,31 @@
     }
   }
 
-  var IVY = { most: 0.2, low: 0.5, side: 0.32, reach: 1.1, share: 0.2, clear: 0.12, mass: [0.42, 0.7], climb: [1.2, 3.6], off: 0.045, leaf: [0.3, 0.42], bare: 0.1, patches: 4, spot: 0.9 };
-  var GREENS = { mass: ["#4e6a3b", "#56723f", "#4a6438"], leaf: ["#7a9a5c", "#87a468", "#6d8c52", "#93ad72"], moss: ["#7e9058", "#8c9c63", "#72864f"], grass: ["#6e8d55", "#819f62"], root: ["#66573f", "#76674c"], flower: "#f2eddc" };
+  var IVY = { most: 0.72, low: 0.78, side: 0.62, reach: 3.4, share: 0.42, clear: 0.12, mass: [0.8, 1], climb: [6, 15], off: 0.075, leaf: [0.5, 0.68], take: [0.5, 0.35], patches: [18, 14], drop: [0.8, 3.6], falls: [7, 6], gate: 3, spot: 0.9 };
+  var GREENS = { mass: ["#4f7a3e", "#5a8546", "#476f39"], leaf: ["#7fae5a", "#90bb68", "#729c52", "#9cc274"], moss: ["#7aa056", "#86ac5c", "#6f964e"], grass: ["#729c53", "#84ae5f"], root: ["#66573f", "#76674c"], flower: "#f2eddc" };
   function ivyLot(t) {
-    var r = seeded(code("ivy:" + t) + 11), much = r(), n = much < IVY.bare ? 0 : Math.min(IVY.patches, 1 + Math.floor((much - IVY.bare) / (1 - IVY.bare) * IVY.patches));
-    return { r: r, much: much, n: n, climb: IVY.climb[0] + (IVY.climb[1] - IVY.climb[0]) * r(), moss: r() < 0.3 + 0.55 * much, flowers: Math.floor(r() * 4), key: code("ivy:" + t) };
+    var r = seeded(code("ivy:" + t) + 11), much = r(), n = IVY.take[0] + IVY.take[1] * much;
+    return { r: r, much: much, n: n, climb: IVY.climb[0] + (IVY.climb[1] - IVY.climb[0]) * r(), moss: r() < 0.75 + 0.25 * much, flowers: 2 + Math.floor(r() * 5), key: code("ivy:" + t) };
   }
   function area_(P) { var s = 0; for (var i = 0; i < P.length; i++) { var j = (i + 1) % P.length; s += P[i][0] * P[j][1] - P[j][0] * P[i][1]; } return Math.abs(s) / 2; }
   function tenths(p) { return Math.round(p * 10); }
-  function overgrow(m, b, t, few) {
+  function overgrow(m, b, t, few, fine) {
+    var g = fine || m;
     var L = ivyLot(t), r = L.r, H = Math.max(b.top - b.base, 0.6), cap = b.base + IVY.most * H, lowest = b.base + IVY.low * H, size = IVY.leaf[few ? 1 : 0], spots = [], flowers = few ? 0 : L.flowers, holes = b.holes || [], i, j;
-    var col = function (list) { return rgb(list[Math.floor(r() * list.length) % list.length]); }, tuftsOnly = b.look === "tents" || b.look === "fence";
+    var col = function (list) { return rgb(list[Math.floor(r() * list.length) % list.length]); }, tuftsOnly = b.look === "tents";
     function kept(x, z) { return b.keep.some(function (k) { return x > k[0] && x < k[1] && z > k[2] && z < k[3]; }); }
     function blocked(p) {
-      if (kept(p[0], p[2])) return true;
+      if ((!b.holes || p[1] < b.base + IVY.gate) && kept(p[0], p[2])) return true;
       return holes.some(function (h) { var dx = p[0] - h.c[0], dz = p[2] - h.c[1], a = dx * h.t[0] + dz * h.t[1], d = h.n ? dx * h.n[0] + dz * h.n[1] : Math.abs(dz * h.t[0] - dx * h.t[1]); return Math.abs(a) < h.w + IVY.clear && d > -0.08 && d < 0.5 && p[1] > h.y0 - IVY.clear && p[1] < h.y1 + IVY.clear; });
     }
     function mid(P) { var x = 0, z = 0; P.forEach(function (p) { x += p[0] / P.length; z += p[1] / P.length; }); return [x, z]; }
     function at(w, y) { var k = w.yb - w.ya > 1e-6 ? clamp((y - w.ya) / (w.yb - w.ya), 0, 1) : 0; return w.A.map(function (p, i) { return [p[0] + (w.B[i][0] - p[0]) * k, p[1] + (w.B[i][1] - p[1]) * k]; }); }
     function around(P) { var l = 0; P.forEach(function (p, i) { var q = P[(i + 1) % P.length]; l += Math.hypot(q[0] - p[0], q[1] - p[1]); }); return l; }
+    if (b.holes) holes = b.holes = holes.filter(function (h) {
+      if (!h.n) return true;
+      var y = (h.y0 + h.y1) / 2, x = h.c[0] + h.n[0] * 0.1, z = h.c[1] + h.n[1] * 0.1;
+      return !b.walls.some(function (w) { if (y < w.ya || y > w.yb) return false; var P = at(w, y), side = 0; return P.every(function (p, i) { var q = P[(i + 1) % P.length], k = (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]), g_ = k > 0 ? 1 : -1; if (!side) side = g_; return g_ === side; }); });
+    });
     function on(w, f, c, s, y) {
       var P = at(w, y), a = P[f], e = P[(f + 1) % P.length], dx = e[0] - a[0], dz = e[1] - a[1], l = Math.hypot(dx, dz) || 1, o = mid(P), tx = dx / l, tz = dz / l, nx = tz, nz = -tx, from = c === f ? a : e, s_ = c === f ? 1 : -1;
       if (nx * (a[0] - o[0]) + nz * (a[1] - o[1]) < 0) { nx = -nx; nz = -nz; }
@@ -931,22 +937,22 @@
       var P = [p(0, 0, o), p(0.45 * s, w, o + out * 0.5), p(s, 0, o + out), p(0.45 * s, -w, o + out * 0.5)];
       if ((!over && tally.used + 0.4 * s * s > tally.most) || P.some(blocked)) return;
       if (!over) tally.used += 0.4 * s * s;
-      m.face(P, c, { thin: 0.5, shade: [0.78, 0.92, 1, 0.92] });
+      g.face(P, c, { thin: 0.5, shade: [0.78, 0.92, 1, 0.92] });
     }
     function blade(p, n, tall, lean, c) {
-      var a = r() * 6.2832, w = 0.035;
-      m.face([[p[0] - Math.sin(a) * w, p[1], p[2] + Math.cos(a) * w], [p[0] + Math.sin(a) * w, p[1], p[2] - Math.cos(a) * w], [p[0] + n[0] * lean + Math.cos(a) * 0.05, p[1] + tall, p[2] + n[1] * lean + Math.sin(a) * 0.05]], c, { thin: 0.6 });
+      var a = r() * 6.2832, w = 0.05;
+      g.face([[p[0] - Math.sin(a) * w, p[1], p[2] + Math.cos(a) * w], [p[0] + Math.sin(a) * w, p[1], p[2] - Math.cos(a) * w], [p[0] + n[0] * lean + Math.cos(a) * 0.05, p[1] + tall, p[2] + n[1] * lean + Math.sin(a) * 0.05]], c, { thin: 0.6 });
     }
     function flower(p, n) {
       var top = [p[0] + n[0] * 0.08, p[1] + 0.2 + 0.1 * r(), p[2] + n[1] * 0.08], R = 0.05, a = r() * 6.2832, P = [];
       blade(p, n, top[1] - p[1], 0.08, col(GREENS.grass));
       for (var k = 0; k < 5; k++) P.push([top[0] + R * Math.cos(a + k * 1.2566), top[1] + 0.012 * Math.sin(k * 2.1), top[2] + R * Math.sin(a + k * 1.2566)]);
-      m.face(P, rgb(GREENS.flower), { plain: true, thin: 0.3, out: [top[0], top[1] - 1, top[2]] });
+      g.face(P, rgb(GREENS.flower), { plain: true, thin: 0.3, out: [top[0], top[1] - 1, top[2]] });
     }
     function tuft(p, n) {
-      var g = col(GREENS.grass), k;
+      var c = col(GREENS.grass), k;
       if (blocked(p) || blocked([p[0] + n[0] * 0.2, p[1] + 0.4, p[2] + n[1] * 0.2])) return;
-      for (k = 0; k < (few ? 2 : 4); k++) blade([p[0] + n[0] * 0.06 + (r() - 0.5) * 0.16, p[1], p[2] + n[1] * 0.06 + (r() - 0.5) * 0.16], n, 0.18 + 0.22 * r(), 0.1 + 0.1 * r(), g);
+      for (k = 0; k < (few ? 2 : 4); k++) blade([p[0] + n[0] * 0.06 + (r() - 0.5) * 0.16, p[1], p[2] + n[1] * 0.06 + (r() - 0.5) * 0.16], n, 0.28 + 0.34 * r(), 0.1 + 0.1 * r(), c);
       if (flowers > 0 && r() < 0.7) { flowers--; flower([p[0] + n[0] * 0.1, p[1], p[2] + n[1] * 0.1], n); }
     }
     function hang(p, len) {
@@ -959,17 +965,20 @@
     }
     var corners = [];
     b.walls.forEach(function (w) {
-      if (w.ya - b.base > 0.08 || w.yb - w.ya < 0.5) return;
+      w.up = w.ya - b.base > 0.08;
+      if (w.yb - w.ya < 0.5 || w.up && (w.ya > b.base + 0.55 * H || w.yb - w.ya < 1.5 || around(w.A) < 3)) return;
       w.tally = { used: 0, most: IVY.share * around(w.A) * (w.yb - w.ya) };
       w.A.forEach(function (p, i) {
         var f0 = (i + w.A.length - 1) % w.A.length, side = w.skip || [];
-        if ((side[f0] && side[i]) || kept(p[0], p[1])) return;
-        corners.push({ w: w, i: i, f: [side[f0] ? -1 : f0, side[i] ? -1 : i], key: dice(tenths(p[0] - b.x), tenths(p[1] - b.z), L.key % 9973) });
+        if ((side[f0] && side[i]) || !w.up && kept(p[0], p[1])) return;
+        corners.push({ w: w, i: i, f: [side[f0] ? -1 : f0, side[i] ? -1 : i], key: dice(tenths(p[0] - b.x), tenths(p[1] - b.z), L.key % 9973), rank: 0 });
       });
     });
-    corners.sort(function (a, c) { return a.key - c.key; });
+    corners.forEach(function (q) { q.rank = q.key / clamp(around(q.w.A), 1, 8); });
+    corners.sort(function (a, c) { return a.rank - c.rank; });
+    var most = tuftsOnly ? 0 : Math.min(IVY.patches[few ? 1 : 0], Math.ceil(corners.length * L.n));
     var chosen = [];
-    corners.forEach(function (q) { var p = q.w.A[q.i]; if (chosen.length < (tuftsOnly ? 0 : L.n) && chosen.every(function (o) { var e = o.w.A[o.i]; return Math.hypot(e[0] - p[0], e[1] - p[1]) > 1.3; })) chosen.push(q); });
+    corners.forEach(function (q) { var p = q.w.A[q.i]; if (chosen.length < most && chosen.every(function (o) { var e = o.w.A[o.i]; return Math.hypot(e[0] - p[0], e[1] - p[1]) > 0.7 || Math.abs(o.w.ya - q.w.ya) > 1; })) chosen.push(q); });
     function room(w, f, c, y0, y1, most) {
       var a = on(w, f, c, 0, y0), far = most;
       holes.forEach(function (h) {
@@ -979,42 +988,85 @@
       });
       return Math.max(0, far);
     }
-    function climb(q, h) {
-      var w = q.w, out = [0, 0], y, s, k, n_;
-      q.f.forEach(function (f) {
-        if (f < 0) return;
-        var z = on(w, f, q.i, 0, w.ya), reach = Math.min((z.l < 0.8 ? 0.5 : IVY.side) * z.l, IVY.reach), step = IVY.mass[few ? 1 : 0], J = Math.max(2, Math.round(h / step)), rows = [], area = 0;
-        out[0] += z.n[0]; out[1] += z.n[1];
-        for (j = 0; j <= J; j++) { y = w.ya + 0.01 + (h - 0.01) * j / J; k = j / J; rows.push([Math.min(reach * Math.pow(1 - k, 0.75) * (j ? 0.6 + 0.55 * r() : 1), room(w, f, q.i, y - h / J, y + h / J, reach)), y]); }
-        rows[J][0] = 0;
-        for (j = 0; j < J; j++) area += (rows[j][0] + rows[j + 1][0]) / 2 * (rows[j + 1][1] - rows[j][1]);
-        var fit = area > 0 ? Math.min(1, Math.max(0, w.tally.most - w.tally.used) / area) : 0;
-        if (fit < 0.2) return;
-        rows.forEach(function (q_) { q_[0] *= fit; });
-        function onMass(q_, s_) { var v = on(w, f, q.i, s_, q_[1]); return [v.p[0] + v.n[0] * 0.035, v.p[1], v.p[2] + v.n[1] * 0.035]; }
-        for (j = 0; j <= J; j++) { if (blocked(onMass(rows[j], 0))) { J = j - 1; rows.length = Math.max(j, 1); rows[rows.length - 1][0] = 0; break; } while (rows[j][0] > 0 && blocked(onMass(rows[j], rows[j][0]))) rows[j][0] = Math.max(0, rows[j][0] - 0.06); }
-        if (J < 1) return;
-        for (area = 0, j = 0; j < J; j++) area += (rows[j][0] + rows[j + 1][0]) / 2 * (rows[j + 1][1] - rows[j][1]);
-        {
-          w.tally.used += area; fit = 1;
-          var P = [on(w, f, q.i, 0, rows[0][1])].concat(rows.map(function (q_) { return on(w, f, q.i, q_[0], q_[1]); }));
-          m.face(P.map(function (q_) { return [q_.p[0] + q_.n[0] * 0.035, q_.p[1], q_.p[2] + q_.n[1] * 0.035]; }), col(GREENS.mass), { thin: 0.35, shade: 0.9 });
-          for (j = 0; j < J; j++) {
-            n_ = few ? 1 : 1 + (j < J * 0.5 ? 1 : 0);
-            for (var e = 0; e < n_; e++) { var u = (e + 0.15 + 0.7 * r()) / n_, yy = rows[j][1] + (rows[j + 1][1] - rows[j][1]) * r(); s = Math.min(rows[j][0], rows[j + 1][0] + 0.1) * fit * u; leaf(on(w, f, q.i, s, yy), size * (0.85 + 0.4 * r()) * (1.1 - 0.35 * j / J), 0.03 + 0.06 * r(), (r() - 0.5) * 1.7, col(GREENS.leaf), w.tally, true); }
-          }
+    function lie(w, f, c, s, y) { var v = on(w, f, c, s, y); return [v.p[0] + v.n[0] * 0.05, y, v.p[2] + v.n[1] * 0.05]; }
+    function shut(w, f, c, a, e) {
+      for (var n = Math.max(1, Math.ceil(Math.max(a[1] - a[0], e[1] - e[0]) / 0.24)), v = 0; v <= 2; v++) for (var u = 0; u <= n; u++) { var x0 = a[0] + (e[0] - a[0]) * v / 2, x1 = a[1] + (e[1] - a[1]) * v / 2; if (blocked(lie(w, f, c, x0 + (x1 - x0) * u / n, a[2] + (e[2] - a[2]) * v / 2))) return true; }
+      return false;
+    }
+    function patch(w, f, c, rows) {
+      var laid = [], k, c_ = mid(w.A), at_ = 0, best = [0, 0];
+      for (k = 0; k + 1 <= rows.length; k++) if (k + 1 === rows.length || shut(w, f, c, rows[k], rows[k + 1])) { if (k - at_ > best[1] - best[0]) best = [at_, k]; at_ = k + 1; }
+      for (k = best[0]; k < best[1]; k++) {
+        var a = rows[k], e = rows[k + 1], area = Math.abs(e[2] - a[2]) * (a[1] - a[0] + e[1] - e[0]) / 2;
+        if (area < 0.01) continue;
+        if (w.tally.used + area > w.tally.most) break;
+        w.tally.used += area; laid.push(k);
+        m.face([lie(w, f, c, a[0], a[2]), lie(w, f, c, a[1], a[2]), lie(w, f, c, e[1], e[2]), lie(w, f, c, e[0], e[2])], col(GREENS.mass), { out: [c_[0], (a[2] + e[2]) / 2, c_[1]], thin: 0.35, shade: 0.9 });
+      }
+      return laid;
+    }
+    function leafy(w, f, c, rows, laid) {
+      laid.forEach(function (j) {
+        var wide = (rows[j][1] + rows[j + 1][1] - rows[j][0] - rows[j + 1][0]) / 2, n = few ? 1 + (wide > 0.7 ? 1 : 0) : 2 + Math.round(wide);
+        for (var e = 0; e < n; e++) {
+          var u = e ? r() : 0.8 + 0.25 * r(), v = r(), from = Math.max(0, rows[j][0] + (rows[j + 1][0] - rows[j][0]) * v), yy = rows[j][2] + (rows[j + 1][2] - rows[j][2]) * v, s = (rows[j][1] + (rows[j + 1][1] - rows[j][1]) * v) * u + from * (1 - u);
+          leaf(on(w, f, c, s, yy), size * (0.8 + 0.5 * r()), 0.05 + 0.1 * r(), (r() - 0.5) * 1.9, col(GREENS.leaf), w.tally, true);
         }
       });
+    }
+    function sheets(w, f) {
+      var z = on(w, f, f, 0, w.ya), h = Math.min(L.climb * (0.7 + 0.5 * r()), cap - w.ya, w.yb - w.ya), J = Math.max(2, Math.round(h / IVY.mass[few ? 1 : 0])), tried;
+      if (h < 1) return;
+      tried = [[0.25, 1], [0.75, 1], [0.5, 0.55], [0.5, 1]].map(function (q) {
+        var c = q[0], R = Math.min(0.19 * z.l, 1.9) * (0.75 + 0.3 * r()) * q[1], c0 = z.l * c, rows = [], j, tall = h * (0.65 + 0.35 * r()), run = 0, top = 0;
+        for (j = 0; j <= J; j++) { var k = Math.pow(1 - j / J, 0.45), m_ = c0 + 0.15 * R * Math.sin(j * 1.3 + c0); rows.push([Math.max(0, m_ - R * k * (0.55 + 0.5 * r())), Math.min(z.l, m_ + R * k * (0.55 + 0.5 * r())), w.ya + 0.01 + (tall - 0.01) * j / J]); }
+        for (j = 0; j < J; j++) { run = shut(w, f, f, rows[j], rows[j + 1]) ? 0 : run + 1; top = Math.max(top, run); }
+        return { c: c, rows: rows, run: top };
+      }).filter(function (q) { return q.run >= 2; }).sort(function (a, c) { return c.run - a.run; }).filter(function (q, i, all) { return all.every(function (o, j) { return j >= i || o.c !== q.c; }); });
+      tried.slice(0, z.l > 2.6 ? 2 : 1).forEach(function (q) { leafy(w, f, f, q.rows, patch(w, f, f, q.rows)); });
+    }
+    function climb(q, h) {
+      var w = q.w, out = [0, 0];
+      q.f.forEach(function (f) {
+        if (f < 0) return;
+        var z = on(w, f, q.i, 0, w.ya), reach = Math.min(IVY.side * z.l, IVY.reach) * (0.75 + 0.3 * r()), J = Math.max(2, Math.round(h / IVY.mass[few ? 1 : 0])), rows = [], j, e;
+        out[0] += z.n[0]; out[1] += z.n[1];
+        for (j = 0; j <= J; j++) {
+          var k = j / J, y = w.ya + 0.01 + (h - 0.01) * k, far = Math.min(reach * Math.pow(1 - k, 0.42) * (j ? 0.55 + 0.6 * r() : 1), room(w, f, q.i, y - h / J, y + h / J, reach));
+          rows.push([-0.05, j === J ? 0 : Math.max(0, far), y]);
+        }
+        leafy(w, f, q.i, rows, patch(w, f, q.i, rows));
+      });
       return out;
+    }
+    function shrub(x, y, z, R) {
+      var n = few ? 5 : 7, ring = [], i, a0 = r() * 6.2832, top = [x + 0.15 * R * (r() - 0.5), y + R * (0.9 + 0.35 * r()), z + 0.15 * R * (r() - 0.5)], c = col(GREENS.moss);
+      for (i = 0; i < n; i++) { var a = a0 + i * 6.2832 / n, k = R * (0.75 + 0.4 * r()); ring.push([x + k * Math.cos(a), y - 0.03, z + k * Math.sin(a), x + 0.8 * k * Math.cos(a + 0.2), y + R * (0.45 + 0.25 * r()), z + 0.8 * k * Math.sin(a + 0.2)]); }
+      if (blocked(top) || ring.some(function (q) { return blocked([q[0], q[1] + 0.1, q[2]]) || blocked([q[3], q[4], q[5]]); })) return;
+      for (i = 0; i < n; i++) {
+        var p = ring[i], q = ring[(i + 1) % n];
+        m.face([p.slice(0, 3), q.slice(0, 3), q.slice(3), p.slice(3)], c, { out: [x, y, z], shade: [0.7, 0.7, 0.9, 0.9], thin: 0.3 });
+        m.face([p.slice(3), q.slice(3), top], i % 2 ? c : tint(c, 1.08), { out: [x, y, z], thin: 0.3 });
+      }
     }
     chosen.forEach(function (q) {
       r = seeded(L.key + Math.floor(q.key * 999983));
       var w = q.w, h = Math.min(L.climb * (0.75 + 0.5 * r()), cap - w.ya, w.yb - w.ya), out = climb(q, h);
       var l = Math.hypot(out[0], out[1]) || 1, c = w.A[q.i], foot = [c[0] + out[0] / l * 0.1, w.ya, c[1] + out[1] / l * 0.1];
+      if (w.up) return;
       tuft(foot, [out[0] / l, out[1] / l]);
+      if (r() < 0.6) { var R_ = Math.min(0.75, 0.05 * H) * (0.6 + 0.5 * r()); shrub(c[0] + out[0] / l * R_ * 0.5, w.ya, c[1] + out[1] / l * R_ * 0.5, R_); }
       spots.push([c[0] + out[0] / l * IVY.spot, w.ya, c[1] + out[1] / l * IVY.spot, Math.atan2(-out[0] / l, out[1] / l)]);
     });
-    corners.filter(function (q) { return chosen.indexOf(q) < 0; }).slice(0, tuftsOnly ? 1 + (L.key % 3) : 3 + (L.key % 2)).forEach(function (q, k) {
+    if (!tuftsOnly) b.walls.forEach(function (w, i) {
+      if (!w.tally) return;
+      w.A.forEach(function (p, f) {
+        var e = w.A[(f + 1) % w.A.length], l = Math.hypot(e[0] - p[0], e[1] - p[1]);
+        r = seeded(L.key + 101 + 17 * i + f);
+        if (l > 1.5 && !(w.skip && w.skip[f]) && r() < 0.9) sheets(w, f);
+      });
+    });
+    corners.filter(function (q) { return chosen.indexOf(q) < 0 && !q.w.up; }).slice(0, tuftsOnly ? 2 + (L.key % 3) : 6 + (L.key % 3)).forEach(function (q, k) {
       r = seeded(L.key + 7 + k);
       var f = q.f[0] >= 0 ? q.f[0] : q.f[1], z = on(q.w, f, q.i, 0.05, q.w.ya), c = q.w.A[q.i];
       tuft([c[0] + z.n[0] * 0.08, q.w.ya, c[1] + z.n[1] * 0.08], z.n);
@@ -1030,34 +1082,38 @@
     if (tuftsOnly || !L.moss) return spots;
     var ledges = b.ledges.filter(function (e) {
       var w = e.w, P = w.B;
-      if (w.yb - b.base < 0.6 || w.yb > lowest || w.yb > b.top - 0.5 || around(P) < 1.5) return false;
-      return !b.walls.some(function (v) { return v !== w && Math.abs(v.ya - w.yb) < 0.02 && area_(v.A) > 0.6 * area_(P); });
+      if (w.yb - b.base < 0.6 || w.yb > lowest || w.yb > b.top - 0.6 || around(P) < 2.4) return false;
+      return !b.walls.some(function (v) { return v !== w && Math.abs(v.ya - w.yb) < 0.02 && area_(v.A) > 0.85 * area_(P); });
     }).map(function (e) { var c = mid(e.w.B); return { e: e, key: dice(tenths(c[0] - b.x), tenths(c[1] - b.z) + 7 * e.w.B.length, L.key % 7919) }; }).sort(function (a, c) { return a.key - c.key; });
-    ledges.slice(0, 1).forEach(function (o) {
+    ledges.slice(0, IVY.falls[few ? 1 : 0]).forEach(function (o) {
       r = seeded(L.key + 13 + Math.floor(o.key * 999983));
-      var e = o.e, w = e.w, P = w.B, n = P.length, c = Math.floor(dice(L.key % 613, n, 29) * n) % n, a = P[c], y = w.yb + 0.018, i0 = (c + n - 1) % n, k, q, s;
-      if (kept(a[0], a[1])) return;
-      var ctr = e.I ? e.I[c] : mid(P), pa = P[(c + 1) % n], pb = P[i0], la = Math.hypot(pa[0] - a[0], pa[1] - a[1]), lb = Math.hypot(pb[0] - a[0], pb[1] - a[1]), dm = Math.min(0.8, 0.36 * Math.min(la, lb)), inn = Math.min(0.55, 0.7 * Math.hypot(ctr[0] - a[0], ctr[1] - a[1]));
-      function toward(p, d) { var l = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1; return [a[0] + (p[0] - a[0]) / l * d, a[1] + (p[1] - a[1]) / l * d]; }
-      var pads = [];
-      for (k = 0; k < (few ? 1 : 2); k++) {
-        var f = 1 - 0.35 * k, A = toward(pa, dm * f * (0.7 + 0.3 * r())), B = toward(pb, dm * f * (0.7 + 0.3 * r())), C = toward(ctr, inn * f), D = [(A[0] + C[0]) / 2 + (r() - 0.5) * 0.06, (A[1] + C[1]) / 2 + (r() - 0.5) * 0.06], E = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2];
-        pads.push([a, A, D, C, E, B].map(function (q) { return [q[0], y + 0.004 * k, q[1]]; }));
-      }
-      if (pads.some(function (P) { return P.some(blocked); })) return;
-      pads.forEach(function (P) { m.face(P, col(GREENS.moss), { out: [a[0], y - 1, a[1]], thin: 0.3 }); });
-      [c, i0].forEach(function (f) {
-        for (k = 0; k < (few ? 1 : 2); k++) {
-          s = dm * (0.2 + 0.7 * r()); var len = Math.min(0.35 + 0.75 * r(), w.yb - b.base - 0.3), segs = few ? 1 : 2, was = null, pts = [];
-          if (len < 0.2) continue;
-          for (j = 0; j <= segs; j++) {
-            var y_ = w.yb - 0.01 - len * j / segs, z_ = on(w, f, c, s, Math.max(y_, w.ya)), wig = (r() - 0.5) * 0.06;
-            pts.push({ p: [z_.p[0] + z_.t[0] * wig + z_.n[0] * 0.03, y_, z_.p[2] + z_.t[1] * wig + z_.n[1] * 0.03], t: z_.t, n: z_.n, th: 0.03 * (1 - 0.5 * j / segs) });
+      var w = o.e.w, P = w.B, n = P.length, c_ = mid(P), f;
+      if (!w.tally) w.tally = { used: 0, most: IVY.share * around(w.A) * (w.yb - w.ya) };
+      for (f = 0; f < n; f++) {
+        if (w.skip && w.skip[f] || r() > (n > 5 ? 0.6 : 0.8)) continue;
+        var z = on(w, f, f, 0, w.yb), from = z.l * 0.35 * r(), to = z.l * (0.65 + 0.35 * r()), step = few ? 0.9 : 0.55, cols = Math.max(1, Math.round((to - from) / step)), was = null, j;
+        if (z.l < 0.5) continue;
+        for (j = 0; j <= cols; j++) {
+          var s_ = from + (to - from) * j / cols, len = Math.min((IVY.drop[0] + (IVY.drop[1] - IVY.drop[0]) * Math.pow(r(), 1.6)) * (j && j < cols ? 1 : 0.35), 0.75 * (w.yb - w.ya));
+          holes.forEach(function (h) {
+            var q = on(w, f, f, s_, h.y1), dx = q.p[0] - h.c[0], dz = q.p[2] - h.c[1], d = dx * h.n[0] + dz * h.n[1];
+            if (Math.abs(dx * h.t[0] + dz * h.t[1]) < h.w + IVY.clear + step && d > -0.3 && d < 0.5 && h.y0 < w.yb) len = Math.min(len, w.yb - h.y1 - IVY.clear - 0.02);
+          });
+          var now = len > 0.12 ? { s: s_, len: len } : null;
+          if (was && now) {
+            var lie = function (q, y) { var v = on(w, f, f, q.s, Math.max(y, w.ya)); return [v.p[0] + v.n[0] * 0.065, y, v.p[2] + v.n[1] * 0.065]; }, area = (was.len + now.len) / 2 * (now.s - was.s), y1 = w.yb + 0.03;
+            var A = lie(was, y1), B = lie(now, y1), Q = [A, B, lie(now, w.yb - now.len), lie(was, w.yb - was.len)], k = Math.min(0.3, 0.25 * z.l);
+            if (w.tally.used + area <= w.tally.most && !Q.some(blocked)) {
+              w.tally.used += area;
+              m.face(Q, col(GREENS.mass), { out: [c_[0], w.yb - 0.5, c_[1]], thin: 0.35, shade: [1, 1, 0.82, 0.82] });
+              m.face([A, B, [B[0] - z.n[0] * k, y1, B[2] - z.n[1] * k], [A[0] - z.n[0] * k, y1, A[2] - z.n[1] * k]], col(GREENS.moss), { out: [c_[0], y1 - 2, c_[1]], thin: 0.3 });
+              for (var e = 0; e < (few ? 1 : 2); e++) { var u = r(), q = { s: was.s + (now.s - was.s) * u }, L_ = was.len + (now.len - was.len) * u; leaf(on(w, f, f, q.s, w.yb - L_ * (e ? r() : 1)), size * (0.7 + 0.5 * r()), 0.06 + 0.08 * r(), 3.1416 + (r() - 0.5) * 1.4, col(GREENS.leaf), w.tally, true); }
+            }
           }
-          if (pts.some(function (q) { return blocked(q.p); })) continue;
-          pts.forEach(function (q, j) { if (was) m.face([[was.p[0] - was.t[0] * was.th, was.p[1], was.p[2] - was.t[1] * was.th], [was.p[0] + was.t[0] * was.th, was.p[1], was.p[2] + was.t[1] * was.th], [q.p[0] + q.t[0] * q.th, q.p[1], q.p[2] + q.t[1] * q.th], [q.p[0] - q.t[0] * q.th, q.p[1], q.p[2] - q.t[1] * q.th]], col(j === segs ? GREENS.leaf : GREENS.root), { thin: 0.4, out: [q.p[0] - q.n[0], q.p[1], q.p[2] - q.n[1]] }); was = q; });
+          was = now;
         }
-      });
+        if (r() < 0.45) { var R = 0.3 + 0.35 * r(), p = P[f], l = Math.hypot(c_[0] - p[0], c_[1] - p[1]) || 1; if (l > 2 * R && w.yb + 1.2 * R < b.top - 0.6) shrub(p[0] + (c_[0] - p[0]) / l * R, w.yb, p[1] + (c_[1] - p[1]) / l * R, R); }
+      }
     });
     return spots;
   }
@@ -2340,7 +2396,7 @@
   function hunger() { return { fed: HUNGER.bites, sand: 0 }; }
   function appetite(F, dt) { F.fed = Math.max(0, F.fed - dt * HUNGER.bites / HUNGER.lasts); if (F.fed < 1e-9) F.fed = 0; return F; }
   function starve(F, H, dt) {
-    if (F.fed > 0 || H.now <= 1) { F.sand = 0; return false; }
+    if (F.fed > 0 || H.now < 1) { F.sand = 0; return false; }
     F.sand += dt / HUNGER.drain;
     if (F.sand < 1) return false;
     F.sand = 0; H.left = H.now -= 1; H.pinch = (H.pinch || 0) + 1;
@@ -5311,7 +5367,7 @@
     }
     function wakeAt(x0, z0) {
       for (var tries = 0, i, k, r, x, z, y, isle, S = W.shape.isles; S.length && tries < 4000; tries++) {
-        isle = S[Math.floor(fate() * S.length)]; r = isle.r * Math.sqrt(fate()); k = fate() * 6.2832; x = isle.x + r * Math.cos(k); z = isle.z + r * Math.sin(k); if (Math.hypot(x - x0, z - z0) < 30 || W.beasts.some(function (q) { return q.who !== "caller" && (q.beat ? Math.hypot(q.beat.mid[0] - x, q.beat.mid[1] - z) - q.beat.r : Math.hypot(q.home[0] - x, q.home[1] - z)) < BEASTS[q.who].sees + 8; })) continue;
+        isle = S[Math.floor(fate() * S.length)]; r = isle.r * Math.sqrt(fate()); k = fate() * 6.2832; x = isle.x + r * Math.cos(k); z = isle.z + r * Math.sin(k); if (Math.hypot(x - x0, z - z0) < 30 || (W.beasts || []).some(function (q) { return q.who !== "caller" && (q.beat ? Math.hypot(q.beat.mid[0] - x, q.beat.mid[1] - z) - q.beat.r : Math.hypot(q.home[0] - x, q.home[1] - z)) < BEASTS[q.who].sees + 8; })) continue;
         y = groundAt(x, z);
         if (y < W.flood + 0.35 || !open(x, z, 1.6) || posts().some(function (q) { return Math.hypot(q[0] - x, q[1] - z) < q[2] + 1.6; })) continue;
         for (i = 0; i < 16; i++) { r = i < 8 ? 1 : 2.2; if (Math.abs(groundAt(x + r * Math.cos(i * 0.7854), z + r * Math.sin(i * 0.7854)) - y) > 0.45) break; }
@@ -5319,16 +5375,17 @@
       }
       return clear(LAMP.x + 0.4, LAMP.z + 7, 1);
     }
-    function felled() {
+    function felled(why) {
       var c = W.cam, at = wakeAt(c.x, c.z), rode = car.on;
       car.on = false; car.v = car.pull = 0; W.rides = false;
       rouse(W.health);
       Object.assign(you, { shove: null, path: null, pace: 0, flow: 0, v: 0, gait: 0, soft: 0, air: false, open: 0, near: 1, lift: 0, slip: [0, 0, 0], y: groundAt(at.x, at.z), at: [at.x, at.z], turn: Math.atan2(LAMP.x - at.x, -(LAMP.z - at.z)) });
       Object.assign(c, { x: at.x, y: you.y + EYE, z: at.z, yaw: you.turn, pitch: 0.10 });
       W.go = null; W.calm = W.t + 3; W.woke = true;
-      W.beasts.forEach(homed);
+      (W.beasts || []).forEach(homed);
       if (rode) feet();
-      if (W.onfell) W.onfell();
+      Object.assign(W.hunger, hunger()); W.nigh = null; W.fedSaid = null; digest(0);
+      if (W.onfell) W.onfell(why);
     }
     function homed(q) {
       Object.assign(q, { x: q.home[0], z: q.home[1], to: null, vain: 0, round: 0, act: 0, aims: 0, lies: 0, go: 0, air: false, soft: 0, look: 0 }); set_(q, q.who === "caller" ? "away" : "idle"); q.wait = q.who === "caller" ? Math.max(q.wait, 60) : 2;
@@ -5585,16 +5642,21 @@
     }
     function digest(dt) {
       var F = W.hunger, H = W.health, run = W.survival && !W.paused && !(typeof document !== "undefined" && document.hidden) && !(kit.away && kit.away());
-      if (run && dt > 0) { appetite(F, dt); if (starve(F, H, dt)) tell(); }
+      if (run && dt > 0) { appetite(F, dt); if (!(H.now <= 1 && spared()) && starve(F, H, dt)) { if (H.now < 1) felled("hunger"); tell(); } }
       W.weak = W.survival && !W.paused && F.fed <= 0 ? HUNGER.slow : 1;
       grown_();
       fedTell();
     }
+    function spared() {
+      var c = W.cam, r = W.reading ? W.reading() : "";
+      return !(onfoot() || riding()) || W.rise < 0.98 || !moves() || safe(c.x, c.z) || !!W.calmed || !!W.pitch || !!him.called || !!(r && r !== "looks") || !(W.food || []).some(edible);
+    }
     function fedTell() {
-      var F = W.hunger, q = W.nigh, corn = cornHere(), f = F.fed < 1 && !q && !corn && W.survival && onfoot() ? seek() : null, say = [W.survival, W.paused, Math.ceil(F.fed * 30 - 1e-9), q ? q.key : "", corn, W.health.pinch || 0, f ? f.name + f.far + f.side : ""].join();
+      var F = W.hunger, last = W.survival && !W.paused && F.fed <= 0 && W.health.now <= 1, left = last ? Math.max(1, Math.ceil((1 - F.sand) * HUNGER.drain / 10 - 1e-6)) * 10 : null, waits = last && spared();
+      var q = W.nigh, corn = cornHere(), f = F.fed < 1 && !q && !corn && W.survival && (onfoot() || (last && riding())) ? seek() : null, say = [W.survival, W.paused, Math.ceil(F.fed * 30 - 1e-9), q ? q.key : "", corn, W.health.pinch || 0, f ? f.name + f.far + f.side : "", left, waits, !!W.game].join();
       if (say === W.fedSaid) return;
       W.fedSaid = say;
-      if (W.onfed) W.onfed({ on: W.survival, paused: W.paused, fed: F.fed, bites: HUNGER.bites, empty: F.fed <= 0, full: sated(F), near: q ? PLANTS[q.kind].name : null, corn: corn, took: W.health.pinch || 0, seek: f });
+      if (W.onfed) W.onfed({ on: W.survival, paused: W.paused, fed: F.fed, bites: HUNGER.bites, empty: F.fed <= 0, full: sated(F), near: q ? PLANTS[q.kind].name : null, corn: corn, took: W.health.pinch || 0, seek: f, left: left, waits: waits, stake: !!W.game });
     }
     function seek() {
       var c = W.cam, best = null, far = 400, i, q, l, d;
@@ -5678,27 +5740,31 @@
       }, null);
     }
     function overgrown() {
-      var iv = new Mesh(1 << 15);
+      var iv = new Mesh(1 << 15), lf = new Mesh(1 << 15);
       W.ivyRuns = []; W.overgrown = [];
-      function grow(t, b, own) { var at = iv.n; tag("dull", [iv], own); var spots = overgrow(iv, b, t, W.phone); W.ivyRuns.push([b.x, b.z, at, iv.n - at]); if (spots.length) W.overgrown.push({ t: t, x: b.x, z: b.z, at: spots }); }
+      function grow(t, b, own) { var at = iv.n, near = lf.n; tag("dull", [iv, lf], own); var spots = overgrow(iv, b, t, W.phone, lf); W.ivyRuns.push([b.x, b.z, at, iv.n - at, near, lf.n - near]); if (spots.length) W.overgrown.push({ t: t, x: b.x, z: b.z, at: spots }); }
       W.towers.forEach(function (b) { if (b.t && b.bones) grow(b.t, b.bones, b.t); });
       greens().forEach(function (q) { grow(q.t, q.b, null); });
-      tag(null, [iv]);
-      upload("ivy", iv);
+      tag(null, [iv, lf]);
+      upload("ivy", iv); upload("ivyleaves", lf);
     }
     function drawIvy(bind) {
-      var gl = W.gl, V = W.view, far = W.phone ? 95 : 140, sin = Math.sin(V.yaw), cos = Math.cos(V.yaw), flat = Math.cos(V.pitch), down = Math.abs(Math.sin(V.pitch)) * Math.abs(V.y), wide = Math.hypot(W.lens[0], 1), from = -1, to = 0;
-      if (!W.n.ivy || !W.ivyRuns || V.y > (W.phone ? 30 : 70)) return;
-      bind("ivy");
-      gl.uniformMatrix4fv(W.prog.main.u.u_m, false, kit.mPut(0, 0, 0, 1));
-      W.ivyRuns.forEach(function (q) {
-        var dx = q[0] - V.x, dz = q[1] - V.z, deep = dx * sin - dz * cos, ok = q[3] > 0 && Math.hypot(dx, dz, V.y) < far && !(Math.abs(V.pitch) < 0.9 && (deep < -12 || Math.abs(dx * cos + dz * sin) - (Math.max(deep, 0) * flat + down) * W.lens[0] > 12 * wide));
-        if (from >= 0 && (!ok || q[2] !== to)) { gl.drawArrays(gl.TRIANGLES, from, to - from); from = -1; }
-        if (!ok) return;
-        if (from < 0) from = q[2];
-        to = q[2] + q[3];
+      var gl = W.gl, V = W.view, sin = Math.sin(V.yaw), cos = Math.cos(V.yaw), flat = Math.cos(V.pitch), down = Math.abs(Math.sin(V.pitch)) * Math.abs(V.y), wide = Math.hypot(W.lens[0], 1);
+      if (!W.ivyRuns) return;
+      [["ivy", 2, W.phone ? 240 : 420], ["ivyleaves", 4, W.phone ? 45 : 110]].forEach(function (k) {
+        var from = -1, to = 0, c = k[1];
+        if (!W.n[k[0]] || V.y > k[2]) return;
+        bind(k[0]);
+        gl.uniformMatrix4fv(W.prog.main.u.u_m, false, kit.mPut(0, 0, 0, 1));
+        W.ivyRuns.forEach(function (q) {
+          var dx = q[0] - V.x, dz = q[1] - V.z, deep = dx * sin - dz * cos, ok = q[c + 1] > 0 && Math.hypot(dx, dz, V.y) < k[2] && !(Math.abs(V.pitch) < 0.9 && (deep < -12 || Math.abs(dx * cos + dz * sin) - (Math.max(deep, 0) * flat + down) * W.lens[0] > 12 * wide));
+          if (from >= 0 && (!ok || q[c] !== to)) { gl.drawArrays(gl.TRIANGLES, from, to - from); from = -1; }
+          if (!ok) return;
+          if (from < 0) from = q[c];
+          to = q[c] + q[c + 1];
+        });
+        if (from >= 0) gl.drawArrays(gl.TRIANGLES, from, to - from);
       });
-      if (from >= 0) gl.drawArrays(gl.TRIANGLES, from, to - from);
     }
     function drawFood(bind) {
       var gl = W.gl, V = W.view, most = W.phone ? 46 : 64, fx = Math.sin(V.yaw), fz = -Math.cos(V.yaw), from = -1, to = 0;

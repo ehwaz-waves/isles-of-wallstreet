@@ -247,7 +247,7 @@
     him: function () { return { title: "The paper trader", rows: [], texts: ["A man folded from paper in a plague doctor's beaked mask. He walks from building to building. At some he says a line written for this demo, and then what he has read: " + many(D.finds.length, "finding") + ", each with its day and its source. Press what he says to see it. He trades nothing here, and he can't be asked anything."], links: [], also: [["All that he has read", "table"]] }; },
     talk: function () { return { title: "The old stones", rows: [], texts: ["Scenery: a row of stones with an observatory at one end and a crate to stand on at the other."], links: [] }; },
     car: function () { return { title: "Your hover bike", rows: [], texts: ["Paper, brass and ink, on two lift rings: it floats half a metre over land and water alike. Walk up to it to get on, or press Ride anywhere and it unfolds under you."], links: [] }; },
-    food: function (t) { return { title: t.name, rows: [{ k: "Now", v: t.back ? "eaten: back in " + t.back + " min" : "ready to eat" }], texts: [t.says, "It's a game: it means nothing. On foot beside it, E or a tap eats it, a bite for the meter under your health, and it grows back in 20 minutes. The Survival button turns it off."], links: [] }; },
+    food: function (t) { return { title: t.name, rows: [{ k: "Now", v: t.back ? "eaten: back in " + t.back + " min" : "ready to eat" }], texts: [t.says, "It's a game: it means nothing. On foot beside it, E or a tap eats it, a bite for the meter under your health, and it grows back in 20 minutes. Starve, and you start over without your potions, corn and money. The Survival button turns it off."], links: [] }; },
     creature: function (t) { return { title: t.name, rows: [], texts: [t.trick, "It's a game: it means nothing, and no company is meant. You have one point of health, and more for your potions. Lose the last and you start over somewhere else: no potions, the bank back to its first $1,000. By the lamp and on the farm you're safe. The Creatures button turns them off."], links: [] }; },
     bag: function (t) {
       var b = hawkers().people.filter(function (p) { return p.key === t.who; })[0];
@@ -317,7 +317,7 @@
     return h("div", null, h("h2", null, "What is this?"), h("p", { class: "lead" }, "A world drawn in pen on old paper, made of figures anyone can look up. Every building is a company, every island a story about AI and money."),
       h("p", null, ui.market && ui.market.feed ? [h("b", null, "Tall: "), "a rough score for owning it, from its share prices. ", h("b", null, "Red: "), "one for betting on a fall. ", h("b", null, "Gold: "), "in a rally. "] : [h("b", null, "Tall and red: "), "rough scores from share prices, and this visit has none. "], h("b", null, "Tents to fortress: "), "how sturdy it is.", ui.market && ui.market.feed ? [" ", h("b", null, "A foot in the sea: "), "its share price is under its average. ", h("b", null, "A rough sea: "), "the market swings."] : null),
       h("p", null, "Drag to look round, scroll or pinch to go in and out. Press a thing for its card, twice to go there."),
-      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building, on its price of the day before" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
+      h("p", null, h("b", null, "On foot: "), "a hover bike, creatures that come for you, and a game of potions: packs of options for pretend money" + (ui.market && ui.market.feed ? ", at every company's building and at any hour, at its last price, a day late" : "; the shop is shut now, as this visit has no share prices") + ". All of it a game that means nothing."), tnOn() ? h("p", null, h("b", null, "Enter tournament: "), "the same game, ranked against everybody, on a server that fills every pack at the next close of the market. Pretend money, no prize.") : null, po.gone ? h("p", null, poGone()) : null,
       h("div", { class: "chips" }, button("Walk around", function () { show("", null); ui.world.mode(false); ui.stage.focus({ preventScroll: true }); }, "first"), button("How to read it", function () { show("key", key()); })),
       acOn() ? acLine() : null,
       h("p", { class: "small muted spots" }, "Or go straight to:"), h("div", { class: "chips spots" }, spots.map(function (s) { return button(s[0], function () { visit(s[1], s[2]); }); })),
@@ -434,7 +434,7 @@
 
   function nameOf(key) { return D.companies[key] ? D.companies[key].name : /^[a-z]+$/.test(key) ? "An invented company\u2019s" : key; }
   function shopAt(name) { var k = BY[name]; return !!k && !!po.g && po.g.sells(k); }
-  var po = { g: null, gone: null, tower: null, last: null, riding: false, timer: 0, fresh: 0, first: "", step: "", err: "", quick: false, health: "", pick: null, plot: 0, pit: false, corn: "" };
+  var po = { g: null, gone: null, tower: null, last: null, riding: false, timer: 0, fresh: 0, first: "", step: "", err: "", said: "", quick: false, health: "", pick: null, plot: 0, pit: false, corn: "" };
   function poAt() {
     var w = ui.world && ui.world.state, L = window.SystemViz && window.SystemViz.labels, t;
     if (!w || w.fly || po.riding || !L) return po.last = null;
@@ -549,13 +549,13 @@
     var had = ui.shop.contains(document.activeElement) ? document.activeElement.getAttribute("data-panel") || "pack" : null;
     ui.shop.setAttribute("data-say", say);
     ui.shop.replaceChildren(h("button", { type: "button", "data-panel": "potions", "aria-expanded": ui.open === "potions" ? "true" : "false", title: "Your belt of potions, played for pretend money (B)", "data-pad": "Menu", on: { click: function () { if (ui.open === "potions") shut(); else poOpen(""); } } }, "Potions" + (v.belt.length ? " \u00b7 " + v.belt.length + " of " + v.size : "")));
-    if (t && may !== false) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", on its share price of the day before, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
+    if (t && may !== false) ui.shop.appendChild(h("button", { type: "button", class: can ? "po-buy po-can" : "po-buy", title: "A random option on " + t + ", at its last share price, a day late, for pretend money", on: { click: function () { poOpen("pack"); } } }, "Buy a pack at " + t));
     if (corn) ui.shop.appendChild(h("button", { type: "button", class: corn.no ? "po-buy" : "po-buy po-can", title: corn.title, on: { click: function () { var q = coAct(po.g.farm(Date.now())); if (q) q.go(); } } }, corn.text));
     if (eat) ui.shop.appendChild(h("button", { type: "button", class: "po-buy", "data-po": "eat", title: "Survival: a bite, and this crop isn't sold (E)", on: { click: function () { coEat(po.plot); } } }, "Eat it, for a bite"));
     if (t && tour) ui.shop.appendChild(h("button", { type: "button", "data-panel": "tour", "aria-expanded": ui.open === "tour" ? "true" : "false", title: "A pack for the tournament, drawn and filled by its server at the next close", on: { click: function () { if (ui.open === "tour") shut(); else show("tour", tnPanel()); } } }, "Tournament pack at " + t));
     if (had) (ui.shop.querySelector(had === "pack" ? ".po-buy" : '[data-panel="potions"]') || ui.shop.firstChild).focus({ preventScroll: true });
   }
-  function poOpen(first, keep) { if (!po.g) return; if (!keep) po.err = ""; po.first = first; if (ui.open === "potions") ui.open = ""; show("potions", poPanel()); poShop(); }
+  function poOpen(first, keep) { if (!po.g) return; if (!keep) po.err = po.said = ""; po.first = first; if (ui.open === "potions") ui.open = ""; show("potions", poPanel()); poShop(); }
   function poAgain() {
     poShop();
     if (ui.open !== "potions") return;
@@ -570,18 +570,23 @@
   function poBuy(key) {
     var now = Date.now(), r = po.g.buy(now, key, poSeed(), poSide(key));
     if (r.why) { po.err = r.why; poAgain(); return; }
-    po.err = ""; po.fresh = r.pack.id; po.first = "";
+    po.err = ""; po.said = ""; po.fresh = r.pack.id; po.first = "";
     poHealth(); ui.world.mended("pack");
     poScene(po.g.bottle(r.pack, now));
   }
-  function poSell(id) { var r = po.g.sell(Date.now(), id); po.err = r.why || ""; poAgain(); }
-  function poFell() {
-    if (typeof trLive === "function" && trLive()) trCancel("creature");
-    var lost = !!po.g && po.g.fell(Date.now());
-    ui.wakes = lost ? "Caught: your belt is gone, the bank is back to " + usd(po.g.rules.start) : "Caught: you wake somewhere else";
-    if (lost) { po.fresh = 0; po.err = ""; coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
+  function poSell(id) {
+    var now = Date.now(), r = po.g.sell(now, id);
+    po.err = r.why || ""; po.said = r.why ? "" : "Sold " + po.g.fills(now).says + " for " + usd(r.pack.got) + ".";
+    if (!r.why) { ui.world.mended(r.how); poHealth(); }
+    poAgain();
   }
-  function poForget() { po.g.forget(); keepEars(); po.fresh = 0; po.err = ""; ui.world.carry(0); foot(ui.footed || {}); coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
+  function poFell(why) {
+    if (typeof trLive === "function" && trLive()) trCancel(why === "hunger" ? "off" : "creature");
+    var lost = !!po.g && po.g.fell(Date.now());
+    ui.wakes = (why === "hunger" ? "You starved: " : "Caught: ") + (lost ? "your belt is gone, the bank is back to " + usd(po.g.rules.start) : "you wake somewhere else");
+    if (lost) { po.fresh = 0; po.err = po.said = ""; coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
+  }
+  function poForget() { po.g.forget(); keepEars(); po.fresh = 0; po.err = po.said = ""; ui.world.carry(0); foot(ui.footed || {}); coTell(po.g.farm(Date.now())); poHealth(); poAgain(); }
   document.addEventListener("keydown", function (e) {
     if (!po.g || !ui.stage || poS || e.ctrlKey || e.metaKey || e.altKey || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.code === "KeyB") { e.preventDefault(); if (ui.open === "potions") shut(); else { poOpen(""); (ui.panel.querySelector("[data-po]:not([disabled])") || ui.panel.querySelector(".vz-x")).focus({ preventScroll: true }); } return; }
@@ -732,9 +737,9 @@
     var t = po.tower, k = t && BY[t], R = po.g.rules, may = poMay(), o = k && po.g.offer(k, now), side = k ? poSide(k) : "", x = o && o.sides.filter(function (s) { return s.key === side; })[0], q = k ? ui.market.quote(k, now) : null, near = k ? null : poNear();
     if (may === false) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small" }, "You can't buy packs here. Potions you already have can still be sold, or run to their end."));
     if (k && may !== true) return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), bornAsk(poAge, poAgain, poAged));
-    if (!k) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, ui.market && ui.market.feed ? "Every company's building sells packs, on its share price of the day before: walk up to one on foot." + (near ? " The nearest: " + near + "." : "") : "The shop is shut: this visit has no share prices. Your belt is kept, and nothing on it is settled until they're back."));
+    if (!k) return h("section", { class: "po-pack" }, h("h3", null, "A pack"), h("p", { class: "small muted" }, ui.market && ui.market.feed ? "Every company's building sells packs at any hour, at its last share price, a day late: walk up to one on foot." + (near ? " The nearest: " + near + "." : "") : "The shop is shut: this visit has no share prices. Your belt is kept, and nothing on it is settled until they're back."));
     return h("section", { class: "po-pack" }, h("h3", null, "A pack at " + t), h("p", { class: "small" }, "One option on " + t + ", drawn at random, priced by a formula from its share price" + (q && !q.old ? " of " + day(q.of) + ", replayed," : "") + " and its own swings: no market has this price. Every pack puts " + usd(R.pack) + " in."),
-      o.can ? poSides(o, k, side, t) : null, x.can ? poChances(x) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : null,
+      o.can ? poSides(o, k, side, t) : null, x.can ? poChances(x) : null, o.can ? h("p", { class: "small muted" }, "Rarest: " + lower(R.truth)) : null, o.why ? h("p", { class: "small" }, o.why) : h("p", { class: "small po-fills" }, "It fills at once " + o.fills + "."),
       h("button", { type: "button", class: "first", "data-po": "buy", disabled: x.can ? null : "", on: { click: function () { poBuy(k); } } }, "Buy it for a pretend " + usd(R.pack)),
       h("label", { class: "small po-quick" }, h("input", { type: "checkbox", "data-po": "quick", checked: po.quick ? "" : null, on: { change: function (e) { po.quick = e.target.checked; } } }), "Straight to the card"));
   }
@@ -746,22 +751,22 @@
   }
   function poSums(v) {
     return [h("dl", { class: "po-sums" }, [["Bank", v.bank], ["Belt", Math.round((v.score - v.bank - v.farm.counts) * 100) / 100], v.farm.counts ? ["Corn", v.farm.counts] : null, ["Score", v.score]].filter(Boolean).map(function (x) { return h("div", null, h("dt", null, x[0]), h("dd", null, usd(x[1]))); })),
-      h("p", { class: "small" }, (v.begun ? "The score: the bank, the belt at what it would sell for now, and corn at what its seed cost. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Caught by a creature " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
+      h("p", { class: "small" }, (v.begun ? "The score: the bank, the belt at what it would sell for now, and corn at what its seed cost. " : "You start with a pretend " + usd(v.start) + ". ") + (v.broke ? "Broke " + (v.broke === 1 ? "once" : v.broke + " times") + ": each time a fresh start, counted. " : "") + (v.falls ? "Out of health " + (v.falls === 1 ? "once" : v.falls + " times") + ": each time a new game." : ""))];
   }
   function poPast(v) {
-    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return ({ sold: "Sold", expired: "Expired", void: "No price came: dollars back", gone: "It left the game: dollars back", lost: "Lost: a creature got you", traded: "Traded away" }[q.how] || "") + (q.came ? " (it came by a trade)" : ""); }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
+    return table([["Ended", function (q) { return h("span", { class: "nowrap" }, day(ui.market.et(q.ended).day, true)); }], ["Potion", function (q) { return [poName(q), h("div", { class: "small" }, poTier(q.tier))]; }], ["How", function (q) { return ({ sold: "Sold", expired: "Expired", void: "No price came: dollars back", gone: "It left the game: dollars back", lost: "Lost: you ran out of health", traded: "Traded away" }[q.how] || "") + (q.came ? " (it came by a trade)" : ""); }], ["Back", function (q) { return usd(q.got); }, true], ["", function (q) { return poRet(q) || "\u2013"; }, true]], v.past);
   }
   function poRules() {
     var R = po.g.rules, c = Math.round(R.cost * 100);
     return h("ul", { class: "small po-rules" }, [R.apart, "The prices are Databento's, a day late: each day replays the session before, step by step at the same time of day, and closes at its close. The options are priced from them by one formula (Black and Scholes), with how much the company's own price has swung, so no market has these prices and none of it could be bought anywhere. A split turns a bottle into as many more, at a strike as much lower, worth what it was.",
       "A pack: you pick long (calls alone), short (puts alone) or a surprise, for the same price. Then its rarity is drawn by the chances on it, then a call or a put by a coin toss if you left that open, then any such contract priced over " + Math.round(R.cheapest * 100) + " cents a share now, each as likely as the next. It's drawn and kept before you see it. " + R.chances.map(function (q) { return q.name + " " + q.of + "%"; }).join(", ") + "; a kind a company, or the side you picked, doesn't have today leaves its part to the others.",
-      "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A click is filled at the first price after it: the next step, within five minutes. No price before the close: a pack gives its dollars back, a sale is called off.",
-      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: back to " + usd(R.start) + ", what stands in the field included, and it's counted. A creature that takes your last point of health takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
+      "You buy at the middle of the quote plus " + c + "% and sell at the middle less " + c + "%, a cent a share at least. A pack or a sale fills at once, at any hour, at the last price there is: the newest step of the session replayed, or its close while the market is shut, at night, on a weekend or a holiday. After a close nothing expires that day, so a pack holds no rarest until the next trading day begins, and its part goes to the others.",
+      "Kept to the end, a bottle is worth what it's worth against the company's close that day. " + R.belt + " bottles at most. Broke with an empty belt: back to " + usd(R.start) + ", what stands in the field included, and it's counted. A creature that takes your last point of health, or hunger with Survival on, takes the belt and what stands in the field too, and the bank is back to " + usd(R.start) + ".", coRule(R.corn),
       "Kept " + acWhere() + ", under one key, from your first pack, seed or bag on; Forget this game wipes it" + (acIn() ? " here and in your account" : "") + ". The prices are a day old and anyone can look them up, so it's a game against yourself" + (tnOn() ? ", and counts for nothing: the tournament is the ranked one, on a server of its own. No prize in either. " : ": no leaderboard, no prize. ") + NOTICE].map(function (x) { return h("li", null, x); }));
   }
   function poPanel() {
     var now = Date.now(), v = po.g.view(now), head = h("h2", null, "Potions ", h("span", { class: "po-pretend" }, "Pretend money")), pack = poPack(now);
-    var belt = h("section", null, h("h3", null, "Your belt, " + v.belt.length + " of " + v.size), !v.open && v.belt.length ? h("p", { class: "small muted" }, v.why) : null, v.belt.length ? h("ol", { class: "po-belt" }, v.belt.map(poRow)) : h("p", { class: "small muted" }, "Empty."));
+    var belt = h("section", null, h("h3", null, "Your belt, " + v.belt.length + " of " + v.size), po.said ? h("p", { class: "small", role: "status" }, po.said) : null, v.belt.some(function (b) { return !b.noSale; }) ? h("p", { class: "small muted" }, "A sale fills at once " + v.fills + ".") : null, v.belt.length ? h("ol", { class: "po-belt" }, v.belt.map(poRow)) : h("p", { class: "small muted" }, "Empty."));
     return h("div", { class: "po", "data-side": po.tower ? poSide(BY[po.tower]) : "" }, head, v.newer ? h("p", { class: "small po-err", role: "alert" }, v.newer) : null, po.gone ? h("p", { class: "small" }, poGone()) : null, po.err ? h("p", { class: "small po-err" }, po.err) : null, po.first === "pack" && po.tower ? [pack, h("section", null, poSums(v)), belt, coPanel(v.farm)] : po.first === "farm" || (po.plot || po.pit) && !po.tower ? [coPanel(v.farm), h("section", null, poSums(v)), belt, pack] : [poSums(v), belt, pack, coPanel(v.farm)],
       v.begun ? poTally(v) : null, v.past.length ? h("details", null, h("summary", null, "The last " + v.past.length + " that ended"), h("div", { class: "tbl" }, poPast(v))) : null, h("details", null, h("summary", null, "The rules"), poRules()),
       h("p", { class: "small muted" }, v.stored ? ["Kept " + acWhere() + (acIn() ? "; forgetting it wipes both. " : acOn() ? ", under one key, unless you save it to an account. " : ", under one key, as this page has no server. "), button("Forget this game", poForget)] : v.newer ? null : "Nothing is kept until your first pack, seed or bag; from then on, " + acWhere() + ", under one key."), acOn() ? acLine() : null);
@@ -1215,7 +1220,7 @@
   }
   function creatures() { return h("button", { type: "button", class: "vz-wild", "aria-pressed": ui.tame ? "false" : "true", title: "Creatures: a game that means nothing: sharks in deep water, five kinds on land, and the bagholders. On land they come for you only while you walk; a shark bites on the hover bike too", on: { click: function () { ui.tame = !ui.tame; ui.world.wild(!ui.tame); ui.beasts.replaceChildren(creatures()); ui.beasts.firstChild.focus(); } } }, "Creatures"); }
   function healthBar() { return h("div", { class: "vz-life hidden", role: "status" }, h("span", { class: "sr-only" }), h("div", { class: "vz-hp", "aria-hidden": "true" }, h("b", null, "Health"), h("span", { class: "vz-pips" }, h("i")), h("b", { class: "vz-of" }), h("span", { class: "vz-pretend" }, "game")), fedRow(), h("p", { class: "hidden", "aria-hidden": "true" })); }
-  function survival() { return h("button", { type: "button", class: "vz-food", "aria-pressed": ui.fed && !ui.fed.on ? "false" : "true", title: "Survival: a game that means nothing. Three bites every 30 minutes while this page is open: plants on the islands, or your corn", on: { click: function () { ui.world.survival(!(ui.fed && ui.fed.on)); ui.food.replaceChildren(survival()); ui.food.firstChild.focus(); } } }, "Survival"); }
+  function survival() { return h("button", { type: "button", class: "vz-food", "aria-pressed": ui.fed && !ui.fed.on ? "false" : "true", title: "Survival: a game that means nothing. Three bites every 30 minutes while this page is open: plants on the islands, or your corn. Starve, and you lose your potions, corn and money", on: { click: function () { ui.world.survival(!(ui.fed && ui.fed.on)); ui.food.replaceChildren(survival()); ui.food.firstChild.focus(); } } }, "Survival"); }
   function fedRow() {
     return h("div", { class: "vz-fed hidden" }, h("b", { "aria-hidden": "true" }, "Food"), h("span", { class: "vz-bites", "aria-hidden": "true" }, h("i", null, h("b")), h("i", null, h("b")), h("i", null, h("b"))), h("b", { class: "vz-of", "aria-hidden": "true" }),
       h("button", { type: "button", class: "vz-eat hidden", on: { click: function () { ui.world.eat(); ui.stage.focus({ preventScroll: true }); } } }, "Eat"),
@@ -1226,7 +1231,7 @@
     ui.fed = q;
     row.classList.toggle("hidden", !q.on);
     [].forEach.call(b, function (i, k) { i.firstChild.style.width = (100 * Math.max(0, Math.min(1, q.fed - k))).toFixed(0) + "%"; });
-    row.children[2].textContent = q.paused ? "paused" : q.empty ? "empty" : Math.ceil(q.fed - 1e-9) + " of " + q.bites;
+    row.children[2].textContent = q.paused ? "paused" : q.left && !q.waits ? q.left + " s" : q.empty ? "empty" : Math.ceil(q.fed - 1e-9) + " of " + q.bites;
     eat.classList.toggle("hidden", !(q.near || q.corn));
     eat.title = q.near ? "Eat the " + q.near.toLowerCase() + " (E)" : "Eat your corn instead of selling it (E)";
     halt.textContent = q.paused ? "Go on" : "Pause"; halt.setAttribute("aria-pressed", q.paused ? "true" : "false");
@@ -1235,11 +1240,12 @@
     if (po.g) po.g.survival(q);
   }
   function fedSays(q) {
-    var touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches, way = function (f) { return f.far + " m " + (f.side === "ahead" ? "ahead" : f.side === "behind" ? "behind you" : "to the " + f.side); };
+    var touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches, soon = q && q.left && !q.waits ? ", within " + q.left + "\u00a0s" : "", way = function (f) { return f.far + " m " + (f.side === "ahead" ? "ahead" : f.side === "behind" ? "behind you" : "to the " + f.side); };
     if (!q || !q.on) return "";
     if (q.paused) return "Paused: no hunger, and the creatures wait";
-    if (q.near) return q.near + " here: " + (touch ? "Eat, or tap it" : "E or Eat") + (q.full ? ". You're full" : "");
-    if (q.corn) return "Your ripe corn: " + (touch ? "Eat" : "E") + " eats it instead of selling it" + (q.full ? ". You're full" : "");
+    if (q.near) return q.near + " here: " + (touch ? "Eat, or tap it" : "E or Eat") + soon + (q.full ? ". You're full" : "");
+    if (q.corn) return "Your ripe corn: " + (touch ? "Eat" : "E") + " eats it instead of selling it" + soon + (q.full ? ". You're full" : "");
+    if (q.left) return (q.waits ? "Safe from hunger here. Then " : "") + q.left + " s to eat" + (q.waits ? "" : " or " + (q.stake ? "lose potions, corn and money" : "you wake somewhere else")) + (q.seek ? ". " + q.seek.name + ", " + way(q.seek) : "");
     if (q.empty) return "Empty: slower, and a point of health a minute till you eat" + (q.seek ? ". " + q.seek.name + ", " + way(q.seek) : "");
     return q.seek ? "Hungry: " + q.seek.name.toLowerCase() + ", " + way(q.seek) : "";
   }

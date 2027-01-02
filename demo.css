@@ -162,6 +162,7 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
 .vz-fed button { pointer-events: auto; min-height: 24px; padding: 1px 8px; font-size: 11.5px; background: #fffaf0; color: #23262b; border: 1px solid #8d8373; }
 .vz-fed button:hover, .vz-fed button[aria-pressed="true"] { background: #23262b; color: #f5eedd; }
 @media (pointer: coarse) { .vz-fed button { min-height: 34px; } }
+@media (pointer: coarse) and (max-width: 359px) { .vz-fed { gap: 5px; } .vz-fed button { padding: 1px 6px; } }
 .vz-woke::after { content: ""; position: absolute; inset: 0; background: #efe7d6; pointer-events: none; animation: vz-woke 1.2s ease-out forwards; }
 @keyframes vz-woke { from { opacity: 1; } to { opacity: 0; } }
 .vz-wear { display: grid; gap: 9px; margin-top: 8px; }
