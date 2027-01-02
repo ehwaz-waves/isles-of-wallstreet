@@ -44,7 +44,7 @@
   function r4(x) { return Math.round(x * 10000) / 10000; }
 
   function open(spec, feed) {
-    var M, F = feed && feed.v === 1 && feed.days && feed.close ? feed : null, FI = {}, VAR = {};
+    var M, F = feed && feed.v === 1 && feed.days && feed.close ? feed : null, FI = {}, VAR = {}, BESIDE = F && F.beside || {};
     if (F) F.days.forEach(function (d, i) { FI[d] = i; });
     function isLive(s, ms) { var e = et(ms); return s.day === e.day && e.min >= BELL && e.min < closes(s.day); }
     function stepAt(ms) {
@@ -55,7 +55,7 @@
     function known(key) { return !!(F && F.close[key]); }
     function replays(day) { return prevDay(day); }
     function fi(day) { var i = F ? FI[prevDay(day)] : undefined; return i === undefined ? -1 : i; }
-    function rClose(key, i) { var v = i >= 0 ? F.close[key][i] : null; return v === null || v === undefined ? null : v / 100; }
+    function rClose(key, i) { var v = i >= 0 ? (F.close[key] || BESIDE[key])[i] : null; return v === null || v === undefined ? null : v / 100; }
     function rAt(key, day, k) {
       var i = fi(day), p;
       if (i < 0) return null;
@@ -289,6 +289,16 @@
         return Object.assign(x, { key: T.ship, theme: T.island, look: x.stage === "breaking" ? "cracked" : halves === null ? "unread" : ["thin", "half", "solid"][halves], press: s && typeof s.times === "number" && G.press[s.sails] ? s.sails : null });
       });
     }
+    function balloon(ms, r) {
+      if (!F || !BESIDE[r.of]) return null;
+      var q = rQuote(r.of, ms), c = BESIDE[r.of], n = 1, past = [], i, prev;
+      if (!q || q.of < r.since) return null;
+      (F.splits || []).forEach(function (x) { if (x.t === r.of && x.day > r.since) n *= x.n; });
+      function high(p) { return Math.round(Math.max(r.least, r.foot + r.double * Math.log(p * n * r.a_dollar) / Math.LN2) * 100) / 100; }
+      for (i = FI[q.of] - 1; i >= 0 && F.days[i] >= r.since && past.length < r.trail; i--) if (c[i]) past.unshift({ day: F.days[i], price: c[i] / 100, high: high(c[i] / 100) });
+      prev = past.length ? past[past.length - 1] : null;
+      return { price: q.price, prev: prev && prev.price, change: prev ? q.price / prev.price - 1 : null, times: q.price * n * r.a_dollar, high: high(q.price), was: prev && prev.high, trail: past, of: q.of, at: q.at, live: q.live, old: q.old };
+    }
     function next(ms) {
       var e = et(ms), day = e.day, k;
       if (trading(day) && e.min < closes(day)) k = e.min < BELL ? 0 : Math.floor((e.min - BELL) / STEP) + 1; else { day = nextDay(day); k = 0; }
@@ -343,7 +353,7 @@
       return out;
     }
     M = { spec: spec, trading: trading, closes: closes, steps: steps, et: et, at: at, nextDay: nextDay, prevDay: prevDay, last: stepAt, next: next, quote: quote, mid: mid, settle: settle, chain: chain, inside: inside, minutesTo: minutesTo, formula: formula, offset: offset, hash: hash, roll: roll,
-      known: known, replays: replays, ground: ground, sacks: sacks, corn: corn, since: since, sea: sea, score: score, gold: gold, shields: shields, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by, qqq: !!F.close.QQQ } : null,
+      known: known, replays: replays, ground: ground, sacks: sacks, corn: corn, balloon: balloon, since: since, sea: sea, score: score, gold: gold, shields: shields, swing: swing, feed: F ? { days: F.days.length, first: F.days[0], newest: F.days[F.days.length - 1], taken: F.taken || null, by: F.by, qqq: !!F.close.QQQ } : null,
       splits: function () { return F ? (F.splits || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }) : []; }, newest: function () { return F ? F.days[F.days.length - 1] : null; } };
     return M;
   }
