@@ -405,6 +405,11 @@ th { font-size: 12px; font-weight: 600; color: var(--ink2); white-space: nowrap;
   .vz-vol-pop input[type="range"]::-moz-range-thumb { width: 30px; height: 30px; }
   .vz-vol-sw button { min-height: 40px; }
 }
+.vz-app button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.vz-app img { display: block; }
+.vz-folded .vz-app { flex: 1 0 100%; }
+.vz-folded .vz-app button { width: 100%; }
+@media (max-width: 1099px) { .vz-stage:not(.vz-folded) .vz-app, .bar .vz-app { display: none; } }
 .vz-folded .vz-menu { flex-wrap: nowrap; }
 .vz-folded .vz-fold { display: none; position: absolute; top: -4px; right: 0; z-index: 6; width: min(300px, 100%); max-height: calc(100vh - 62px); max-height: calc(100dvh - 62px); overflow-y: auto; overscroll-behavior: contain; padding: 8px; flex-wrap: wrap; align-content: flex-start; gap: 6px; background: var(--surface); border: 1px solid var(--ink); box-shadow: 0 3px 14px rgba(0, 0, 0, 0.3); }
 .vz-folded .vz-fold.vz-open { display: flex; }
