@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://clo4hdyiysxrhs3z5bfq3zl3240bogtv.lambda-url.us-east-2.on.aws wss://a27o2hy3frcszdznwxviqcl6ny.appsync-realtime-api.us-east-2.amazonaws.com https://iy5fx6cz46p5omtlb24gsnfmlu0umujv.lambda-url.us-east-2.on.aws https://isles-of-wall-street.auth.us-east-2.amazoncognito.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://clo4hdyiysxrhs3z5bfq3zl3240bogtv.lambda-url.us-east-2.on.aws wss://a27o2hy3frcszdznwxviqcl6ny.appsync-realtime-api.us-east-2.amazonaws.com https://iy5fx6cz46p5omtlb24gsnfmlu0umujv.lambda-url.us-east-2.on.aws https://isles-of-wall-street.auth.us-east-2.amazoncognito.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>The Isles of Wall Street: where the sharks wear ties</title>
 <meta name="description" content="A world drawn in pen on old paper, made of figures anyone can look up: a building for each company, an island for each story about AI and money. A demo, not investment advice.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="demo.css">
 </head>
 <body>
@@ -22,6 +24,7 @@
 <script src="tournament.js" defer></script>
 <script src="live.js" defer></script>
 <script src="login.js" defer></script>
+<script src="install.js" defer></script>
 <script src="demo.js" defer></script>
 </body>
 </html>

@@ -292,6 +292,17 @@
   }
   function shut() { show("", null); ui.stage.focus({ preventScroll: true }); }
   function priv() { var a = out(PRIVACY, "Privacy"); a.className = "vz-priv"; return a; }
+  function appSpot() {
+    var way = window.Install ? window.Install.way() : "", face = [h("img", { src: "icon.svg", width: 20, height: 20, alt: "" }), "Install the game"];
+    ui.app.classList.toggle("hidden", !way);
+    ui.app.replaceChildren();
+    if (way) add(ui.app, [way === "ask" ? button(face, function () { window.Install.ask(); }) : opener("app", face, appPage)]);
+  }
+  function appPage() {
+    return h("div", null, h("h2", null, "Install the game"), h("p", { class: "lead" }, "It gets an icon on your home screen and runs without the browser's bar."),
+      h("ol", null, h("li", null, "Press ", h("b", null, "Share"), ", the square with an arrow. It may be behind the three dots."), h("li", null, "Pick ", h("b", null, "Add to Home Screen"), ", then ", h("b", null, "Add"), ".")),
+      h("p", { class: "small" }, "From there it starts a game of its own." + (acOn() ? " To take this one along, press Save progress here first, then log in there." : "")));
+  }
   function opener(key, label, make) { return h("button", { type: "button", "data-panel": key, "aria-expanded": "false", on: { click: function () { show(key, make()); } } }, label); }
   function card(q) {
     var s = q && say(q.t, q.at);
@@ -1317,8 +1328,8 @@
   function lay() {
     var f = folded(), menu = ui.fold.parentNode;
     ui.folded = f;
-    if (f) { menu.insertBefore(ui.ears.el, ui.fold); ui.fold.insertBefore(ui.src, ui.fold.firstChild); }
-    else { ui.fold.insertBefore(ui.ears.el, ui.food.nextSibling); ui.more.parentNode.insertBefore(ui.src, ui.more); moreOpen(false); }
+    if (f) { menu.insertBefore(ui.ears.el, ui.fold); ui.fold.insertBefore(ui.app, ui.fold.firstChild); ui.fold.insertBefore(ui.src, ui.fold.firstChild); }
+    else { ui.fold.insertBefore(ui.ears.el, ui.food.nextSibling); ui.more.parentNode.insertBefore(ui.src, ui.more); ui.more.parentNode.insertBefore(ui.app, ui.more); moreOpen(false); }
     ui.more.classList.toggle("hidden", !f);
     ui.stage.classList.toggle("vz-folded", f);
   }
@@ -1363,7 +1374,7 @@
     Object.defineProperty(him, "said", { get: function () { return him.near ? { text: speak(), until: Infinity } : null; }, set: function () {  } });
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
-      h("div", { class: "vz-menu" }, seg, ui.names, ui.fold = h("div", { class: "vz-fold", id: "vz-fold" }, ui.haps, ui.beasts, ui.food, ui.ears.el, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
+      h("div", { class: "vz-menu" }, seg, ui.names, ui.fold = h("div", { class: "vz-fold", id: "vz-fold" }, ui.app = h("span", { class: "vz-app hidden" }), ui.haps, ui.beasts, ui.food, ui.ears.el, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
         h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); })))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
@@ -1380,7 +1391,8 @@
     if (!ok) return;
     ui.d = d;
     ui.world.upside(ui.upside); ui.world.dress(); ui.world.wild(true); ui.world.music(ui.music); ui.world.sounds(ui.sounds); ui.world.volume(ui.vol);
-    earsSay(); lay();
+    if (window.Install) window.Install.told(appSpot);
+    appSpot(); earsSay(); lay();
     if (window.matchMedia) window.matchMedia(FOLD).addEventListener("change", lay);
     document.addEventListener("pointerdown", function (e) {
       if (ui.fold.classList.contains("vz-open") && !ui.fold.contains(e.target) && !ui.more.contains(e.target)) moreOpen(false);
