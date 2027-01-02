@@ -112,8 +112,15 @@
   function lit() { var L = D.lamp, now = Date.now(); return !L ? "unread" : now - Date.parse(L.day + "T00:00:00Z") > (L.old + 1) * 864e5 ? "old" : L.on ? "on" : L.most.length && now < Date.parse(L.opening + "T00:00:00Z") ? "most" : "none"; }
   function upTo(times) { return (Math.floor(times * 10 + 1e-6) / 10).toFixed(1); }
   function beam() { var now = lit(); return now === "on" ? { names: D.lamp.first.filter(function (e) { return e.times >= D.lamp.lit; }).map(function (e) { return { key: D.companies[e.at].name }; }) } : now === "most" ? { names: D.lamp.most.map(function (e) { return { key: D.companies[e.at].name }; }) } : null; }
+  function afloat(now) { return ui.market ? ui.market.balloon(now || Date.now(), D.balloon) : null; }
+  function wentBy(c) { return !isNum(c) ? "" : (c >= 0.0005 ? "\u25b2 " : c <= -0.0005 ? "\u25bc " : "\u2192 ") + (Math.abs(c) < 0.0005 ? "unchanged" : (Math.abs(c) * 100).toFixed(1) + "%"); }
+  function aloft(now) {
+    var q = afloat(now), past = D.balloon.past.map(function (x) { return { label: x.name, era: x.era, x: x.times, y: x.high }; });
+    return !q ? { y: D.balloon.foot, was: null, change: null, trail: [], past: past, name: "The balloon", say: "no share price on this visit" }
+      : { y: q.high, was: q.was, change: q.change, trail: q.trail.map(function (x) { return { y: x.high }; }), past: past, name: D.balloon.of + " " + price(q.price), say: (isNum(q.change) ? wentBy(q.change) + " on " + day(q.of) + ", " : "") + Math.round(q.times) + "\u00d7 its first round" };
+  }
   function made() {
-    var names = {}, w = D.weather, b = D.balloon, k = D.dam.lake, now = Date.now();
+    var names = {}, w = D.weather, k = D.dam.lake, now = Date.now();
     D.islands.forEach(function (x) { ISLE[x.key] = x; });
     Object.keys(D.companies).forEach(function (t) {
       var c = D.companies[t];
@@ -130,7 +137,7 @@
       road: { steps: D.road.steps.map(function (s) { return [s.model, s.day, s.hours]; }), months: D.road.doubles },
       swans: D.ships.map(function (s) { return { key: s.key, short: s.name, state: s.sails, ratio: s.times, asof: s.to, where: s.where, way: s.way, off: s.metres, was: s.metres_before, trail: s.track, say: s.tell }; }),
       shields: wards(now), buoys: D.buoys.map(function (q) { return { name: q.name, off: q.metres, says: q.says }; }),
-      balloon: { y: b.high, was: b.high_before, change: b.share / b.month_ago - 1, trail: b.trail.map(function (q) { return { y: q.high }; }), past: [], name: "Openings that ask for AI skills", say: b.share.toFixed(1) + "%" },
+      balloon: aloft(now),
       dam: { word: D.dam.word, tell: D.dam.tell, wide: D.dam.wide, kinds: D.dam.parts.map(function (p) { return { key: p.key, name: p.name }; }), lake: { y: k.high, state: k.state, mark: k.mark, flood_m: k.flood, marks: k.marks.map(function (m) { return { name: m.name, y: m.high }; }) },
         rows: D.dam.rows.map(function (r) { return { id: r.id, side: r.side, kind: r.part, weight: r.weight, at: r.at, near: r.counts }; }) },
       bags: hawkers(),
@@ -207,9 +214,15 @@
           ui.market && ui.market.feed ? CREDIT + ": US Equities Mini, a day late or more." : "This visit has no share prices, so nobody can tell how strong it is."],
         links: ui.market && ui.market.feed ? [["Databento", "https://databento.com"]] : [], also: [["Island: " + x.name, "island", x.theme], ["The ship: " + x.ship, "ship", x.key]] };
     },
-    balloon: function () { var b = D.balloon; return { title: "The balloon: AI skills in job openings", rows: [{ k: "Share of US openings, " + day(b.day, true), v: b.share.toFixed(1) + "%" }, { k: "A month before", v: b.month_ago.toFixed(1) + "%" }, { k: "A year before", v: b.year_ago.toFixed(1) + "%" }],
-      texts: ["It climbs 10 m for every doubling. The signs beside its rope are the last " + b.trail.length + " months. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/ai-tracker"]] }; },
-    sun: function () { var s = D.weather.sun, c = D.weather.coders; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }, { k: "For software developers, " + day(c.day, true), v: c.index.toFixed(0) + ", at the lowest " + (100 * (1 + c.low)).toFixed(0) + " in " + month(c.low_day) }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: it says nothing of the stock market's day, which is the sea's and the ground's. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"]] }; },
+    balloon: function () {
+      var b = D.balloon, q = afloat(), low = q && Math.min.apply(null, q.trail.map(function (x) { return x.price; })), top = q && Math.max.apply(null, q.trail.map(function (x) { return x.price; }));
+      return { title: "The balloon: " + b.name + " (" + b.of + ")", rows: [{ k: q ? "Price, " + when(q) : "Price", v: q ? price(q.price) : "none on this visit" }, q && isNum(q.change) ? { k: "Against the close before", v: wentBy(q.change) + ", from " + price(q.prev) } : null,
+          q ? { k: "Times its first round", v: Math.round(q.times) + "\u00d7, from $" + b.first + " billion in " + month(b.first_day) } : null, q && q.trail.length ? { k: "Its last " + many(q.trail.length, "close"), v: price(low) + " to " + price(top) } : null]
+          .concat(b.past.map(function (x) { return { k: x.name + ", " + x.era + ", burst at", v: x.times + "\u00d7, then fell " + part(x.fall) }; })).filter(Boolean),
+        texts: ["A balloon, for the question people ask of AI: is it a bubble? It goes up and down with the share price, " + b.double + " m for every doubling since the round of " + month(b.first_day) + ". The signs beside the rope are its last closes, the ribbons on it where two past manias burst, each counted from the year-end before it.",
+          "Nobody can tell a bubble before it bursts. This takes no side: no forecast, and no advice.", q ? replayed(q) : "This visit has no price for it, so it hangs where the run began."], links: [["The first round", b.url]].concat(q ? [["Databento", "https://databento.com"]] : []) };
+    },
+    sun: function () { var s = D.weather.sun, c = D.weather.coders, a = D.weather.skills; return { title: "The sky: job openings", rows: [{ k: "US openings, " + day(s.day, true), v: s.index.toFixed(0) + " (February 2020 is 100)" }, { k: "Against a year before", v: pct(s.change) + ", from " + s.year_ago.toFixed(0) }, { k: "For software developers, " + day(c.day, true), v: c.index.toFixed(0) + ", at the lowest " + (100 * (1 + c.low)).toFixed(0) + " in " + month(c.low_day) }, { k: "That ask for AI skills, " + day(a.day, true), v: a.share.toFixed(1) + "%, from " + a.year_ago.toFixed(1) + "% a year before" }], texts: ["More openings than a year ago: high sun, light paper. Fewer: low sun, dark cloud. That's all this sky shows: it says nothing of the stock market's day, which is the sea's and the ground's. Indeed Hiring Lab, CC BY 4.0."], links: [["Indeed Hiring Lab's file", "https://github.com/hiring-lab/job_postings_tracker"], ["Its AI tracker", "https://github.com/hiring-lab/ai-tracker"]] }; },
     wave: function () {
       var w = D.wave, p = w.pace;
       return { title: "The wave: how near the singularity is", rows: [{ k: "Longest task AI does half the time", v: hours(w.hours) + " of work" }, { k: "By", v: w.model + ", out " + day(w.day, true) }, isNum(w.lo) && isNum(w.hi) ? { k: "METR's error range", v: hours(w.lo) + " to " + hours(w.hi) } : null,
@@ -422,7 +435,7 @@
       ["Pirate ships", "how near?"].concat([D.ships.map(function (q) { return q.name + "   " + q.tell; })]),
       ["The dam", D.dam.word.toLowerCase(), [D.dam.says + ".", many(D.dam.cracks, "crack") + " and " + many(D.dam.repairs, "repair") + " in " + D.dam.days + " days."]],
       ["Sales grew most", "over $1 billion a year"].concat([fast.map(function (c) { return c.name + "   " + pct(c.growth); })]),
-      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + D.balloon.share.toFixed(1) + "%"]]].concat(ui.market && ui.market.feed ? [
+      ["Job openings", "in the US, on Indeed", ["All of them   " + pct(s.sun.change) + " on the year", "Software developers   " + pct(s.coders.under) + " since 2020", "Ask for AI skills   " + s.skills.share.toFixed(1) + "%"]]].concat(ui.market && ui.market.feed ? [
       ["Share prices", "a day late, by Databento", ["Each day replays the session before.", "Tall and red: rough scores. Gold: in a rally.", "The ground: the price against its average.", "The sea: how much SPY swings."]]] : []).concat([
       ["Sources", "taken " + day(D.taken, true), ["SEC EDGAR. METR, CC BY 4.0.", "Indeed Hiring Lab, CC BY 4.0." + (D.lamp ? " Wikimedia, CC0." : ""), "News reports, each with its link."]]]);
     var p = pages[moves() ? Math.floor(Date.now() / 9000) % pages.length : 0], i;
@@ -485,11 +498,14 @@
     if (moved || done.length) poAgain(); else poShop();
     poHealth(); acAsk();
   }
+  function antReads() { var q = afloat(); return q ? price(q.price) : "no price"; }
   function poStep(now) {
     if (!ui.d) return;
     Object.keys(D.companies).forEach(function (t) { var n = ui.d.names[D.companies[t].name], s = scored(t, now); n.d50 = groundOf(t, now); n.long = s ? s.long : null; n.short = s ? s.short : null; n.rally = gilt(t, now); });
     ui.d.shields = wards(now);
     ui.d.market.sea = ui.market.sea(now);
+    ui.d.balloon = aloft(now);
+    if (ui.ant) ui.ant.textContent = antReads();
     ui.d.bags = hawkers();
     ui.world.update(ui.d);
   }
@@ -1375,7 +1391,7 @@
     ui.leap = leap();
     ui.stage = h("div", { class: "vz-stage", tabindex: 0, role: "application", "aria-label": "A world made of public figures. Drag to look round, W A S D to move. Everything in words has the same figures as a table." }, view, tags,
       h("div", { class: "vz-menu" }, seg, ui.names, ui.fold = h("div", { class: "vz-fold", id: "vz-fold" }, ui.app = h("span", { class: "vz-app hidden" }), ui.haps, ui.beasts, ui.food, ui.ears.el, button("Overview", function () { ui.world.overview(); }), places(), opener("key", "Key", key), opener("table", "In words", words), priv(), acOn() ? h("span", { class: "ac-menu" }, acButtons().slice(-1)) : null,
-        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", "AI skills", D.balloon.share.toFixed(1) + "%"]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); })))),
+        h("div", { class: "vz-reads" }, [["sun", "Job openings", pct(w.sun.change)], ["wave", "AI task", hours(D.wave.hours)], ["balloon", D.balloon.of, ui.ant = h("b", { class: "vz-ant" }, antReads())]].map(function (r) { return button([h("span", null, r[1] + " "), r[2]], function () { if (r[0] === "balloon") visit("balloon"); else card({ t: { kind: r[0] } }); }, "vz-read"); })))),
       ui.panel, h("p", { class: "vz-say" }, NOTICE, h("span", { class: "vz-more" }, " Figures of " + day(D.taken, true) + "."), ui.market && ui.market.feed ? h("span", { class: "vz-more" }, " Share prices a day late:") : null, ui.market && ui.market.feed ? " " + CREDIT + "." : null), h("div", { class: "vz-point" }), ui.life, ui.shop, ui.foot, bubble, slip, stick(), ui.leap);
     document.getElementById("main").replaceChildren(ui.stage);
     modes(seg); add(ui.names, labels()); add(ui.haps, events()); add(ui.beasts, creatures()); add(ui.tunes, music()); add(ui.noises, sounds());

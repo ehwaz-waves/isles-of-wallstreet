@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The share prices of the Isles of Wall Street: the last finished sessions in steps of five minutes and about a year of closes, for every company in data.json, SPY, QQQ and the corn fund, in one
+"""The share prices of the Isles of Wall Street: the last finished sessions in steps of five minutes and about a year of closes, for every company in data.json, SPY, QQQ, the corn fund and the balloon's ANT, in one
 file, prices.json, beside the page. From Databento's US Equities Mini (EQUS.MINI), whose licence lets its prices be shown to anyone without a fee, with the credit "Data Provided by
 Databento". Its history comes the day after, so the page replays the last finished session at the same time of day, and says which day it is.
 
@@ -32,6 +32,7 @@ NY = ZoneInfo("America/New_York")
 BELL, CLOSE, HALF, STEP = 9 * 60 + 30, 16 * 60, 13 * 60, 5        # minutes of a New York day
 DAYS, PATHS, BEHIND = 260, 3, 5          # sessions of closes kept (260 since Dec 30, 2026: a year and some, for the 200-day average and 12 months of momentum in the page's rough scores); sessions kept in steps of five minutes; the most sessions a file may be behind and be brought up to date
 EXTRA = ("SPY", "CORN", "QQQ")            # the fund of the whole S&P 500, for the sea; Teucrium's corn fund, for what a crop brings in the game; the Nasdaq 100's, for the rough scores' momentum against it (both since Dec 30, 2026)
+BESIDE = ("ANT",)                         # Anthropic's, for the balloon alone (Jan 1, 2027). Its closes stand apart from the others', in "beside": whatever sells packs reads "close", here and on the tournament's server, and no building sells any on it
 NEWER = ("CORN", "QQQ")                  # a file from before these came in is no longer carried on, but it's what the site keeps if a run fails
 # the usual splits, as how many new shares one old one becomes, each with how near the night's jump must come to it to be taken for one: three for two only very near, as a real
 # fall of a third overnight can happen (StoneX's of Jul 20, 2026 woke at 0.6668 of the night before's, and its fall of Nov 19 was no split)
@@ -257,6 +258,19 @@ def build(names, days, hours, minutes, old=None):
             "splits": [s for s in splits if s["t"] in names and s["day"] in out_days]}      # every split of the file's sessions: the page's game turns its bottles by them
 
 
+# ---------------------------------------------------------------- what stands beside the companies
+def apart(f):
+    """The file as it's written: the closes of BESIDE out of "close", in a place of their own."""
+    close = {t: v for t, v in f["close"].items() if t not in BESIDE}
+    return {**f, "close": close, "beside": {t: f["close"][t] for t in BESIDE if t in f["close"]}}
+
+
+def whole(f):
+    """A written file with every close in one place again, to be carried on."""
+    f = dict(f)
+    return {**f, "close": {**f["close"], **f.pop("beside", {})}}
+
+
 # ---------------------------------------------------------------- what a file must be
 def check(f, names):
     """Raises Failed unless f is a file of this kind, for exactly these names."""
@@ -265,8 +279,9 @@ def check(f, names):
         days = [date.fromisoformat(x) for x in f["days"]]
         assert 0 < len(days) <= DAYS and days == sorted(set(days)) and all(trading(d) for d in days)
         assert all(after(a) == b for a, b in zip(days, days[1:])), "a session is missing"
-        assert sorted(f["close"]) == sorted(names)
-        for t, v in f["close"].items():
+        assert not set(f["close"]) & set(BESIDE) and set(f.get("beside", {})) <= set(BESIDE)
+        assert sorted([*f["close"], *f.get("beside", {})]) == sorted(names)
+        for t, v in [*f["close"].items(), *f.get("beside", {}).items()]:
             assert len(v) == len(days) and all(x is None or (isinstance(x, int) and 0 < x < 10 ** 9) for x in v), t
         assert set(f["paths"]) <= set(f["days"][-PATHS:])
         for d, row in f["paths"].items():
@@ -275,7 +290,7 @@ def check(f, names):
                 assert len(v) == steps(date.fromisoformat(d)) + 1 and all(isinstance(x, int) and 0 < x < 10 ** 9 for x in v), (d, t)
         for s in f["splits"]:
             assert s["t"] in names and s["day"] in f["days"] and s["n"] > 0
-        assert set(f) <= {"v", "set", "by", "taken", "days", "close", "paths", "splits"}
+        assert set(f) <= {"v", "set", "by", "taken", "days", "close", "beside", "paths", "splits"}
     except (AssertionError, KeyError, TypeError, ValueError) as e:
         raise Failed(f"not a prices file of this kind: {e}") from None
     return f
@@ -293,7 +308,7 @@ def load(where, names, say=print):
             with open(where, "rb") as r:
                 raw = r.read()
         f = json.loads(raw)
-        return check(f, [t for t in names if t not in NEWER or t in f["close"]])
+        return check(f, [t for t in names if (t not in NEWER or t in f["close"]) and (t not in BESIDE or t in f.get("beside", {}))])
     except (Failed, OSError, ValueError, KeyError, TypeError, urllib.error.URLError) as e:      # also something else altogether at that address: {}, null, a word
         say(f"the old file can't be carried on ({str(e)[:160]}): everything is fetched")
         return None
@@ -304,7 +319,7 @@ def update(feed, names, old, most, say=print):
     """The new file, or old as it is when it's up to date."""
     end = feed.end()
     last = newest(end)
-    if old and sorted(old["close"]) != sorted(names):
+    if old and sorted([*old["close"], *old.get("beside", {})]) != sorted(names):
         say("the old file is from before a name was added: everything is fetched")
         old = None
     if old and len(old["days"]) < DAYS:
@@ -336,7 +351,7 @@ def update(feed, names, old, most, say=print):
     for _, q in asks[1:]:
         for t, v in by_day(feed.bars(q)).items():
             minutes.setdefault(t, {}).update(v)
-    f = build(names, days, hours, minutes, base)
+    f = apart(build(names, days, hours, minutes, whole(base) if base else None))
     for s in f["splits"]:
         if not base or s not in base["splits"]:
             say(f"a split: {s['t']} on {s['day']}, {s['n']} new for one old")
@@ -352,7 +367,7 @@ def main(argv=None, env=os.environ, get=None, out=sys.stdout):
     args = a.parse_args(argv)
     say = lambda s: print(s, file=out, flush=True)
     with open(args.data, encoding="utf-8") as r:
-        names = sorted(json.load(r)["companies"]) + list(EXTRA)
+        names = sorted(json.load(r)["companies"]) + list(EXTRA + BESIDE)
     old = load(args.old, names, say)
     key = env.get("DATABENTO_API_KEY", "").strip()
     try:
@@ -369,7 +384,7 @@ def main(argv=None, env=os.environ, get=None, out=sys.stdout):
         return 0
     with open(args.out, "w", encoding="utf-8") as w:
         json.dump(f, w, separators=(",", ":"), sort_keys=True)
-    say(f"{args.out}: {len(f['days'])} sessions to {f['days'][-1]}, {len(f['paths'])} in steps of five minutes, {len(f['close'])} names")
+    say(f"{args.out}: {len(f['days'])} sessions to {f['days'][-1]}, {len(f['paths'])} in steps of five minutes, {len(f['close']) + len(f.get('beside', {}))} names")
     return 0
 
 
