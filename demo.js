@@ -70,14 +70,7 @@
   var FLAT = 0.05;
   function tower(long, short, build, home, x, z, d50) { return { long: long, short: short, d50: d50 === undefined ? FLAT : d50, build: build, home: home, x: x, z: z, held: null, sideboard: false, alerts: [], flow: null, walls: null, strikes: null }; }
   function groundOf(t, now) { return ui.market && ui.market.known(t) ? ui.market.ground(t, now) : FLAT; }
-  function gilt(t, now) { var g = ui.market ? ui.market.gold(t, now || Date.now(), D.gold) : null, s = g && scored(t, now), red = s ? s.short : null; return g && { shine: red !== null && red >= D.gold.red ? 0 : g.gold || -g.was, says: gilded(g, red) }; }
-  function gilded(g, red) {
-    var size = function (x) { x = Math.abs(x); return x >= 0.01 ? String(Math.floor(x * 100 + 1e-9)) : (x * 100).toFixed(1); }, R = D.gold, line = g.slope > R.flat ? "rising" : g.slope < -R.flat ? "falling" : "flat";
-    var where = size(g.over) + "% " + (g.over > 0 ? "over" : "under") + " a " + line + " average of " + R.average + " sessions, " + size(g.ahead) + " points " + (g.ahead > 0 ? "ahead of" : "behind") + " QQQ in " + R.ahead + " sessions";
-    var step = R.steps.filter(function (s) { return s.shine === (g.gold || g.was); })[0];
-    if (red !== null && red >= R.red) return g.gold ? "in a rally, " + where + ", but a red score of " + Math.round(red) + " keeps it red" : "not gold: " + where;
-    return g.gold ? step.name + ": " + where : g.was ? "fading from " + step.name + ": " + where : "not gold: " + where;
-  }
+  function gilt(t, now) { return ui.market ? ui.market.gold(t, now || Date.now()) : null; }
   function wards(now) {
     return (ui.market ? ui.market.shields(D.guards, D.ships, now || Date.now()) : []).map(function (x) {
       var ship = D.ships.filter(function (s) { return s.key === x.key; })[0];
@@ -162,21 +155,11 @@
   function splitOf(t) { var x = ui.market ? ui.market.splits().filter(function (q) { return q.t === t; }).pop() : null; return x ? (x.n >= 1 ? x.n + " for 1" : "1 for " + Math.round(1 / x.n)) + " on " + day(x.day, true) + ": the prices before it are divided to match" : null; }
 
   var ROUGH = "Rough scores, from its share prices alone: the full version's price rules, a far cruder model than its whole score, which reads much more. Ungraded here, and no advice.";
-  function noScore() { var f = ui.market && ui.market.feed; return !f ? "none: this visit has no share prices" : !f.qqq ? "none yet: the file of prices has no QQQ to hold it against" : "none yet: it needs 60 closes"; }
-  function trendSays(sc) {
-    var T = sc.trend || (sc.mid ? { n: 50, dist: sc.mid.dist, slope: sc.mid.slope } : null), mo = sc.mom;
-    return [T ? pct(T.dist) + " against its average of " + T.n + " sessions, which " + (T.slope === null ? "is too new to say more" : T.slope > 0 ? "rises" : "falls") : null, mo ? pct(mo.rel) + " against QQQ over the " + mo.months + " months to a month ago" : null].filter(Boolean).join("; ");
-  }
-  function shortSays(sc) {
-    var s = sc.s;
-    return [s.dist50 >= 0 ? "over its average of 50 sessions" : s.slope !== null && s.slope < -0.005 ? "under its falling average of 50 sessions" : "under its average of 50 sessions", s.low63 && sc.price < s.low63 ? "under its low of 3 months" : sc.price < s.low20 ? "under its low of 20 sessions" : null,
-      isNum(s.dist200) && Math.abs(s.dist200) > 0.015 ? (s.dist200 < 0 ? "under" : "over") + " its average of 200 sessions" : null, s.newHigh ? "at a new high" : s.nearHigh ? "near its high" : null, isNum(s.rsi) && s.rsi >= 70 ? "overbought" : null,
-      isNum(sc.rel) ? (sc.rel < 0 ? "behind" : "ahead of") + " QQQ over 20 sessions" : null].filter(Boolean).join(", ");
-  }
+  function noScore() { var f = ui.market && ui.market.feed; return !f ? "none: this visit has no share prices" : !ui.market.scores ? "none: this visit has no scores" : !f.qqq ? "none yet: the file of prices has no QQQ to hold it against" : "none yet: it needs 60 closes"; }
   function roughRows(sc) {
     if (!sc) return [{ k: "Rough scores", v: noScore() }];
-    return [{ k: "Tall, for owning it", v: Math.round(sc.long) + " of 100" }, trendSays(sc) ? { k: "Its trend", v: trendSays(sc) } : null, isNum(sc.swing) ? { k: "Its swing, 3 months", v: Math.round(sc.swing * 100) + "% a year" } : null,
-      { k: "Red, for betting on a fall", v: Math.round(sc.short) + " of 100: " + shortSays(sc) }, { k: "Under its high of the year", v: (sc.under < 0.005 ? "at it: " : part(sc.under) + ": ") + price(sc.high) + " on " + day(sc.highDay, true) }];
+    return [{ k: "Tall, for owning it", v: Math.round(sc.long) + " of 100" }, sc.trend ? { k: "Its trend", v: sc.trend } : null, isNum(sc.swing) ? { k: "Its swing, 3 months", v: Math.round(sc.swing * 100) + "% a year" } : null,
+      { k: "Red, for betting on a fall", v: Math.round(sc.short) + " of 100: " + sc.why }, { k: "Under its high of the year", v: (sc.under < 0.005 ? "at it: " : part(sc.under) + ": ") + price(sc.high) + " on " + day(sc.highDay, true) }];
   }
 
   var KIND = {
@@ -1439,9 +1422,10 @@
     if (window.innerWidth > window.innerHeight) { c.x -= 16; c.y += 5; c.z += 15; c.yaw = -0.06; } else if (ui.world.state.phone) { c.x = 0; c.pitch = -0.58; }
   }
   function prices() { return fetch("prices.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-  Promise.all([fetch("data.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), prices()]).then(function (got) {
+  function scores() { return fetch("scores.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  Promise.all([fetch("data.json").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }), prices(), scores()]).then(function (got) {
     D = got[0];
-    if (window.Market) { ui.market = window.Market.open({ rules: D.rules }, got[1]); po.g = window.Market.game(ui.market, window.Market.store("isles-potions"), poMay); }
+    if (window.Market) { ui.market = window.Market.open({ rules: D.rules }, got[1], got[2]); po.g = window.Market.game(ui.market, window.Market.store("isles-potions"), poMay); }
     if (window.SystemViz) open(); else flat("The world's script didn't load.");
   }).catch(function (e) {
     if (window.console) console.error("the demo didn't start: " + e.message);
